@@ -119,14 +119,20 @@ def _detect_bypass_flags(argv: list[str]) -> list[str]:
 
 
 def _extract_raw_repo(argv: list[str]) -> str:
-    for idx, tok in enumerate(argv):
+    result = DEFAULT_REPO
+    idx = 0
+    while idx < len(argv):
+        tok = argv[idx]
         if tok == "--":
             break
         if tok == "--repo" and idx + 1 < len(argv):
-            return argv[idx + 1]
+            result = argv[idx + 1]
+            idx += 2
+            continue
         if tok.startswith("--repo="):
-            return tok.split("=", 1)[1]
-    return DEFAULT_REPO
+            result = tok.split("=", 1)[1]
+        idx += 1
+    return result
 
 
 def _detect_bypass_env() -> list[str]:
@@ -141,7 +147,7 @@ def _detect_bypass_env() -> list[str]:
     return blocked
 
 
-def _normalize_repo(raw: str, *, strip_query_fragment: bool = False) -> str:
+def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote: bool = False) -> str:
     if not isinstance(raw, str):
         raise PublishError("Repository argument must be a string", "REPO_COLLISION_FORBIDDEN", "BLOCKED_COLLISION", 1)
     if FORBIDDEN_CHARS_RE.search(raw) or any(ch.isspace() for ch in raw.strip()):
@@ -152,7 +158,30 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False) -> str:
             1,
         )
     s = raw.strip().lower()
-    if not s or ".." in s:
+    if not s:
+        raise PublishError(
+            f"Repository path invalid or empty: {raw!r}",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+    if for_remote:
+        has_traversal = (
+            s == ".."
+            or s.startswith("../")
+            or s.endswith("/..")
+            or "/../" in s
+            or ":../" in s
+            or s.endswith(":..")
+        )
+        if has_traversal:
+            raise PublishError(
+                f"Remote repository URL contains path traversal: {raw!r}",
+                "REPO_COLLISION_FORBIDDEN",
+                "BLOCKED_COLLISION",
+                1,
+            )
+    elif ".." in s:
         raise PublishError(
             f"Repository path invalid or contains traversal: {raw!r}",
             "REPO_COLLISION_FORBIDDEN",
@@ -163,20 +192,17 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False) -> str:
     if strip_query_fragment:
         s = re.split(r"[?#]", s, maxsplit=1)[0]
 
-    # Strip schemes
-    for prefix in ("https://", "http://", "ssh://", "git://"):
-        if s.startswith(prefix):
-            s = s[len(prefix) :]
-            break
+    # Strip transport schemes (https://, http://, ssh://, git://, git+ssh://, ssh+git://, git+https://, git+http://, etc.)
+    s = re.sub(r"^[a-z][a-z0-9+.-]*://", "", s)
 
-    # Strip optional userinfo (e.g., git@, user@)
-    if "@" in s:
-        before_slash = s.split("/", 1)[0]
-        if "@" in before_slash:
-            s = s.split("@", 1)[1]
+    # Strip optional userinfo using the LAST '@' in the authority segment (handles passwords containing '@' & SCP form)
+    authority, sep, rest = s.partition("/")
+    if "@" in authority:
+        authority = authority.rsplit("@", 1)[1]
+        s = authority + sep + rest
 
-    # Strip github.com / www.github.com host with optional explicit port (:22, :443, etc.) and : or /
-    s = re.sub(r"^(?:www\.)?github\.com(?::\d+)?[:/]+", "", s)
+    # Strip github.com / www.github.com / ssh.github.com host with optional DNS root dot and optional explicit port
+    s = re.sub(r"^(?:(?:www|ssh)\.)?github\.com\.?(?::\d+)?[:/]+", "", s)
 
     # Collapse repeated slashes & strip leading ./ and / and trailing / and .git
     s = re.sub(r"/+", "/", s)
@@ -272,9 +298,15 @@ def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: s
     for git_dir in _collect_git_repo_dirs(repo_root):
         for remote_url in _collect_remote_urls(git_dir, remote_name):
             try:
-                remote_norm = _normalize_repo(remote_url, strip_query_fragment=True)
-            except PublishError:
-                remote_norm = ""
+                remote_norm = _normalize_repo(remote_url, strip_query_fragment=True, for_remote=True)
+            except PublishError as exc:
+                raise PublishError(
+                    f"Hard collision guard blocked malformed or unsafe git remote '{remote_name}' in {git_dir} -> "
+                    f"{remote_url!r}: {exc}",
+                    "REPO_COLLISION_FORBIDDEN",
+                    "BLOCKED_COLLISION",
+                    1,
+                ) from exc
             remote_key = _collision_canonical(remote_norm) if remote_norm else ""
             if remote_norm in FORBIDDEN_COLLISION_SLUGS or remote_key in FORBIDDEN_COLLISION_SLUGS:
                 raise PublishError(

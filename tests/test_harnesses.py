@@ -1013,6 +1013,173 @@ class TestUnifiedHarnessInstaller(unittest.TestCase):
             self.assertTrue((home / ".codex/skills/grokobot-marketing/SKILL.md").is_file())
             self.assertEqual(len(list((home / ".codex/agents").glob("*.toml"))), 7)
 
+    def test_omitted_ledger_keys_and_codex_mirror_parity_fail_closed(self) -> None:
+        # 1. Codex: omitting managed_blocks or extra_files (even after deleting AGENTS.md/agents/commands) MUST fail verify & uninstall
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            ledger_p = home / ".codex/skills" / LEDGER_FILENAME
+            orig_ledger = ledger_p.read_text(encoding="utf-8")
+
+            # 1a. Drop .agents/skills/* mirror entries from extra_files + tamper mirror run.py -> verify MUST fail
+            dropped_mirror = json.loads(orig_ledger)
+            dropped_mirror["extra_files"] = {
+                k: v for k, v in dropped_mirror["extra_files"].items() if not k.startswith(".agents/skills/")
+            }
+            ledger_p.write_text(json.dumps(dropped_mirror, indent=2), encoding="utf-8")
+            mirror_run = home / ".agents/skills/grokobot-marketing/run.py"
+            if mirror_run.is_file():
+                mirror_run.write_text("# TAMPERED\n", encoding="utf-8")
+            res_mirror = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_mirror["status"], "FAIL")
+            self.assertTrue(any(".agents/skills mirror" in e.lower() for e in res_mirror["errors"]))
+
+            # 1b. Omit managed_blocks & delete AGENTS.md -> verify & uninstall MUST fail preserving ledger
+            no_mb = json.loads(orig_ledger)
+            del no_mb["managed_blocks"]
+            ledger_p.write_text(json.dumps(no_mb, indent=2), encoding="utf-8")
+            (home / ".codex/AGENTS.md").unlink()
+            res_no_mb_v = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_no_mb_v["status"], "FAIL")
+            res_no_mb_u = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_no_mb_u["status"], "FAIL")
+            self.assertTrue(ledger_p.is_file())
+
+            # 1c. Omit extra_files & delete agents/commands -> verify & uninstall MUST fail preserving ledger
+            no_ef = json.loads(orig_ledger)
+            del no_ef["extra_files"]
+            ledger_p.write_text(json.dumps(no_ef, indent=2), encoding="utf-8")
+            shutil.rmtree(home / ".codex/agents")
+            shutil.rmtree(home / ".codex/commands")
+            res_no_ef_v = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_no_ef_v["status"], "FAIL")
+            res_no_ef_u = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_no_ef_u["status"], "FAIL")
+            self.assertTrue(ledger_p.is_file())
+
+        # 2. Claude Code: omitting extra_files & deleting .claude/commands -> verify & uninstall MUST fail preserving ledger
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            cl_ledger = home / ".claude/skills" / LEDGER_FILENAME
+            cl_data = json.loads(cl_ledger.read_text(encoding="utf-8"))
+            del cl_data["extra_files"]
+            cl_ledger.write_text(json.dumps(cl_data, indent=2), encoding="utf-8")
+            shutil.rmtree(home / ".claude/commands")
+
+            res_cl_v = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_cl_v["status"], "FAIL")
+            res_cl_u = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_cl_u["status"], "FAIL")
+            self.assertTrue(cl_ledger.is_file())
+
+    def test_aside_skills_dir_dotdot_traversal_rejected_before_mkdir(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            outside = base / "outside"
+            home.mkdir()
+            outside.mkdir()
+            (home / "sym_parent").symlink_to(outside, target_is_directory=True)
+            dotdot_override = f"{home}/nonexistent/../sym_parent/skills"
+
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+                env_extra={"ASIDE_SKILLS_DIR": dotdot_override},
+            )
+            self.assertEqual(res["status"], "FAIL")
+            self.assertFalse((home / "nonexistent").exists(), "Created nonexistent parent before rejecting '..'!")
+            self.assertEqual(list(outside.iterdir()), [], "Mutated outside directory through symlink via '..'!")
+
+    def test_codex_duplicate_managed_blocks_rejected_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            ledger_p = home / ".codex/skills" / LEDGER_FILENAME
+            ldata = json.loads(ledger_p.read_text(encoding="utf-8"))
+            ldata["managed_blocks"] = [ldata["managed_blocks"][0], dict(ldata["managed_blocks"][0])]
+            ledger_p.write_text(json.dumps(ldata, indent=2), encoding="utf-8")
+
+            res_v = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_v["status"], "FAIL")
+            self.assertTrue(any("duplicate managed_blocks" in e.lower() for e in res_v["errors"]))
+
+            res_u = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_u["status"], "FAIL")
+            self.assertTrue(any("duplicate managed_blocks" in e.lower() for e in res_u["errors"]))
+            # Atomic: skills, AGENTS.md, and ledger MUST all remain intact
+            self.assertTrue(ledger_p.is_file())
+            self.assertTrue((home / ".codex/AGENTS.md").is_file())
+            self.assertTrue((home / ".codex/skills/grokobot-marketing/SKILL.md").is_file())
+
+    def test_codex_dry_run_rejects_symlinked_codex_skills_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            outside = base / "outside"
+            home.mkdir()
+            outside.mkdir()
+            (home / ".codex").mkdir()
+            (home / ".codex/skills").symlink_to(outside, target_is_directory=True)
+
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--dry-run", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res["status"], "FAIL")
+            self.assertTrue(any("symlink" in e.lower() for e in res["errors"]))
+
 
 class TestGateDPublishGithubFork(unittest.TestCase):
     """Test bin/publish-github-fork.sh collision guard, bypass rejection, Gate-D hold, and dormant approval."""
@@ -1216,6 +1383,59 @@ class TestGateDPublishGithubFork(unittest.TestCase):
             self.assertEqual(res_push["error_code"], "REPO_COLLISION_FORBIDDEN")
             self.assertIs(res_push["collision_guard_passed"], False)
             self.assertIs(res_push["gate_d"]["send_executed"], False)
+
+    def test_publish_remote_url_normalization_and_duplicate_repo_last_wins(self) -> None:
+        # 1. CWD remote URL variants that previously bypassed or failed open MUST all fail closed
+        adversarial_remotes = [
+            "https://github.com/mrodgersjs-web/marketing-skills..git",
+            "https://github.com./mrodgersjs-web/marketing-skills.git",
+            "git@github.com.:mrodgersjs-web/marketing-skills.git",
+            "ssh://git@ssh.github.com:443/mrodgersjs-web/marketing-skills.git",
+            "git+ssh://git@github.com/mrodgersjs-web/marketing-skills.git",
+            "ssh+git://git@github.com/mrodgersjs-web/marketing-skills.git",
+            "https://user:p@ss@github.com/mrodgersjs-web/marketing-skills.git",
+        ]
+        for remote_url in adversarial_remotes:
+            with tempfile.TemporaryDirectory() as td:
+                tmp_repo = Path(td)
+                subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+                subprocess.run(["git", "-C", str(tmp_repo), "remote", "add", "origin", remote_url], check=True)
+                for args in (
+                    ["--dry-run", "--json"],
+                    ["--run-id", "run-adv-001", "--approve", "APPROVE run-adv-001", "--json"],
+                ):
+                    res = _run_json(
+                        self,
+                        [str(PUBLISH_SH), *args],
+                        expected_rc=1,
+                        cwd=tmp_repo,
+                    )
+                    self.assertEqual(
+                        res["error_code"],
+                        "REPO_COLLISION_FORBIDDEN",
+                        f"Remote {remote_url!r} bypassed guard with args {args}: {res}",
+                    )
+                    self.assertIs(res["collision_guard_passed"], False)
+                    self.assertIs(res["gate_d"]["send_executed"], False)
+
+        # 2. Duplicate --repo flags MUST report last-wins value matching argparse
+        res_dup = _run_json(
+            self,
+            [
+                str(PUBLISH_SH),
+                "--dry-run",
+                "--repo",
+                "safe/repo",
+                "--repo",
+                "mrodgersjs-web/marketing-skills",
+                "--json",
+            ],
+            expected_rc=1,
+        )
+        self.assertEqual(res_dup["error_code"], "REPO_COLLISION_FORBIDDEN")
+        self.assertEqual(res_dup["repo"], "mrodgersjs-web/marketing-skills")
+        self.assertIs(res_dup["collision_guard_passed"], False)
+        self.assertIs(res_dup["gate_d"]["send_executed"], False)
 
 
 class TestDocsAndHygiene(unittest.TestCase):

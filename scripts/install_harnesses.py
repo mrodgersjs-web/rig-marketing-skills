@@ -159,6 +159,8 @@ def _assert_no_symlink_components(path: Path, stop_at: Path) -> None:
 
     Does NOT inspect stop_at itself or its OS ancestors (e.g., /var -> /private/var).
     """
+    if ".." in path.parts:
+        raise InstallerError(f"Path traversal ('..') forbidden in path: {path}")
     try:
         rel = path.relative_to(stop_at)
     except ValueError:
@@ -208,6 +210,8 @@ def _scan_tree_for_symlinks(root: Path, label: str) -> list[str]:
 
 
 def _safe_mkdir(path: Path, stop_at: Path) -> None:
+    if ".." in path.parts:
+        raise InstallerError(f"Path traversal ('..') forbidden in directory path: {path}")
     _assert_no_symlink_components(path, stop_at)
     try:
         path.mkdir(parents=True, exist_ok=True)
@@ -585,6 +589,8 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
         if not env_override.strip():
             raise InstallerError("aside: ASIDE_SKILLS_DIR must not be empty or whitespace-only")
         override_path = Path(env_override)
+        if ".." in override_path.parts:
+            raise InstallerError(f"aside: ASIDE_SKILLS_DIR must not contain '..' path segments: {override_path}")
         if os.path.islink(override_path):
             raise InstallerError(f"aside: ASIDE_SKILLS_DIR is a symlink: {override_path}")
         try:
@@ -656,9 +662,9 @@ def _plan_stale_ledger_cleanup(
     if not isinstance(old, dict) or old.get("pack") != PACK_NAME:
         raise InstallerError(f"{target}: existing ledger at {ledger_path} is invalid or foreign")
 
-    old_files = old.get("files", {})
-    if not isinstance(old_files, dict):
-        raise InstallerError(f"{target}: existing ledger files field must be an object")
+    if "files" not in old or not isinstance(old["files"], dict):
+        raise InstallerError(f"{target}: existing ledger files field missing or not an object")
+    old_files = old["files"]
 
     stale_files: list[Path] = []
     for rel in sorted(old_files.keys(), key=str):
@@ -672,9 +678,12 @@ def _plan_stale_ledger_cleanup(
         if target_f.is_file():
             stale_files.append(target_f)
 
-    old_extra = old.get("extra_files", {})
-    if not isinstance(old_extra, dict):
-        raise InstallerError(f"{target}: existing ledger extra_files field must be an object")
+    if "extra_files" not in old or not isinstance(old["extra_files"], dict):
+        raise InstallerError(f"{target}: existing ledger extra_files field missing or not an object")
+    old_extra = old["extra_files"]
+
+    if "managed_blocks" not in old or not isinstance(old["managed_blocks"], list):
+        raise InstallerError(f"{target}: existing ledger managed_blocks field missing or not a list")
 
     allowed_prefixes = TARGET_EXTRA_PREFIXES[target]
     stale_extra: list[Path] = []
@@ -977,8 +986,10 @@ def _apply_or_dry_run_target(
             else ([], [])
         )
 
-        # Preserve original created_file flag across repeated --apply runs
+        # Preserve original created_file flag across repeated --apply runs (never follow symlinked .codex/skills)
         created_file = created_now
+        _assert_no_symlink_components(codex_skills_dir, home)
+        _assert_no_symlink_components(agents_skills_dir, home)
         prev_ledger_path = codex_skills_dir / LEDGER_FILENAME
         if prev_ledger_path.is_file() and not os.path.islink(prev_ledger_path):
             try:
@@ -1129,10 +1140,10 @@ def _verify_ledger_common(
                 )
 
     # Verify extra_files checksums with target-owned prefix + symlink + confinement enforcement
-    extra_map = ledger.get("extra_files", {}) if "extra_files" in ledger else {}
-    if not isinstance(extra_map, dict):
-        errors.append(f"{expected_target}: ledger extra_files must be an object")
+    if "extra_files" not in ledger or not isinstance(ledger["extra_files"], dict):
+        errors.append(f"{expected_target}: ledger extra_files missing or not an object")
     else:
+        extra_map = ledger["extra_files"]
         allowed_prefixes = TARGET_EXTRA_PREFIXES.get(expected_target, ())
         if extra_map and not allowed_prefixes:
             errors.append(f"{expected_target}: extra_files not permitted for target '{expected_target}'")
@@ -1172,13 +1183,14 @@ def _verify_ledger_common(
                 )
 
     # Verify managed_blocks structure & target ownership
-    mblocks = ledger.get("managed_blocks", []) if "managed_blocks" in ledger else []
     allowed_mb = TARGET_MANAGED_BLOCK_PATHS.get(expected_target, frozenset())
-    if not isinstance(mblocks, list):
-        errors.append(f"{expected_target}: ledger managed_blocks must be a list")
+    if "managed_blocks" not in ledger or not isinstance(ledger["managed_blocks"], list):
+        errors.append(f"{expected_target}: ledger managed_blocks missing or not a list")
     else:
+        mblocks = ledger["managed_blocks"]
         if mblocks and not allowed_mb:
             errors.append(f"{expected_target}: managed_blocks not permitted for target '{expected_target}'")
+        seen_mb_paths: set[str] = set()
         for mb in mblocks:
             if not isinstance(mb, dict):
                 errors.append(f"{expected_target}: managed_blocks entry must be an object")
@@ -1187,6 +1199,10 @@ def _verify_ledger_common(
             if not isinstance(mb_rel, str):
                 errors.append(f"{expected_target}: managed_blocks entry path must be a string")
                 continue
+            if mb_rel in seen_mb_paths:
+                errors.append(f"{expected_target}: duplicate managed_blocks entry for path {mb_rel!r}")
+                continue
+            seen_mb_paths.add(mb_rel)
             if allowed_mb and mb_rel not in allowed_mb:
                 errors.append(
                     f"{expected_target}: managed_blocks path not permitted for target '{expected_target}': {mb_rel!r}"
@@ -1328,7 +1344,9 @@ def _verify_target(
         errors.extend(errs)
         if ledger:
             extra_files = ledger.get("extra_files")
-            if isinstance(extra_files, dict):
+            if not isinstance(extra_files, dict):
+                errors.append("claude-code: ledger extra_files missing or not an object")
+            else:
                 cmd_entries = [
                     k for k in extra_files if isinstance(k, str) and k.startswith(".claude/commands/")
                 ]
@@ -1397,7 +1415,25 @@ def _verify_target(
                         _verify_skill_md(agents_skills_dir / slug / "SKILL.md", slug, agents_skills_dir, home)
                     )
             extra_files = ledger.get("extra_files")
-            if isinstance(extra_files, dict):
+            if not isinstance(extra_files, dict):
+                errors.append("codex: ledger extra_files missing or not an object")
+            else:
+                # Verify .agents/skills/ mirror parity for every file recorded in ledger["files"]
+                files_map = ledger.get("files")
+                if isinstance(files_map, dict):
+                    for rel, expected_sha in sorted(files_map.items(), key=lambda kv: str(kv[0])):
+                        if not isinstance(rel, str):
+                            continue
+                        mirror_key = f".agents/skills/{rel}"
+                        if mirror_key not in extra_files:
+                            errors.append(
+                                f"codex: missing .agents/skills mirror entry in ledger extra_files: {mirror_key}"
+                            )
+                        elif isinstance(expected_sha, str) and extra_files[mirror_key] != expected_sha:
+                            errors.append(
+                                f"codex: .agents/skills mirror SHA-256 mismatch in ledger for {rel}"
+                            )
+
                 # Verify all 7 installed Codex TOMLs with strict path & symlink confinement
                 agents_dir = home / ".codex" / "agents"
                 toml_entries = sorted(
@@ -1442,7 +1478,9 @@ def _verify_target(
 
             # Verify managed block in ~/.codex/AGENTS.md
             mblocks = ledger.get("managed_blocks")
-            if isinstance(mblocks, list):
+            if not isinstance(mblocks, list):
+                errors.append("codex: ledger managed_blocks missing or not a list")
+            else:
                 if not mblocks:
                     errors.append("codex: missing managed_blocks entry for .codex/AGENTS.md")
                 for mb in mblocks:
@@ -1524,10 +1562,10 @@ def _uninstall_from_root(
             if fpath.is_file():
                 files_to_unlink.append(fpath)
 
-    extra_map = ledger.get("extra_files", {}) if "extra_files" in ledger else {}
-    if not isinstance(extra_map, dict):
-        errors.append(f"{target}: ledger extra_files must be an object")
+    if "extra_files" not in ledger or not isinstance(ledger["extra_files"], dict):
+        errors.append(f"{target}: ledger extra_files missing or not an object")
     else:
+        extra_map = ledger["extra_files"]
         allowed_prefixes = TARGET_EXTRA_PREFIXES[target]
         if extra_map and not allowed_prefixes:
             errors.append(f"{target}: extra_files not permitted for target '{target}'")
@@ -1550,14 +1588,15 @@ def _uninstall_from_root(
                 if fpath.is_file():
                     extra_to_unlink.append(fpath)
 
-    mblocks = ledger.get("managed_blocks", []) if "managed_blocks" in ledger else []
-    if not isinstance(mblocks, list):
-        errors.append(f"{target}: ledger managed_blocks must be a list")
+    if "managed_blocks" not in ledger or not isinstance(ledger["managed_blocks"], list):
+        errors.append(f"{target}: ledger managed_blocks missing or not a list")
     else:
+        mblocks = ledger["managed_blocks"]
         allowed_mb = TARGET_MANAGED_BLOCK_PATHS[target]
         if mblocks and not allowed_mb:
             errors.append(f"{target}: managed_blocks not permitted for target '{target}'")
         else:
+            seen_mb_paths: set[str] = set()
             for mb in mblocks:
                 if not isinstance(mb, dict):
                     errors.append(f"{target}: managed_blocks entry must be an object")
@@ -1566,6 +1605,10 @@ def _uninstall_from_root(
                 if not isinstance(mb_rel, str):
                     errors.append(f"{target}: managed_blocks entry path must be a string")
                     continue
+                if mb_rel in seen_mb_paths:
+                    errors.append(f"{target}: duplicate managed_blocks entry for path {mb_rel!r}")
+                    continue
+                seen_mb_paths.add(mb_rel)
                 if mb_rel not in allowed_mb:
                     errors.append(
                         f"{target}: managed_blocks path not permitted for target '{target}': {mb_rel!r}"
