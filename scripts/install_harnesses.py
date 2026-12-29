@@ -183,6 +183,26 @@ def _assert_no_symlink_components(path: Path, stop_at: Path) -> None:
             raise InstallerError(f"Symlink component forbidden: {cur}")
 
 
+def _assert_ancestors_not_files(path: Path, stop_at: Path) -> None:
+    """Assert neither path nor any existing ancestor component is a non-directory."""
+    if ".." in path.parts:
+        raise InstallerError(f"Path traversal ('..') forbidden in path: {path}")
+    try:
+        rel = path.relative_to(stop_at)
+        cur = stop_at
+        parts = rel.parts
+    except ValueError:
+        check_path = path if path.is_absolute() else (Path.cwd() / path)
+        cur = Path(check_path.anchor) if check_path.anchor else Path("/")
+        parts = check_path.parts[1:] if check_path.anchor else check_path.parts
+    for part in parts:
+        cur = cur / part
+        if os.path.islink(cur):
+            continue
+        if cur.exists() and not cur.is_dir():
+            raise InstallerError(f"Planned directory component exists as a non-directory: {cur}")
+
+
 def _assert_planned_destinations_safe(
     base_dir: Path,
     rel_paths: Iterable[str],
@@ -190,9 +210,15 @@ def _assert_planned_destinations_safe(
 ) -> None:
     """Preflight EVERY planned destination path and its ancestors before dry-run or apply writes."""
     _assert_no_symlink_components(base_dir, stop_at)
+    _assert_ancestors_not_files(base_dir, stop_at)
+    checked_parents: set[Path] = {base_dir}
     for rel in sorted(rel_paths):
         dst = base_dir / _validate_rel_path(rel)
         _assert_no_symlink_components(dst, stop_at)
+        parent = dst.parent
+        if parent not in checked_parents:
+            _assert_ancestors_not_files(parent, stop_at)
+            checked_parents.add(parent)
         if not os.path.islink(dst) and dst.is_dir():
             raise InstallerError(f"Planned destination file exists as a directory: {dst}")
 
@@ -651,8 +677,13 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
                     raise InstallerError(
                         f"aside: ASIDE_SKILLS_DIR ancestor component is a symlink: {cur}"
                     )
+                if not os.path.islink(cur) and cur.exists() and not cur.is_dir():
+                    raise InstallerError(
+                        f"aside: Planned directory component exists as a non-directory: {cur}"
+                    )
             stop_at = override_path.parent
         _assert_no_symlink_components(override_path, stop_at)
+        _assert_ancestors_not_files(override_path, stop_at)
         return [override_path], stop_at
 
     aside_base = home / ".aside"
@@ -661,6 +692,7 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
         raise InstallerError(f"aside: symlink detected at {aside_base}")
     if os.path.islink(users_dir):
         raise InstallerError(f"aside: symlink detected at {users_dir}")
+    _assert_ancestors_not_files(users_dir, home)
 
     if users_dir.is_dir():
         profiles = sorted(users_dir.iterdir(), key=lambda p: p.name)
@@ -673,6 +705,10 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
             skills_dir = prof / "skills"
             if os.path.islink(skills_dir):
                 raise InstallerError(f"aside: symlink detected at {skills_dir}")
+            if skills_dir.exists() and not skills_dir.is_dir():
+                raise InstallerError(
+                    f"aside: Planned directory component exists as a non-directory: {skills_dir}"
+                )
             user_sub = skills_dir / "user"
             if os.path.islink(user_sub):
                 raise InstallerError(f"aside: symlink detected at {user_sub}")
@@ -1028,6 +1064,7 @@ def _apply_or_dry_run_target(
         # Validate AGENTS.md & stale ledger BEFORE mutating disk
         agents_md_path = home / ".codex" / "AGENTS.md"
         _assert_safe_confined_path(agents_md_path, home, home)
+        _assert_ancestors_not_files(agents_md_path.parent, home)
         if agents_md_path.exists() and not agents_md_path.is_file():
             raise InstallerError(f"codex: {agents_md_path} exists and is not a regular file")
         if agents_md_path.is_file():
@@ -1514,6 +1551,16 @@ def _verify_target(
                         lprods = ldata.get("products")
                         if ldata.get("skill_count") != 25 or not isinstance(lskills, list) or len(lskills) != 25:
                             errors.append("agentsroom: library must contain 25 skills")
+                        else:
+                            actual_lib_slugs = sorted(
+                                s.get("slug")
+                                for s in lskills
+                                if isinstance(s, dict) and isinstance(s.get("slug"), str)
+                            )
+                            if actual_lib_slugs != meta["all_slugs"]:
+                                errors.append(
+                                    "agentsroom: library skills list mismatch with canonical 25 skills"
+                                )
                         if ldata.get("bot_count") != 7 or not isinstance(lbots, list) or len(lbots) != 7:
                             errors.append("agentsroom: library must contain 7 bots")
                         if ldata.get("product_count") != 14 or not isinstance(lprods, list) or len(lprods) != 14:
@@ -1569,15 +1616,27 @@ def _verify_target(
                                 f"codex: .agents/skills mirror SHA-256 mismatch in ledger for {rel}"
                             )
 
-                # Verify all 7 installed Codex TOMLs with strict path & symlink confinement
+                # Verify all 7 canonical installed Codex TOMLs with strict path & symlink confinement
                 agents_dir = home / ".codex" / "agents"
+                codex_agents_src_dir = repo_root / "adapters/codex/agents"
+                expected_toml_names = sorted(
+                    p.name for p in codex_agents_src_dir.glob("*.toml") if p.is_file()
+                )
                 toml_entries = sorted(
                     k
                     for k in extra_files
                     if isinstance(k, str) and k.startswith(".codex/agents/") and k.endswith(".toml")
                 )
-                if len(toml_entries) != 7:
-                    errors.append(f"codex: expected 7 agent TOMLs in ledger, found {len(toml_entries)}")
+                if len(toml_entries) != len(expected_toml_names) or len(toml_entries) != 7:
+                    errors.append(
+                        f"codex: expected {len(expected_toml_names)} canonical agent TOMLs in ledger, found {len(toml_entries)}"
+                    )
+                for tname in expected_toml_names:
+                    expected_key = f".codex/agents/{tname}"
+                    if expected_key not in extra_files:
+                        errors.append(
+                            f"codex: missing required agent TOML in ledger extra_files: {expected_key}"
+                        )
                 for rel in toml_entries:
                     try:
                         rel_p = _validate_rel_path(rel)

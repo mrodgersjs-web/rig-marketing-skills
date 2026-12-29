@@ -137,6 +137,23 @@ def _copy_tree_hard_no_symlinks(src: Path, dst: Path) -> None:
             shutil.copy2(child, target, follow_symlinks=False)
 
 
+def _assert_no_type_collisions(src: Path, dst: Path) -> None:
+    """Recursively verify that no existing path in `dst` collides in file/directory type with `src`."""
+    if not dst.exists():
+        return
+    if dst.is_symlink():
+        raise ValueError(f"symlink rejected at destination during bootstrap pre-check: {dst}")
+    if src.is_file():
+        if not dst.is_file():
+            raise OSError(f"out_root collision: expected file, found non-file at {dst}")
+        return
+    if src.is_dir():
+        if not dst.is_dir():
+            raise OSError(f"out_root collision: expected directory, found non-directory at {dst}")
+        for child in sorted(src.iterdir()):
+            _assert_no_type_collisions(child, dst / child.name)
+
+
 def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
     """Copy governance files from `source_root` into isolated `out_root` with zero symlinks."""
     required_files = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json")
@@ -157,13 +174,13 @@ def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
             raise OSError(f"out_root exists and is not a directory: {out_root}")
         _assert_no_symlinks_tree(out_root)
         for fname in required_files:
-            dst_f = out_root / fname
-            if dst_f.exists() and not dst_f.is_file():
-                raise OSError(f"out_root collision: expected file, found non-file at {dst_f}")
+            src_f = source_root / fname
+            if src_f.is_file():
+                _assert_no_type_collisions(src_f, out_root / fname)
         for dirname in dir_names:
-            dst_d = out_root / dirname
-            if dst_d.exists() and not dst_d.is_dir():
-                raise OSError(f"out_root collision: expected directory, found non-directory at {dst_d}")
+            src_d = source_root / dirname
+            if src_d.exists():
+                _assert_no_type_collisions(src_d, out_root / dirname)
 
     first_created: Path | None = None
     if not out_root.exists():

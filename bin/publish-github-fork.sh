@@ -420,6 +420,55 @@ def _collect_remote_urls(git_dir: Path, remote_name: str) -> list[str]:
     return urls
 
 
+def _collect_effective_env_remote_urls(remote_name: str) -> list[str]:
+    """Collect fetch (--all) and push (--push --all) URLs resolved in the caller's unmodified git environment."""
+    urls: list[str] = []
+    seen: set[str] = set()
+    for cmd in (
+        ["git", "remote", "get-url", "--all", remote_name],
+        ["git", "remote", "get-url", "--push", "--all", remote_name],
+    ):
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                for line in proc.stdout.splitlines():
+                    u = line.strip()
+                    if u and u not in seen:
+                        seen.add(u)
+                        urls.append(u)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return urls
+
+
+def _validate_remote_url_not_colliding(remote_url: str, remote_name: str, source_desc: str) -> None:
+    try:
+        remote_norm = _normalize_repo(remote_url, strip_query_fragment=True, for_remote=True)
+    except PublishError as exc:
+        raise PublishError(
+            f"Hard collision guard blocked malformed or unsafe git remote '{remote_name}' in {source_desc} -> "
+            f"{remote_url!r}: {exc}",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        ) from exc
+    remote_key = _collision_canonical(remote_norm) if remote_norm else ""
+    if remote_norm in FORBIDDEN_COLLISION_SLUGS or remote_key in FORBIDDEN_COLLISION_SLUGS:
+        raise PublishError(
+            f"Hard collision guard blocked configured git remote '{remote_name}' in {source_desc} -> {remote_url!r} "
+            f"(normalized: {remote_key!r}). Update remote to '{DEFAULT_REPO}' first.",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+
+
 def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: str) -> str:
     norm = _normalize_repo(raw_repo, strip_query_fragment=False)
     collision_key = _collision_canonical(norm)
@@ -440,28 +489,15 @@ def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: s
             1,
         )
 
-    # Check configured git remote fetch AND push URLs in BOTH repo_root and caller CWD git repo
+    # Check configured git remote fetch AND push URLs in repo_root, caller CWD, GIT_DIR, and GIT_COMMON_DIR
     for git_dir in _collect_git_repo_dirs(repo_root):
         for remote_url in _collect_remote_urls(git_dir, remote_name):
-            try:
-                remote_norm = _normalize_repo(remote_url, strip_query_fragment=True, for_remote=True)
-            except PublishError as exc:
-                raise PublishError(
-                    f"Hard collision guard blocked malformed or unsafe git remote '{remote_name}' in {git_dir} -> "
-                    f"{remote_url!r}: {exc}",
-                    "REPO_COLLISION_FORBIDDEN",
-                    "BLOCKED_COLLISION",
-                    1,
-                ) from exc
-            remote_key = _collision_canonical(remote_norm) if remote_norm else ""
-            if remote_norm in FORBIDDEN_COLLISION_SLUGS or remote_key in FORBIDDEN_COLLISION_SLUGS:
-                raise PublishError(
-                    f"Hard collision guard blocked configured git remote '{remote_name}' in {git_dir} -> {remote_url!r} "
-                    f"(normalized: {remote_key!r}). Update remote to '{DEFAULT_REPO}' first.",
-                    "REPO_COLLISION_FORBIDDEN",
-                    "BLOCKED_COLLISION",
-                    1,
-                )
+            _validate_remote_url_not_colliding(remote_url, remote_name, str(git_dir))
+
+    # Also check effective fetch AND push URLs resolved by git in the caller's unmodified environment
+    # (catches GIT_DIR + GIT_COMMON_DIR standard commondirs without HEAD, GIT_WORK_TREE, GIT_CONFIG_*, etc.)
+    for remote_url in _collect_effective_env_remote_urls(remote_name):
+        _validate_remote_url_not_colliding(remote_url, remote_name, "caller git environment")
 
     return norm
 

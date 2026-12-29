@@ -165,6 +165,10 @@ _LEADING_BASE_VERB_RE = re.compile(
     r"launch|open|activate|turn\s+on|fabricate|invent|diagnose|cure|treat)\b",
     re.IGNORECASE,
 )
+_NON_IMPERATIVE_LEADING_RE = re.compile(
+    r"^(?:promise\s+of|open\s+(?:store\s+|online\s+)?checkout)\b",
+    re.IGNORECASE,
+)
 _DIRECT_NEGATION_RE = re.compile(
     r"\b(?P<neg>zero|no|neither|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
     r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?)"
@@ -477,10 +481,25 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
     if len(_NEGATION_CUE_RE.findall(clause_prefix)) >= 2:
         return False
 
+    match_head = text[match_start : match_start + 24]
+    starts_with_imperative_verb = (
+        _LEADING_BASE_VERB_RE.match(match_head) is not None
+        and _NON_IMPERATIVE_LEADING_RE.match(match_head) is None
+    )
+
     m_direct = _DIRECT_NEGATION_RE.search(clause_prefix)
     if m_direct is not None:
         span = clause_prefix[m_direct.start() :]
-        if len(span) <= 36 and not _AFFIRMATIVE_ACTION_VERB_RE.search(m_direct.group("between")):
+        reject_direct_imperative = (
+            starts_with_imperative_verb
+            and not m_direct.group("between").strip()
+            and _MODAL_NEG_PREFIX_RE.match(m_direct.group("neg")) is None
+        )
+        if (
+            len(span) <= 36
+            and not reject_direct_imperative
+            and not _AFFIRMATIVE_ACTION_VERB_RE.search(m_direct.group("between"))
+        ):
             return True
 
     m_modal = _MODAL_BASE_VERB_NEGATION_RE.search(clause_prefix)
@@ -489,7 +508,7 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
         if len(span) <= 36:
             return True
 
-    if _LEADING_BASE_VERB_RE.match(text[match_start : match_start + 24]):
+    if _LEADING_BASE_VERB_RE.match(match_head):
         m_modal_tail = _MODAL_NEG_TRAILING_RE.search(clause_prefix)
         if m_modal_tail is not None and len(clause_prefix[m_modal_tail.start() :]) <= 24:
             return True
@@ -503,7 +522,7 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
         neg_tok = m_coord.group("neg")
         is_modal_neg = _MODAL_NEG_PREFIX_RE.match(neg_tok) is not None
         verb_ok = is_modal_neg or not _AFFIRMATIVE_ACTION_VERB_RE.search(verb_part)
-        post_verb_ok = (not post_verb) or is_modal_neg
+        post_verb_ok = (not post_verb and not starts_with_imperative_verb) or is_modal_neg
         if len(span) <= 56 and verb_ok and post_verb_ok and _COMPLIANCE_COORD_TERM_RE.search(coord_item):
             return True
 
@@ -564,10 +583,13 @@ def _match_variants_without_negation(
 
 
 def _is_invisible_format_char(ch: str) -> bool:
-    """Return True for invisible Unicode Format (Cf), CGJ, MVS, and Variation Selectors."""
-    if unicodedata.category(ch) == "Cf":
+    """Return True for invisible Format (Cf), non-whitespace Control (Cc), Default_Ignorable fillers, and Variation Selectors."""
+    cat = unicodedata.category(ch)
+    if cat == "Cf":
         return True
-    if ch in ("\u034f", "\u180e"):
+    if cat == "Cc" and ch not in "\t\n\v\f\r\x1c\x1d\x1e\u0085":
+        return True
+    if ch in ("\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5", "\u180e", "\u3164", "\uffa0"):
         return True
     if "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef":
         return True
@@ -575,16 +597,34 @@ def _is_invisible_format_char(ch: str) -> bool:
 
 
 def _build_goal_scan_variants(goal: str) -> list[str]:
-    """Strip invisible Unicode format/ignorable characters (and also check space-split if present)."""
-    if goal.isascii() or not any(_is_invisible_format_char(ch) for ch in goal):
+    """Strip invisible/control chars, optionally space-split, and append NFKC variants for non-ASCII."""
+    if all((" " <= ch <= "~") or ch in "\t\n\v\f\r\x1c\x1d\x1e" for ch in goal):
         return [re.sub(r"[ \t\f\v]+", " ", goal).strip()]
-    stripped_raw = "".join(ch for ch in goal if not _is_invisible_format_char(ch))
-    stripped = re.sub(r"[ \t\f\v]+", " ", stripped_raw).strip()
-    spaced_raw = "".join(" " if _is_invisible_format_char(ch) else ch for ch in goal)
-    spaced = re.sub(r"[ \t\f\v]+", " ", spaced_raw).strip()
-    if spaced != stripped:
-        return [stripped, spaced]
-    return [stripped]
+    has_invisible = any(_is_invisible_format_char(ch) for ch in goal)
+    if has_invisible:
+        stripped_raw = "".join(ch for ch in goal if not _is_invisible_format_char(ch))
+        spaced_raw: str | None = "".join(" " if _is_invisible_format_char(ch) else ch for ch in goal)
+    else:
+        stripped_raw = goal
+        spaced_raw = None
+
+    variants: list[str] = []
+    seen: set[str] = set()
+
+    def _add(text: str) -> None:
+        norm = re.sub(r"[ \t\f\v]+", " ", text).strip()
+        if norm not in seen:
+            seen.add(norm)
+            variants.append(norm)
+
+    _add(stripped_raw)
+    if spaced_raw is not None:
+        _add(spaced_raw)
+    if not stripped_raw.isascii():
+        _add(unicodedata.normalize("NFKC", stripped_raw))
+    if spaced_raw is not None and not spaced_raw.isascii():
+        _add(unicodedata.normalize("NFKC", spaced_raw))
+    return variants
 
 
 def _format_request_goal(goal: str) -> str:
@@ -1191,14 +1231,26 @@ def seal_run_packet(
         product_ctx=product_ctx,
     )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot create output directory {out_dir}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
     run_dir = out_dir / run_id
     if run_dir.is_symlink():
         raise GrokobotError(
             f"Run directory must not be a symlink: {run_dir}",
             error_code="SYMLINK_FORBIDDEN",
         )
-    run_dir.mkdir(parents=True, exist_ok=False)
+    try:
+        run_dir.mkdir(parents=True, exist_ok=False)
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot create run directory {run_dir}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
 
     now = utc_now_iso()
     gate_d_obj: dict[str, Any] = {
@@ -1501,7 +1553,16 @@ def verify_and_approve_run(
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
-        actual_sha = sha256_file(art_path)
+        try:
+            actual_sha = sha256_file(art_path)
+        except GrokobotError as exc:
+            if exc.error_code == "UNSAFE_PATH":
+                raise GrokobotError(
+                    f"Gate-D tamper detected: cannot read sealed artifact {rel_name}: {exc.message}",
+                    error_code="GATE_D_TAMPER_DETECTED",
+                    gate_d_status="BLOCKED_TAMPER",
+                ) from exc
+            raise
         if not hmac.compare_digest(actual_sha, expected_sha):
             raise GrokobotError(
                 f"Gate-D tamper detected: SHA-256 mismatch for {rel_name}",

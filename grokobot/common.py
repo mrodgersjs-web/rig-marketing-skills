@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -130,12 +131,19 @@ def sha256_bytes(data: bytes) -> str:
 
 def sha256_file(path: Path) -> str:
     """Return SHA-256 digest of a verified regular non-symlink file."""
-    if path.is_symlink() or not path.is_file():
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise GrokobotError(
+                f"Expected regular non-symlink file: {path}",
+                error_code="UNSAFE_PATH",
+            )
+        data = path.read_bytes()
+    except OSError as exc:
         raise GrokobotError(
-            f"Expected regular non-symlink file: {path}",
+            f"Cannot read file {path}: {exc}",
             error_code="UNSAFE_PATH",
-        )
-    return sha256_bytes(path.read_bytes())
+        ) from exc
+    return sha256_bytes(data)
 
 
 def validate_safe_external_dir(
@@ -172,10 +180,30 @@ def validate_safe_external_dir(
     cur = Path(abs_candidate.anchor) if abs_candidate.anchor else Path("/")
     for part in (abs_candidate.parts[1:] if abs_candidate.anchor else abs_candidate.parts):
         cur = cur / part
-        if cur not in _OS_SYSTEM_ANCESTOR_DIRS and cur.is_symlink():
+        try:
+            is_link = cur.is_symlink()
+        except OSError as exc:
+            raise GrokobotError(
+                f"{field_name} cannot be inspected safely: {exc}",
+                error_code="UNSAFE_PATH",
+            ) from exc
+        if cur not in _OS_SYSTEM_ANCESTOR_DIRS and is_link:
             raise GrokobotError(
                 f"{field_name} ancestor or target component must not be a symlink: {cur}",
                 error_code="SYMLINK_FORBIDDEN",
+            )
+        try:
+            exists = cur.exists()
+            is_dir = cur.is_dir() if exists else False
+        except OSError as exc:
+            raise GrokobotError(
+                f"{field_name} cannot be inspected safely: {exc}",
+                error_code="UNSAFE_PATH",
+            ) from exc
+        if exists and not is_dir:
+            raise GrokobotError(
+                f"{field_name} ancestor or target exists and is not a directory: {cur}",
+                error_code="NOT_A_DIRECTORY",
             )
     try:
         resolved = candidate.resolve(strict=must_exist)
@@ -281,13 +309,19 @@ def read_safe_text_file(root: Path, rel_path: str) -> str:
 def write_text_no_symlink(path: Path, content: str) -> None:
     """Write UTF-8 text safely after ensuring target is not a symlink."""
     reject_nul(content, path.name)
-    if path.is_symlink():
+    try:
+        if path.is_symlink():
+            raise GrokobotError(
+                f"Refusing to write through symlink: {path}",
+                error_code="SYMLINK_FORBIDDEN",
+            )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    except OSError as exc:
         raise GrokobotError(
-            f"Refusing to write through symlink: {path}",
-            error_code="SYMLINK_FORBIDDEN",
-        )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+            f"Cannot write file {path}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
 
 
 def write_json_no_symlink(path: Path, obj: Any) -> None:
@@ -315,10 +349,25 @@ def assert_dir_has_no_symlinks(directory: Path) -> None:
             )
 
 
+def _is_stripped_control_or_format_char(ch: str) -> bool:
+    """Return True for non-whitespace Cc control chars, Cf format chars, and Default_Ignorable fillers."""
+    cat = unicodedata.category(ch)
+    if cat == "Cf":
+        return True
+    if cat == "Cc" and ch not in "\t\n\v\f\r\x1c\x1d\x1e\u0085":
+        return True
+    if ch in ("\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5", "\u180e", "\u3164", "\uffa0"):
+        return True
+    if "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef":
+        return True
+    return False
+
+
 def sanitize_single_line(value: str, *, field_name: str, max_len: int = 160) -> str:
     """Sanitize metadata strings (e.g., approver) into clean single-line text."""
     reject_nul(value, field_name)
-    cleaned = re.sub(r"[\r\n\t\v\f\x1c\x1d\x1e\u0085\u2028\u2029]+", " ", value).strip()
+    filtered = "".join(ch for ch in value if not _is_stripped_control_or_format_char(ch))
+    cleaned = re.sub(r"[\r\n\t\v\f\x1c\x1d\x1e\u0085\u2028\u2029]+", " ", filtered).strip()
     if not cleaned:
         raise GrokobotError(
             f"{field_name} cannot be blank",
