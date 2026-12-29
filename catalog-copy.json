@@ -169,5 +169,12 @@
     "detail": "Every target account, its sources and its CRM status.",
     "summary": "Deploys one shared database of your target accounts. Import your list, and it keeps every value with its source and date, hides customers and open deals using HubSpot, ranks the accounts to work now, and only buys missing data after you approve the cost. Your team's agents read it through a simple API.",
     "themes": ["Outbound", "Analytics"]
+  },
+  "grokobot-marketing": {
+    "title": "Grokobot Marketing",
+    "outcome": "Run any marketing skill for any RIG product under Gate-D",
+    "detail": "Product-aware routing, specialist Grokobots, and drafts-only governance.",
+    "summary": "Orchestrates all 24 marketing skills across all 14 Rodgers Intelligence Group products and 16 industry verticals with dual-mode Grokobot/Graphed adapters, product compliance guardrails, and hard Gate-D approval receipts.",
+    "themes": ["Product", "Analytics"]
   }
 }

@@ -249,6 +249,12 @@
         "light": "thumbnails/light.webp",
         "dark": "thumbnails/dark.webp"
       }
+    },
+    {
+      "name": "grokobot-marketing",
+      "version": "1.0.0",
+      "path": "skills/grokobot-marketing",
+      "summary": "RIG Grokobot marketing orchestrator: routes all 24 upstream marketing skills across all 14 Rodgers Intelligence Group products and 16 verticals under hard Gate-D drafts-only governance and dual-mode Grokobot/Graphed adapters"
     }
   ]
 }
