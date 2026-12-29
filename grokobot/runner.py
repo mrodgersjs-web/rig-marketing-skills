@@ -130,6 +130,8 @@ def route_marketing_goal(
     """Route a marketing goal to ranked skills and a specialist Grokobot."""
     if not goal or not goal.strip():
         raise GrokobotError("Goal cannot be empty", error_code="INVALID_GOAL")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise GrokobotError("top_k must be an integer >= 1", error_code="INVALID_INPUT")
     return route_goal(
         root=root,
         product_slug=product_slug,
@@ -189,19 +191,23 @@ def run_marketing_skill(
         skill_slug=skill_slug,
         action=action,
         goal=effective_goal,
+        root=root,
     )
 
     bot_entry = _select_bot_for_skill(roster, skill_meta, product_slug)
 
-    # Resolve safe output directory (never polluting git repository by default).
-    if out_dir is not None:
-        target_out_dir = validate_safe_external_dir(
-            out_dir,
-            field_name="out_dir",
-            must_exist=False,
-        )
-    else:
-        target_out_dir = Path(tempfile.gettempdir()) / "rig-marketing-skills-runs"
+    # Resolve safe output directory (never polluting git repository by default;
+    # always validate for symlinks/traversal even when using default temp dir).
+    raw_out_dir: str | Path = (
+        out_dir
+        if out_dir is not None
+        else Path(tempfile.gettempdir()) / "rig-marketing-skills-runs"
+    )
+    target_out_dir = validate_safe_external_dir(
+        raw_out_dir,
+        field_name="out_dir",
+        must_exist=False,
+    )
 
     # Run honest 6-primitive adapter preflight (zero live network calls).
     adapter = get_adapter(

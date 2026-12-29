@@ -39,32 +39,176 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "COPY",
         "VACUUM",
         "LOCK",
+        "INTO",
+        "OUTFILE",
+        "DUMPFILE",
+        "LOAD_EXTENSION",
+        "SET",
+        "DO",
     }
 )
-_SQL_COMMENT_LINE_RE = re.compile(r"--[^\n]*")
-_SQL_COMMENT_BLOCK_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
-_SQL_STRING_SINGLE_RE = re.compile(r"'(?:''|[^'])*'")
+_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
 _SQL_WORD_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
+
+
+def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
+    """Single-pass left-to-right SQL lexer.
+
+    Simultaneously handles single-quoted strings (with '' escapes), double-quoted
+    identifiers (with "" escapes), PostgreSQL dollar-quoted strings ($tag$...$tag$),
+    block comments (/*...*/), and line comments (--...). Fails closed on any
+    unclosed quote or block comment.
+
+    Returns (cleaned_sql, sanitized_sql) where:
+      - cleaned_sql strips comments to spaces while preserving valid string literals.
+      - sanitized_sql strips comments to spaces and replaces single-quoted /
+        dollar-quoted string literals with " '' " for safe keyword & semicolon checks.
+    """
+    cleaned_parts: list[str] = []
+    sanitized_parts: list[str] = []
+    i = 0
+    n = len(sql)
+
+    while i < n:
+        ch = sql[i]
+
+        # 1. Line comment: --[^\n]*
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            newline_idx = sql.find("\n", i + 2)
+            i = n if newline_idx == -1 else newline_idx + 1
+            cleaned_parts.append(" ")
+            sanitized_parts.append(" ")
+            continue
+
+        # 2. Block comment: /* ... */
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            end = sql.find("*/", i + 2)
+            if end == -1:
+                raise GrokobotError(
+                    "Unclosed SQL block comment ('/*') forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            if "/*" in sql[i + 2 : end]:
+                raise GrokobotError(
+                    "Nested SQL block comment forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            i = end + 2
+            cleaned_parts.append(" ")
+            sanitized_parts.append(" ")
+            continue
+
+        # Stray closing block comment delimiter outside a comment
+        if ch == "*" and i + 1 < n and sql[i + 1] == "/":
+            raise GrokobotError(
+                "Unexpected SQL block comment terminator ('*/') in read-only warehouse adapter",
+                error_code="SQL_READ_ONLY_VIOLATION",
+            )
+
+        # 3. Single-quoted string literal: '(?:''|[^'])*'
+        if ch == "'":
+            is_pg_escape_str = (
+                i > 0
+                and sql[i - 1] in ("e", "E")
+                and (i == 1 or not (sql[i - 2].isalnum() or sql[i - 2] == "_"))
+            )
+            j = i + 1
+            closed = False
+            while j < n:
+                if is_pg_escape_str and sql[j] == "\\":
+                    if j + 1 >= n:
+                        break
+                    j += 2
+                    continue
+                if sql[j] == "'":
+                    if j + 1 < n and sql[j + 1] == "'":
+                        j += 2
+                        continue
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                raise GrokobotError(
+                    "Unclosed single-quoted SQL string literal forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            if is_pg_escape_str and "\\" in sql[i + 1 : j]:
+                raise GrokobotError(
+                    "Backslash-escaped E'...' SQL strings are forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            cleaned_parts.append(sql[i : j + 1])
+            sanitized_parts.append(" '' ")
+            i = j + 1
+            continue
+
+        # 4. Double-quoted identifier: "(?:""|[^"])*"
+        if ch == '"':
+            j = i + 1
+            closed = False
+            while j < n:
+                if sql[j] == '"':
+                    if j + 1 < n and sql[j + 1] == '"':
+                        j += 2
+                        continue
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                raise GrokobotError(
+                    "Unclosed double-quoted SQL identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            inner = sql[i + 1 : j].replace('""', '"')
+            if inner.strip().upper() in {"LOAD_EXTENSION", "EXEC", "EXECUTE"}:
+                raise GrokobotError(
+                    f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            cleaned_parts.append(sql[i : j + 1])
+            sanitized_parts.append(" _ident_ ")
+            i = j + 1
+            continue
+
+        # 5. Dollar-quoted string literal: $tag$...$tag$ (matching exact tag)
+        if ch == "$":
+            tag_match = _DOLLAR_TAG_RE.match(sql, i)
+            if tag_match is not None:
+                tag = tag_match.group(0)
+                end = sql.find(tag, tag_match.end())
+                if end == -1:
+                    raise GrokobotError(
+                        f"Unclosed dollar-quoted SQL string ({tag}) forbidden in read-only warehouse adapter",
+                        error_code="SQL_READ_ONLY_VIOLATION",
+                    )
+                cleaned_parts.append(sql[i : end + len(tag)])
+                sanitized_parts.append(" '' ")
+                i = end + len(tag)
+                continue
+
+        cleaned_parts.append(ch)
+        sanitized_parts.append(ch)
+        i += 1
+
+    return "".join(cleaned_parts).strip(), "".join(sanitized_parts).strip()
 
 
 def assert_read_only_sql(sql: str) -> str:
     """Strictly validate that a warehouse SQL query is read-only.
 
-    Allows only single-statement SELECT / WITH / EXPLAIN / SHOW queries with
-    zero DDL/DML keywords and zero multi-statement semicolons.
+    Uses a single-pass left-to-right SQL scanner and allows only single-statement
+    SELECT / WITH / EXPLAIN / SHOW queries with zero DDL/DML keywords and zero
+    multi-statement semicolons.
     """
     reject_nul(sql, "sql")
-    cleaned = _SQL_COMMENT_BLOCK_RE.sub(" ", sql)
-    cleaned = _SQL_COMMENT_LINE_RE.sub(" ", cleaned).strip()
-    if not cleaned:
+    cleaned, sanitized = _scan_sql_single_pass(sql)
+    if not cleaned or not sanitized:
         raise GrokobotError(
             "Warehouse SQL query cannot be empty",
             error_code="INVALID_SQL",
         )
-    # Strip string literals before checking semicolons and keywords.
-    no_strings = _SQL_STRING_SINGLE_RE.sub(" '' ", cleaned)
-    # Allow at most one trailing semicolon.
-    stripped_tail = no_strings.rstrip()
+    # Allow at most one trailing semicolon outside quotes/comments.
+    stripped_tail = sanitized.rstrip()
     if stripped_tail.endswith(";"):
         stripped_tail = stripped_tail[:-1].rstrip()
     if ";" in stripped_tail:

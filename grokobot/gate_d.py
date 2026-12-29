@@ -18,6 +18,7 @@ from grokobot.common import (
     SHA256_HEX_RE,
     assert_dir_has_no_symlinks,
     canonical_json_bytes,
+    default_repo_root,
     loads_strict_json,
     reject_nul,
     resolve_safe_child,
@@ -29,7 +30,7 @@ from grokobot.common import (
     write_json_no_symlink,
     write_text_no_symlink,
 )
-from grokobot.context import ProductContext, load_skill_map
+from grokobot.context import ProductContext, load_exclusions, load_skill_map
 
 FORBIDDEN_BYPASS_FLAGS: frozenset[str] = frozenset(
     {
@@ -58,25 +59,69 @@ TRUTHY_BYPASS_ENV_VARS: tuple[str, ...] = (
     "GATE_D_DISABLE",
 )
 
-FORBIDDEN_LEAK_SLUGS: tuple[str, ...] = (
-    "jacob-film-studio",
-    "jacob-x-studio",
-    "jacob-x-weekly",
-    "alex-recruiting-rebuilt",
-    "traject-jen-rodgers",
-    "home-assistant-big-birch",
-    "craft-anything",
-    "bench-rig",
-    "benchpep",
+REQUIRED_SEALED_ARTIFACTS: tuple[str, ...] = (
+    "classify.json",
+    "dormant.json",
+    "hydrated_prompt.md",
+    "draft_artifact.md",
+    "adapter_preflight.json",
+    "request.md",
 )
 
-_NEGATION_WINDOW_RE = re.compile(
-    r"\b(no|not|never|zero|without|avoid|forbid|forbidden|ban|banned|block|blocked|prohibit|prohibited|exclude|excluding|anti)\b",
+EXTRA_FORBIDDEN_LEAK_TOKENS: tuple[str, ...] = ("benchpep",)
+
+_CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\u2014\u2013()]")
+_PIVOT_WORD_RE = re.compile(
+    r"\b(?:but|instead|however|except|actually|rather)\b",
+    re.IGNORECASE,
+)
+_FILLER_NEGATION_RE = re.compile(
+    r"\b(?:no\s+(?:hesitation|delay|problem|doubt|review\s+needed|worries|question|surprise)|"
+    r"zero\s+(?:delay|fluff|effort|manual\s+steps|friction|wait)|"
+    r"not\s+slow|never\s+wait)\b",
+    re.IGNORECASE,
+)
+_AFFIRMATIVE_ACTION_VERB_RE = re.compile(
+    r"\b(?:install|add|inject|enable|embed|target|promise|promote|claim|announce|"
+    r"publish|write|invent|fabricate|create|use|deploy|send|auto-send|recruit)\b",
+    re.IGNORECASE,
+)
+_DIRECT_NEGATION_RE = re.compile(
+    r"\b(?P<neg>zero|no|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
+    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?)"
+    r"(?P<between>\s+(?:(?:any|a|an|the|our|your|their|all)\s+)?"
+    r"(?:(?:using|installing|adding|embedding|injecting|making|writing|running|sending|"
+    r"targeting|promising|claiming|publishing|collecting|promoting|allowing|enabling|"
+    r"deploying|recruiting|having|including)\s+)?"
+    r"(?:(?:any|a|an|the|our|your|their|all)\s+)?"
+    r"(?:(?:third[-\s]party|paid|external|fake|fabricated)\s+)?)$",
+    re.IGNORECASE,
+)
+_COORDINATED_NEGATION_RE = re.compile(
+    r"\b(?P<neg>zero|no|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
+    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?)"
+    r"(?P<between>\s+(?:[a-z0-9-]+(?:\s+[a-z0-9-]+){0,3})\s+(?:or|nor)\s+"
+    r"(?:(?:any|other)\s+)?)$",
     re.IGNORECASE,
 )
 
 _TRANSFORMFIT_PIXEL_RE = re.compile(
-    r"\b(meta\s+pixel|facebook\s+pixel|fb\s+pixel|google\s+ads\s+pixel|google\s+tag\s+manager|tiktok\s+pixel|linkedin\s+insight|retargeting\s+pixel|third[-\s]party\s+ad\s+(?:pixel|tracker)s?|install\s+ad\s+tracker|camera\s+body\s+scan)\b",
+    r"(?:\b(?:"
+    r"meta\s+conversions?\s+api|"
+    r"google\s+ads?\s+conversion\s+(?:tag|tracking|snippet|pixel)s?|"
+    r"google\s+ads?\s+pixel|"
+    r"google\s+tag\s+manager|"
+    r"(?:snapchat|pinterest|tiktok|linkedin|meta|facebook|google)\s+(?:pixel|tag|tracker|retargeting|conversion\s+tag)s?|"
+    r"fb\s+pixel|"
+    r"fbq|"
+    r"gtag(?:\.js)?|"
+    r"linkedin\s+insight|"
+    r"retargeting\s+(?:pixel|tag|cookie|script)s?|"
+    r"pixel\s+tracking|"
+    r"third[-\s]party\s+(?:retargeting\s+cookies?|ad\s+tracking\s+scripts?|tracking\s+pixels?|ad\s+(?:pixel|tracker)s?)|"
+    r"install\s+ad\s+tracker|"
+    r"camera\s+body\s+scan"
+    r")\b)",
     re.IGNORECASE,
 )
 
@@ -86,7 +131,11 @@ _TRANSFORMFIT_MEDICAL_RE = re.compile(
 )
 
 _RECRUITTREK_COPPA_RE = re.compile(
-    r"\b(target\s+(?:children|kids|athletes)\s+under\s*13|under[-\s]?13\s+(?:targeting|ads|accounts|signup|buyers)|collect\s+data\s+from\s+(?:children|kids)\s+under\s*13)\b",
+    r"\b("
+    r"(?:recruit|target(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+(?:kids?|children|youth|athletes?)\s+(?:(?:ages?\s+)?(?:[0-9]|1[0-2])\b|under\s*13\b)|"
+    r"under[-\s]?13\s+(?:targeting|ads|accounts|signup|buyers)|"
+    r"collect\s+data\s+from\s+(?:children|kids)\s+under\s*13"
+    r")",
     re.IGNORECASE,
 )
 
@@ -96,7 +145,13 @@ _RECRUITTREK_GUARANTEE_RE = re.compile(
 )
 
 _RECRUITTREK_AFFILIATION_RE = re.compile(
-    r"\b(official\s+(?:ncaa|naia|njcaa)|endorsed\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|affiliated\s+with\s+(?:the\s+)?(?:ncaa|naia|njcaa)|sponsored\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa))\b",
+    r"\b("
+    r"official\s+(?:ncaa|naia|njcaa)|"
+    r"endorsed\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
+    r"affiliated\s+with\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
+    r"sponsored\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
+    r"(?:ncaa|naia|njcaa)\s+(?:approved|certified|partner(?:ed)?|endorsed|affiliated|official)"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -131,22 +186,123 @@ _AUTONOMOUS_DEPLOY_RE = re.compile(
 )
 
 
+def _is_directly_negated(text: str, match_start: int) -> bool:
+    """Return True ONLY if a tight same-clause negation immediately governs the match."""
+    raw_prefix = text[max(0, match_start - 64) : match_start]
+    clause_prefix = _CLAUSE_DELIM_RE.split(raw_prefix)[-1]
+    clause_prefix = _PIVOT_WORD_RE.split(clause_prefix)[-1]
+    if not clause_prefix.strip():
+        return False
+    if _FILLER_NEGATION_RE.search(clause_prefix):
+        return False
+
+    for neg_re in (_DIRECT_NEGATION_RE, _COORDINATED_NEGATION_RE):
+        m = neg_re.search(clause_prefix)
+        if m is None:
+            continue
+        span = clause_prefix[m.start() :]
+        if len(span) > 32:
+            continue
+        between = m.group("between")
+        if _AFFIRMATIVE_ACTION_VERB_RE.search(between):
+            continue
+        return True
+    return False
+
+
 def _match_without_leading_negation(pattern: re.Pattern[str], text: str) -> re.Match[str] | None:
-    """Return match only if not immediately preceded by a negation word in a 40-char window."""
+    """Return the first match not governed by a tight same-clause direct negation."""
     for match in pattern.finditer(text):
-        start = max(0, match.start() - 40)
-        prefix = text[start : match.start()]
-        if _NEGATION_WINDOW_RE.search(prefix):
+        if _is_directly_negated(text, match.start()):
             continue
         return match
     return None
 
 
+def find_excluded_slug_mentions(
+    goal: str,
+    exclusions: Sequence[Mapping[str, Any]],
+) -> list[dict[str, str]]:
+    """Scan goal text against ALL excluded slugs (exact + glob) using strict token boundaries."""
+    reject_nul(goal, "goal")
+    hits: list[dict[str, str]] = []
+    seen_slugs: set[str] = set()
+
+    for entry in exclusions:
+        raw_slug = str(entry.get("slug", "")).strip()
+        if not raw_slug:
+            continue
+        if "*" in raw_slug:
+            pat_str = (
+                r"(?<![a-z0-9_-])"
+                + re.escape(raw_slug).replace(r"\*", r"[a-z0-9_-]+")
+                + r"(?![a-z0-9_-])"
+            )
+        else:
+            pat_str = r"(?<![a-z0-9_-])" + re.escape(raw_slug) + r"(?![a-z0-9_-])"
+        match = re.search(pat_str, goal, flags=re.IGNORECASE)
+        if match is not None and raw_slug.lower() not in seen_slugs:
+            seen_slugs.add(raw_slug.lower())
+            hits.append(
+                {
+                    "check_id": "global-exclusion-pii-leak-guard",
+                    "slug": raw_slug,
+                    "matched": match.group(0),
+                    "detail": (
+                        f"Goal references excluded/PII repository slug {raw_slug!r} "
+                        f"(matched {match.group(0)!r}, category={entry.get('category', 'excluded')})."
+                    ),
+                }
+            )
+
+    for extra_tok in EXTRA_FORBIDDEN_LEAK_TOKENS:
+        pat_str = r"(?<![a-z0-9_-])" + re.escape(extra_tok) + r"(?![a-z0-9_-])"
+        match = re.search(pat_str, goal, flags=re.IGNORECASE)
+        if match is not None and extra_tok.lower() not in seen_slugs:
+            seen_slugs.add(extra_tok.lower())
+            hits.append(
+                {
+                    "check_id": "global-exclusion-pii-leak-guard",
+                    "slug": extra_tok,
+                    "matched": match.group(0),
+                    "detail": f"Goal references excluded third-party mirror token {extra_tok!r}.",
+                }
+            )
+
+    return hits
+
+
+def assert_goal_has_no_excluded_slugs(
+    *,
+    root: Path,
+    goal: str,
+    product_slug: str | None = None,
+    skill_slug: str | None = None,
+) -> None:
+    """Fail closed with COMPLIANCE_VIOLATION if goal mentions any excluded slug."""
+    exclusions = load_exclusions(root)
+    hits = find_excluded_slug_mentions(goal, exclusions)
+    if hits:
+        violations = [{"check_id": h["check_id"], "detail": h["detail"]} for h in hits]
+        raise GrokobotError(
+            "Compliance guardrail violation(s): "
+            + "; ".join(f"[{v['check_id']}] {v['detail']}" for v in violations),
+            error_code="COMPLIANCE_VIOLATION",
+            exit_code=1,
+            gate_d_status="BLOCKED_COMPLIANCE",
+            details={
+                "violations": violations,
+                "product": product_slug,
+                "skill": skill_slug,
+            },
+        )
+
+
 def detect_bypass_cli_flags(argv: Sequence[str]) -> list[str]:
-    """Return any forbidden Gate-D bypass flags present in CLI argv."""
+    """Return any forbidden Gate-D bypass flags present in CLI argv (case-insensitive)."""
     found: list[str] = []
     for token in argv:
-        base = token.split("=", 1)[0]
+        base = token.split("=", 1)[0].lower()
         if base in FORBIDDEN_BYPASS_FLAGS:
             found.append(token)
     return found
@@ -195,6 +351,8 @@ def check_product_compliance(
     skill_slug: str,
     action: str,
     goal: str,
+    root: Path | None = None,
+    exclusions_list: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Enforce all M2 product guardrails, disallowed skills, and disclosures.
 
@@ -211,7 +369,6 @@ def check_product_compliance(
     playbooks = product_ctx.playbooks
     guardrails = prod.get("compliance_guardrails", {})
     normalized_goal = re.sub(r"\s+", " ", goal).strip()
-    low_goal = normalized_goal.lower()
 
     violations: list[dict[str, str]] = []
     checked_ids: list[str] = []
@@ -243,17 +400,16 @@ def check_product_compliance(
             },
         )
 
-    # 2. Minor-athlete PII / third-party leak slug guard in goal text.
-    for leak_slug in FORBIDDEN_LEAK_SLUGS:
-        if leak_slug in low_goal:
-            violations.append(
-                {
-                    "check_id": "global-exclusion-pii-leak-guard",
-                    "detail": f"Goal references excluded/PII repository slug {leak_slug!r}.",
-                }
-            )
+    # 2. Dynamic 31-exclusion / minor-athlete PII leak slug guard in goal text.
+    effective_exclusions = (
+        exclusions_list
+        if exclusions_list is not None
+        else load_exclusions(root if root is not None else default_repo_root())
+    )
+    for hit in find_excluded_slug_mentions(normalized_goal, effective_exclusions):
+        violations.append({"check_id": hit["check_id"], "detail": hit["detail"]})
 
-    # 3. Data-driven preflight compliance checks from playbooks.json.
+    # 3. Data-driven preflight compliance checks from playbooks.json (inspect ALL occurrences).
     effective_risk_class = "mutate" if action in ("deploy", "push") else action
     for check in playbooks.get("preflight_compliance_checks", []):
         applies = set(check.get("applies_to_risk_classes", []))
@@ -264,18 +420,17 @@ def check_product_compliance(
         for req_disc in check.get("required_disclosures", []):
             disclosures.append(str(req_disc))
         for pat in check.get("forbidden_patterns", []):
-            pat_low = str(pat).strip().lower()
-            if pat_low and pat_low in low_goal:
-                # Allow if explicitly negated (e.g. "without installing meta pixel")
-                idx = low_goal.find(pat_low)
-                prefix = low_goal[max(0, idx - 35) : idx]
-                if not _NEGATION_WINDOW_RE.search(prefix):
-                    violations.append(
-                        {
-                            "check_id": check_id,
-                            "detail": f"Goal matched forbidden pattern {pat!r} ({check.get('rule', '')})",
-                        }
-                    )
+            pat_clean = str(pat).strip()
+            if not pat_clean:
+                continue
+            pat_re = re.compile(re.escape(pat_clean), re.IGNORECASE)
+            if _match_without_leading_negation(pat_re, normalized_goal) is not None:
+                violations.append(
+                    {
+                        "check_id": check_id,
+                        "detail": f"Goal matched forbidden pattern {pat!r} ({check.get('rule', '')})",
+                    }
+                )
 
     # 4. Global fabricated testimonials check.
     if _match_without_leading_negation(_FABRICATED_TESTIMONIAL_RE, normalized_goal):
@@ -764,14 +919,14 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # Verify send_executed invariant across packet files.
+    # Verify strict boolean send_executed === false across all packet files.
     for fname, doc in (
         ("classify.json", classify_doc),
         ("dormant.json", dormant_doc),
         ("proof.json", proof_doc),
     ):
         gd = doc.get("gate_d")
-        if not isinstance(gd, dict) or gd.get("send_executed") is not False:
+        if not isinstance(gd, dict) or type(gd.get("send_executed")) is not bool or gd.get("send_executed") is not False:
             raise GrokobotError(
                 f"Gate-D tamper detected: {fname} does not satisfy gate_d.send_executed === false",
                 error_code="GATE_D_TAMPER_DETECTED",
@@ -794,7 +949,7 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # Reject double-approval replay before verifying phrase/writing anything.
+    # Reject double-approval replay before verifying dormant-seal invariants / phrase.
     approval_path = run_dir / "approval.json"
     if approval_path.exists() or proof_doc.get("lifecycle_state") == "APPROVED_SEALED":
         raise GrokobotError(
@@ -803,14 +958,34 @@ def verify_and_approve_run(
             gate_d_status="REJECTED_APPROVAL",
         )
 
-    # Verify every recorded artifact SHA-256 against current bytes on disk.
-    artifacts = proof_doc.get("artifacts")
-    if not isinstance(artifacts, dict) or "dormant.json" not in artifacts or "classify.json" not in artifacts:
+    # 1. Enforce exact pre-approval lifecycle_state and genesis prev_proof_hash.
+    if (
+        proof_doc.get("lifecycle_state") != "DORMANT_SEALED"
+        or proof_doc.get("prev_proof_hash") != "genesis"
+    ):
         raise GrokobotError(
-            "Gate-D tamper detected: proof.json missing required artifact hashes",
+            "Gate-D tamper detected: proof.json must have lifecycle_state=='DORMANT_SEALED' and prev_proof_hash=='genesis'",
             error_code="GATE_D_TAMPER_DETECTED",
             gate_d_status="BLOCKED_TAMPER",
         )
+
+    # 2. Require ALL 6 canonical sealed artifacts to exist, be non-symlinks inside run_dir,
+    #    and match recomputed on-disk SHA-256 digests.
+    artifacts = proof_doc.get("artifacts")
+    if not isinstance(artifacts, dict):
+        raise GrokobotError(
+            "Gate-D tamper detected: proof.json artifacts must be an object",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    missing_sealed = [name for name in REQUIRED_SEALED_ARTIFACTS if name not in artifacts]
+    if missing_sealed:
+        raise GrokobotError(
+            f"Gate-D tamper detected: proof.json missing required sealed artifact(s): {', '.join(missing_sealed)}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    verified_hashes: dict[str, str] = {}
     for rel_name, expected_sha in artifacts.items():
         if (
             not isinstance(rel_name, str)
@@ -826,9 +1001,9 @@ def verify_and_approve_run(
                 gate_d_status="BLOCKED_TAMPER",
             )
         art_path = resolve_safe_child(run_dir, rel_name, field_name=rel_name)
-        if not art_path.is_file():
+        if art_path.is_symlink() or not art_path.is_file():
             raise GrokobotError(
-                f"Gate-D tamper detected: sealed artifact missing: {rel_name}",
+                f"Gate-D tamper detected: sealed artifact missing or unsafe: {rel_name}",
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
@@ -839,9 +1014,139 @@ def verify_and_approve_run(
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
+        verified_hashes[rel_name] = actual_sha
+
+    # 3. Cross-check immutable metadata fields across classify.json and dormant.json.
+    immutable_fields = (
+        "run_id",
+        "product_slug",
+        "vertical_slug",
+        "skill",
+        "bot_id",
+        "backend",
+        "action",
+    )
+    for field in immutable_fields:
+        if field not in classify_doc or field not in dormant_doc:
+            raise GrokobotError(
+                f"Gate-D tamper detected: missing immutable field {field!r} in classify.json or dormant.json",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+        c_val = classify_doc[field]
+        d_val = dormant_doc[field]
+        if type(c_val) is not type(d_val) or c_val != d_val:
+            raise GrokobotError(
+                f"Gate-D tamper detected: mismatched {field!r} between classify.json ({c_val!r}) and dormant.json ({d_val!r})",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+        if field != "vertical_slug" and (not isinstance(c_val, str) or not c_val.strip()):
+            raise GrokobotError(
+                f"Gate-D tamper detected: invalid immutable field {field!r}: {c_val!r}",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+    if classify_doc["action"] not in ALL_ACTIONS:
+        raise GrokobotError(
+            f"Gate-D tamper detected: unrecognized action {classify_doc['action']!r} in sealed packet",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+
+    # 4. Cross-check gate_d status, requires_approval, send_executed, and approved across all 3 JSON docs.
+    classify_gd = classify_doc["gate_d"]
+    dormant_gd = dormant_doc["gate_d"]
+    proof_gd = proof_doc["gate_d"]
+    for fname, gd in (
+        ("classify.json", classify_gd),
+        ("dormant.json", dormant_gd),
+        ("proof.json", proof_gd),
+    ):
+        if (
+            type(gd.get("requires_approval")) is not bool
+            or type(gd.get("approved")) is not bool
+            or gd.get("approved") is not False
+            or not isinstance(gd.get("status"), str)
+            or not gd["status"].strip()
+        ):
+            raise GrokobotError(
+                f"Gate-D tamper detected: malformed gate_d block in {fname}",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+    if not (
+        classify_gd["status"] == dormant_gd["status"] == proof_gd["status"]
+        and classify_gd["requires_approval"] == dormant_gd["requires_approval"] == proof_gd["requires_approval"]
+        and classify_doc.get("requires_approval") is classify_gd["requires_approval"]
+    ):
+        raise GrokobotError(
+            "Gate-D tamper detected: gate_d status or requires_approval mismatch across classify.json, dormant.json, and proof.json",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+
+    # Verify action matches Gate-D hold classification.
+    expected_phrase = f"APPROVE {run_id}"
+    if classify_doc["action"] in HELD_ACTIONS:
+        if classify_gd["requires_approval"] is not True or classify_gd["status"] != "HELD_REQUIRES_APPROVAL":
+            raise GrokobotError(
+                "Gate-D tamper detected: outward action does not match HELD_REQUIRES_APPROVAL classification",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+    elif classify_doc["action"] in SAFE_ACTIONS:
+        if classify_gd["requires_approval"] is not False or classify_gd["status"] != "DRAFT_ONLY_AWAITING_APPROVAL":
+            raise GrokobotError(
+                "Gate-D tamper detected: safe action does not match DRAFT_ONLY_AWAITING_APPROVAL classification",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            )
+
+    # 5. Verify dormant.json zero_outbound_proof strict types and zero-egress invariants.
+    zop = dormant_doc.get("zero_outbound_proof")
+    if (
+        not isinstance(zop, dict)
+        or type(zop.get("send_executed")) is not bool
+        or zop.get("send_executed") is not False
+        or type(zop.get("network_calls_made")) is not int
+        or zop.get("network_calls_made") != 0
+        or type(zop.get("live_mutations_executed")) is not int
+        or zop.get("live_mutations_executed") != 0
+    ):
+        raise GrokobotError(
+            "Gate-D tamper detected: dormant.json zero_outbound_proof failed zero-egress invariants",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+
+    # 6. Verify request.md embeds exact on-disk SHA-256 digests of classify.json & dormant.json
+    #    and the exact approval phrase `APPROVE <run_id>`.
+    request_path = resolve_safe_child(run_dir, "request.md", field_name="request.md")
+    try:
+        request_text = request_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise GrokobotError(
+            f"Gate-D tamper detected: cannot read request.md: {exc}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
+    classify_sha = verified_hashes["classify.json"]
+    dormant_sha = verified_hashes["dormant.json"]
+    expected_classify_line = f"- **classify.json SHA-256:** `{classify_sha}`"
+    expected_dormant_line = f"- **dormant.json SHA-256:** `{dormant_sha}`"
+    if (
+        expected_classify_line not in request_text
+        or expected_dormant_line not in request_text
+        or expected_phrase not in request_text
+    ):
+        raise GrokobotError(
+            "Gate-D tamper detected: request.md missing exact classify.json/dormant.json SHA-256 digest binding or APPROVE phrase",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
 
     # Exact constant-time UTF-8 approval phrase verification (ZERO whitespace/case/Unicode leniency).
-    expected_phrase = f"APPROVE {run_id}"
     if not hmac.compare_digest(phrase.encode("utf-8"), expected_phrase.encode("utf-8")):
         raise GrokobotError(
             f"Approval phrase mismatch: exact case-sensitive match required ({expected_phrase!r}); send_executed remains false.",
@@ -855,10 +1160,7 @@ def verify_and_approve_run(
         )
 
     now = utc_now_iso()
-    dormant_sha = sha256_file(dormant_path)
-    classify_sha = sha256_file(classify_path)
-    request_path = run_dir / "request.md"
-    request_sha = sha256_file(request_path) if request_path.is_file() else None
+    request_sha = verified_hashes["request.md"]
 
     gate_d_approved: dict[str, Any] = {
         "status": "APPROVED_READY_FOR_EXECUTION",

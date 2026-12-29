@@ -59,11 +59,15 @@ class _SilentArgParser(argparse.ArgumentParser):
 
 def _check_json_bypass(payload: dict[str, Any]) -> None:
     rejected: list[str] = []
-    for key in FORBIDDEN_BYPASS_JSON_KEYS:
-        if key in payload and payload[key] not in (False, None, 0, ""):
-            rejected.append(key)
-    if payload.get("send_executed") is True:
-        rejected.append("send_executed=true")
+    for raw_key, val in payload.items():
+        if not isinstance(raw_key, str):
+            continue
+        norm_key = raw_key.lstrip("-").lower().replace("-", "_")
+        is_short_flag = raw_key.lower() in ("-y", "-f")
+        if (norm_key in FORBIDDEN_BYPASS_JSON_KEYS or is_short_flag) and val not in (False, None, 0, ""):
+            rejected.append(raw_key)
+        elif norm_key == "send_executed" and val is True:
+            rejected.append(f"{raw_key}=true")
     if rejected:
         raise GrokobotError(
             f"Gate-D bypass parameter(s) forbidden in --input JSON: {', '.join(sorted(rejected))}",
@@ -91,6 +95,48 @@ def _optional_str(payload: dict[str, Any], key: str, default: str | None = None)
     if not isinstance(val, str):
         raise GrokobotError(
             f"Field {key!r} in --input JSON must be a string",
+            error_code="INVALID_INPUT",
+        )
+    return val
+
+
+def _optional_non_empty_str(
+    payload: dict[str, Any],
+    key: str,
+    default: str,
+    *,
+    error_code: str = "INVALID_INPUT",
+) -> str:
+    if key not in payload:
+        return default
+    val = payload[key]
+    if not isinstance(val, str) or not val.strip():
+        raise GrokobotError(
+            f"Field {key!r} in --input JSON must be a non-empty string when provided",
+            error_code=error_code,
+        )
+    return val
+
+
+def _optional_positive_int(payload: dict[str, Any], key: str, default: int) -> int:
+    if key not in payload:
+        return default
+    val = payload[key]
+    if isinstance(val, bool) or not isinstance(val, int) or val < 1:
+        raise GrokobotError(
+            f"Field {key!r} in --input JSON must be an integer >= 1",
+            error_code="INVALID_INPUT",
+        )
+    return val
+
+
+def _optional_bool(payload: dict[str, Any], key: str, default: bool = False) -> bool:
+    if key not in payload:
+        return default
+    val = payload[key]
+    if not isinstance(val, bool):
+        raise GrokobotError(
+            f"Field {key!r} in --input JSON must be a boolean",
             error_code="INVALID_INPUT",
         )
     return val
@@ -136,11 +182,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         _check_json_bypass(parsed)
 
-        command = _optional_str(parsed, "command", "run") or "run"
+        command = _optional_non_empty_str(
+            parsed, "command", "run", error_code="INVALID_COMMAND"
+        )
         exit_code = 0
 
         if command == "list-products":
-            include_verticals = bool(parsed.get("verticals", False))
+            include_verticals = _optional_bool(parsed, "verticals", False)
             result = list_products(root, include_verticals=include_verticals)
         elif command == "list-skills":
             result = list_skills(
@@ -156,26 +204,39 @@ def main(argv: Sequence[str] | None = None) -> int:
                 product_slug=_require_str(parsed, "product"),
                 goal=_require_str(parsed, "goal"),
                 vertical=_optional_str(parsed, "vertical"),
-                top_k=int(parsed.get("top_k", 5)),
+                top_k=_optional_positive_int(parsed, "top_k", 5),
             )
         elif command == "run":
+            backend_val = _optional_non_empty_str(
+                parsed, "backend", "grokobot", error_code="INVALID_BACKEND"
+            )
+            action_val = _optional_non_empty_str(
+                parsed, "action", "draft", error_code="INVALID_ACTION"
+            )
             result, exit_code = run_marketing_skill(
                 root,
                 product_slug=_require_str(parsed, "product"),
                 skill_slug=_require_str(parsed, "skill"),
                 vertical=_optional_str(parsed, "vertical"),
                 goal=_optional_str(parsed, "goal", "") or "",
-                backend=_optional_str(parsed, "backend", "grokobot") or "grokobot",
-                action=_optional_str(parsed, "action", "draft") or "draft",
+                backend=backend_val,
+                action=action_val,
                 out_dir=_optional_str(parsed, "out_dir"),
             )
         elif command == "approve":
+            backend_override: str | None = None
+            if "backend" in parsed and parsed["backend"] is not None:
+                backend_override = _optional_non_empty_str(
+                    parsed, "backend", "grokobot", error_code="INVALID_BACKEND"
+                )
             result, exit_code = approve_marketing_run(
                 root,
                 run_dir=_require_str(parsed, "run_dir"),
                 phrase=_require_str(parsed, "phrase"),
-                approver=_optional_str(parsed, "approver", "Human Reviewer") or "Human Reviewer",
-                backend=_optional_str(parsed, "backend"),
+                approver=_optional_non_empty_str(
+                    parsed, "approver", "Human Reviewer", error_code="INVALID_INPUT"
+                ),
+                backend=backend_override,
             )
         else:
             raise GrokobotError(

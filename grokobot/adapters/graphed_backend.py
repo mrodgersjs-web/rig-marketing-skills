@@ -261,13 +261,10 @@ class GraphedBackend(BaseAdapter):
         else:
             missing.append("GRAPHED_WAREHOUSE_URL")
         tok = self._graphed_token_key()
-        cli = self._graphed_cli_path()
         if tok:
             configured.append(tok)
-        elif cli:
-            configured.append(f"cli:{cli}")
         else:
-            missing.append("GRAPHED_TOKEN|bin:graphed")
+            missing.append("GRAPHED_TOKEN")
         if not missing:
             return PrimitivePreflight(
                 primitive="warehouse",

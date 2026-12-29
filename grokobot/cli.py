@@ -38,16 +38,20 @@ class HardenedArgumentParser(argparse.ArgumentParser):
         )
 
 
-def _add_common_flags(parser: argparse.ArgumentParser) -> None:
+def _add_common_flags(
+    parser: argparse.ArgumentParser,
+    *,
+    is_subparser: bool = False,
+) -> None:
     parser.add_argument(
         "--root",
-        default=None,
+        default=argparse.SUPPRESS if is_subparser else None,
         help="Repository root directory (defaults to this repository).",
     )
     parser.add_argument(
         "--json",
         action="store_true",
-        default=False,
+        default=argparse.SUPPRESS if is_subparser else False,
         help="Emit strict RFC 8259 JSON to stdout with zero stderr.",
     )
 
@@ -57,12 +61,12 @@ def build_parser() -> HardenedArgumentParser:
         prog="grokobot-marketing",
         description="RIG Grokobot Marketing Runtime — 14 products, 16 verticals, 25 skills, 7 bots, Gate-D governed.",
     )
-    _add_common_flags(parser)
+    _add_common_flags(parser, is_subparser=False)
 
     sub = parser.add_subparsers(dest="subcommand")
 
     p_prod = sub.add_parser("list-products", help="List all 14 canonical RIG products.")
-    _add_common_flags(p_prod)
+    _add_common_flags(p_prod, is_subparser=True)
     p_prod.add_argument(
         "--verticals",
         action="store_true",
@@ -71,22 +75,22 @@ def build_parser() -> HardenedArgumentParser:
     )
 
     p_skills = sub.add_parser("list-skills", help="List all 25 marketing skills.")
-    _add_common_flags(p_skills)
+    _add_common_flags(p_skills, is_subparser=True)
     p_skills.add_argument("--product", default=None, help="Filter to skills compatible with a product slug.")
     p_skills.add_argument("--theme", default=None, help="Filter by theme (e.g., SEO, Ads, Outbound, Analytics).")
 
     p_bots = sub.add_parser("list-bots", help="List all 7 specialist marketing Grokobots.")
-    _add_common_flags(p_bots)
+    _add_common_flags(p_bots, is_subparser=True)
 
     p_route = sub.add_parser("route", help="Recommend ranked skills and specialist bot for a product goal.")
-    _add_common_flags(p_route)
+    _add_common_flags(p_route, is_subparser=True)
     p_route.add_argument("--product", required=True, help="Canonical RIG product slug.")
     p_route.add_argument("--goal", required=True, help="Marketing campaign or workflow goal.")
     p_route.add_argument("--vertical", default=None, help="Industry vertical slug (rig-company-os only).")
     p_route.add_argument("--top-k", type=int, default=5, help="Number of ranked skills to return.")
 
     p_run = sub.add_parser("run", help="Run a marketing skill under hard Gate-D governance.")
-    _add_common_flags(p_run)
+    _add_common_flags(p_run, is_subparser=True)
     p_run.add_argument("--product", required=True, help="Canonical RIG product slug.")
     p_run.add_argument("--skill", required=True, help="Marketing skill slug from the 25-skill catalog.")
     p_run.add_argument("--vertical", default=None, help="Industry vertical slug (rig-company-os only).")
@@ -110,7 +114,7 @@ def build_parser() -> HardenedArgumentParser:
     )
 
     p_approve = sub.add_parser("approve", help="Verify packet integrity and record exact `APPROVE <run_id>`.")
-    _add_common_flags(p_approve)
+    _add_common_flags(p_approve, is_subparser=True)
     p_approve.add_argument("--run-dir", required=True, help="Path to the sealed <out-dir>/<run_id> directory.")
     p_approve.add_argument("--phrase", required=True, help="Exact approval phrase: `APPROVE <run_id>`.")
     p_approve.add_argument("--approver", default="Human Reviewer", help="Name of human approver.")

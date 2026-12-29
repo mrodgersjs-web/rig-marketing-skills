@@ -12,6 +12,7 @@ from grokobot.context import (
     load_product_context,
     load_skill_map,
 )
+from grokobot.gate_d import assert_goal_has_no_excluded_slugs
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.IGNORECASE)
 
@@ -38,6 +39,7 @@ def route_goal(
     """Deterministically rank compatible skills and recommend the best specialist bot."""
     reject_nul(goal, "goal")
     product_ctx = load_product_context(root, product_slug, vertical=vertical)
+    assert_goal_has_no_excluded_slugs(root=root, goal=goal, product_slug=product_slug)
     skill_map = load_skill_map(root)
     roster = load_bot_roster(root)
 

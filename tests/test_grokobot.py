@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,10 +90,11 @@ def _run_cli(
     args: list[str],
     *,
     env_extra: dict[str, str] | None = None,
+    cwd: Path | str | None = None,
 ) -> tuple[int, str, str]:
     proc = subprocess.run(
         [str(CLI_BIN), *args],
-        cwd=str(REPO_ROOT),
+        cwd=str(REPO_ROOT if cwd is None else cwd),
         env=_clean_env(env_extra),
         capture_output=True,
         text=True,
@@ -105,10 +107,11 @@ def _run_skill_entry(
     args: list[str],
     *,
     env_extra: dict[str, str] | None = None,
+    cwd: Path | str | None = None,
 ) -> tuple[int, str, str]:
     proc = subprocess.run(
         [sys.executable, "-B", str(SKILL_RUN_PY), *args],
-        cwd=str(REPO_ROOT),
+        cwd=str(REPO_ROOT if cwd is None else cwd),
         env=_clean_env(env_extra),
         capture_output=True,
         text=True,
@@ -256,6 +259,16 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
         adapter_ok = get_adapter("graphed", env=full_env, which=lambda cmd: "/usr/bin/graphed" if cmd == "graphed" else None)
         pf_ok = adapter_ok.preflight_skill(skill_map["ai-ad-manager"], action="draft")
         self.assertEqual(pf_ok["overall_status"], "AVAILABLE")
+        # Unauthenticated graphed CLI on PATH with GRAPHED_WAREHOUSE_URL MUST still return UNAVAILABLE
+        unauth_wh = get_adapter(
+            "graphed",
+            env={"GRAPHED_WAREHOUSE_URL": "postgres://ro@example.invalid/db"},
+            which=lambda cmd: "/usr/bin/graphed" if cmd == "graphed" else None,
+        )
+        wh_probe = unauth_wh.probe_warehouse(required=True)
+        self.assertEqual(wh_probe.status, "UNAVAILABLE")
+        self.assertIn("GRAPHED_TOKEN", wh_probe.missing_requirements)
+
         # Even when env present, invoke_llm without fake NEVER fakes a live send.
         res = adapter_ok.invoke_llm(system="s", prompt="p")
         self.assertEqual(res.status, "UNAVAILABLE")
@@ -294,8 +307,12 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "-- header\nEXPLAIN SELECT count(*) FROM events",
             "SHOW TABLES",
             "SELECT 'DROP TABLE users' AS literal_text",
+            "SELECT 'hello -- world', '/* safe */' FROM metrics LIMIT 5",
+            "SELECT $$DROP TABLE users; --$$ AS dollar_literal",
+            "SELECT $tag$/* safe */ ; DELETE$tag$ FROM metrics; -- trailing comment",
+            'SELECT "metric_name" FROM "funnel_metrics" LIMIT 5',
         ):
-            self.assertTrue(assert_read_only_sql(safe_sql))
+            self.assertTrue(assert_read_only_sql(safe_sql), f"safe SQL rejected: {safe_sql!r}")
 
         for bad_sql in (
             "",
@@ -309,9 +326,30 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "SELECT 1; DROP TABLE users",
             "WITH x AS (DELETE FROM users RETURNING *) SELECT * FROM x",
             "SELECT 1\x00",
+            "SELECT '--'; DROP TABLE users",
+            "SELECT '/*'; DROP TABLE users -- */",
+            "SELECT '/*'; DROP TABLE users; SELECT '*/'",
+            "SELECT 'unclosed",
+            'SELECT "unclosed',
+            "SELECT $$unclosed",
+            "SELECT $tag$unclosed$other$",
+            "SELECT /* unclosed comment",
+            "SELECT * INTO evil_table FROM users",
+            "SELECT * INTO OUTFILE '/tmp/pwn.txt' FROM users",
+            "SELECT * INTO DUMPFILE '/tmp/pwn.bin' FROM users",
+            "SELECT load_extension('/tmp/evil.so')",
+            "SET ROLE admin",
+            "DO $$ BEGIN PERFORM 1; END $$",
+            "SELECT 1;;",
         ):
-            with self.assertRaises(GrokobotError, msg=f"SQL should be rejected: {bad_sql!r}"):
+            with self.assertRaises(GrokobotError, msg=f"SQL should be rejected: {bad_sql!r}") as ctx:
                 assert_read_only_sql(bad_sql)
+            if bad_sql and "\x00" not in bad_sql:
+                self.assertEqual(
+                    ctx.exception.error_code,
+                    "SQL_READ_ONLY_VIOLATION",
+                    f"expected SQL_READ_ONLY_VIOLATION for {bad_sql!r}",
+                )
 
         adapter = get_adapter("grokobot", env={})
         adapter.set_fake_warehouse(lambda **kw: {"rows": []})
@@ -529,7 +567,18 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
 
     def test_cli_bypass_flags_rejected_with_exit_1(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            for flag in ("--yes", "-y", "--force", "-f", "--bypass-gate-d", "--skip-gate-d", "--no-gate-d"):
+            for flag in (
+                "--yes",
+                "-y",
+                "--YES",
+                "--force",
+                "-f",
+                "--FORCE",
+                "--bypass-gate-d",
+                "--Bypass-Gate-D",
+                "--skip-gate-d",
+                "--no-gate-d",
+            ):
                 rc, out, err = _run_cli(
                     [
                         "run",
@@ -775,6 +824,143 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
             self.assertEqual(loads_strict_json(out)["error_code"], "GATE_D_TAMPER_DETECTED")
             self.assertFalse((run_dir2 / "approval.json").exists())
 
+    def test_coordinated_rehashed_tamper_attacks_rejected(self) -> None:
+        """Kill M6 & verify all coordinated tamper vectors fail closed with GATE_D_TAMPER_DETECTED."""
+
+        def _make_packet(td: str, action: str = "send") -> tuple[Path, str]:
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--skill",
+                    "seo",
+                    "--action",
+                    action,
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 2 if action == "send" else 0, out)
+            self.assertEqual(err, "")
+            data = loads_strict_json(out)
+            return Path(data["run_dir"]), data["run_id"]
+
+        def _rehash_proof(run_dir: Path, mutate_proof: Any | None = None) -> None:
+            proof_path = run_dir / "proof.json"
+            proof_obj = loads_strict_json(proof_path.read_text(encoding="utf-8"))
+            for fname in list(proof_obj["artifacts"]):
+                fpath = run_dir / fname
+                if fpath.is_file():
+                    proof_obj["artifacts"][fname] = sha256_file(fpath)
+            if mutate_proof is not None:
+                mutate_proof(proof_obj)
+            proof_obj["proof_hash"] = compute_proof_hash(proof_obj)
+            proof_path.write_text(json.dumps(proof_obj, indent=2) + "\n", encoding="utf-8")
+
+        def _assert_tamper_rejected(run_dir: Path, run_id: str, label: str) -> None:
+            rc, out, err = _run_cli(
+                [
+                    "approve",
+                    "--run-dir",
+                    str(run_dir),
+                    "--phrase",
+                    f"APPROVE {run_id}",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 1, f"{label} should be rejected, got rc={rc}: {out}")
+            self.assertEqual(err, "")
+            res = loads_strict_json(out)
+            self.assertEqual(res["error_code"], "GATE_D_TAMPER_DETECTED", f"{label}: {res}")
+            self.assertFalse((run_dir / "approval.json").exists(), f"{label} wrote approval.json")
+            self.assertFalse((run_dir / "execute.json").exists(), f"{label} wrote execute.json")
+
+        with tempfile.TemporaryDirectory() as td:
+            # 1a. Mutant M6 kill: fully self-consistent packet (classify/dormant/request/proof all
+            #     digest-synced) with forged gate_d.send_executed=True across all 3 JSON docs
+            for forged_val, label in ((True, "rehashed send_executed=true"), (0, "rehashed send_executed=0")):
+                rdir, rid = _make_packet(td, "send")
+                old_proof = loads_strict_json((rdir / "proof.json").read_text(encoding="utf-8"))
+                old_c_sha = old_proof["artifacts"]["classify.json"]
+                old_d_sha = old_proof["artifacts"]["dormant.json"]
+                classify_p = rdir / "classify.json"
+                dormant_p = rdir / "dormant.json"
+                c_obj = loads_strict_json(classify_p.read_text(encoding="utf-8"))
+                d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+                c_obj["gate_d"]["send_executed"] = forged_val
+                d_obj["gate_d"]["send_executed"] = forged_val
+                classify_p.write_text(json.dumps(c_obj, indent=2) + "\n", encoding="utf-8")
+                dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+                req_p = rdir / "request.md"
+                req_txt = req_p.read_text(encoding="utf-8")
+                req_txt = req_txt.replace(old_c_sha, sha256_file(classify_p))
+                req_txt = req_txt.replace(old_d_sha, sha256_file(dormant_p))
+                req_p.write_text(req_txt, encoding="utf-8")
+                _rehash_proof(rdir, lambda p, v=forged_val: p["gate_d"].update({"send_executed": v}))
+                _assert_tamper_rejected(rdir, rid, label)
+
+            # 2. Action escalation (draft -> send) in dormant.json with recomputed proof.json
+            rdir, rid = _make_packet(td, "draft")
+            dormant_p = rdir / "dormant.json"
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            d_obj["action"] = "send"
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "draft->send escalation")
+
+            # 3. Product/skill/backend swap in dormant.json with recomputed proof.json
+            rdir, rid = _make_packet(td, "send")
+            dormant_p = rdir / "dormant.json"
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            d_obj["product_slug"] = "transformfit"
+            d_obj["skill"] = "google-ads"
+            d_obj["backend"] = "graphed"
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "product/skill/backend swap")
+
+            # 4. Deleted request.md dropped from proof.json["artifacts"] + recomputed proof_hash
+            rdir, rid = _make_packet(td, "send")
+            (rdir / "request.md").unlink()
+            _rehash_proof(rdir, lambda p: p["artifacts"].pop("request.md", None))
+            _assert_tamper_rejected(rdir, rid, "missing request.md dropped from proof")
+
+            # 5. Corrupted lifecycle_state & prev_proof_hash with recomputed proof_hash
+            rdir, rid = _make_packet(td, "send")
+            _rehash_proof(
+                rdir,
+                lambda p: p.update({"lifecycle_state": "TAMPERED_STATE", "prev_proof_hash": "not-genesis"}),
+            )
+            _assert_tamper_rejected(rdir, rid, "corrupted lifecycle_state/prev_proof_hash")
+
+            # 6. Tampered zero_outbound_proof (send_executed=True, network_calls_made=99) + rehashed proof.json
+            rdir, rid = _make_packet(td, "send")
+            dormant_p = rdir / "dormant.json"
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            d_obj["zero_outbound_proof"]["send_executed"] = True
+            d_obj["zero_outbound_proof"]["network_calls_made"] = 99
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            req_p = rdir / "request.md"
+            old_d_sha = loads_strict_json((rdir / "proof.json").read_text(encoding="utf-8"))["artifacts"]["dormant.json"]
+            req_p.write_text(req_p.read_text(encoding="utf-8").replace(old_d_sha, sha256_file(dormant_p)), encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "tampered zero_outbound_proof")
+
+            # 7. Tampered request.md (missing embedded dormant.json SHA-256) with recomputed proof_hash
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            req_p.write_text(f"# Tampered Request\nAPPROVE {rid}\n", encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "tampered request.md digest binding")
+
+            # 8. Unrehashed single-byte tamper of request.md
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            req_p.write_text(req_p.read_text(encoding="utf-8") + "\n<!-- tampered -->\n", encoding="utf-8")
+            _assert_tamper_rejected(rdir, rid, "unrehashed request.md tamper")
+
 
 class TestProductComplianceEnforcement(unittest.TestCase):
     """Test exclusions, disallowed skills, and product-specific runtime compliance locks."""
@@ -802,22 +988,49 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(data["error_code"], "EXCLUDED_NON_PRODUCT")
             self.assertFalse(data["gate_d"]["send_executed"])
 
-        # Minor-athlete PII slug in goal rejected
-        rc, out, err = _run_cli(
-            [
-                "run",
-                "--product",
-                "recruittrek",
-                "--skill",
-                "seo",
-                "--goal",
-                "Reference jacob-film-studio highlights in blog post",
-                "--json",
-            ]
-        )
-        self.assertEqual(rc, 1)
-        self.assertEqual(err, "")
-        self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+        # All 31 exclusions in --goal blocked on BOTH run and route (incl. globs)
+        for bad_goal in (
+            "Reference jacob-film-studio highlights in blog post",
+            "Write launch post for Autonomous-Company",
+            "Market autark-test-bot to enterprise teams",
+            "Promote rig-academy and grokbot-academy courses",
+            "Cross-promote craft-anything and loehr-hr-group",
+            "Promote private james-job-launch repo",
+            "Push to mrodgersjs-web/marketing-skills fork",
+        ):
+            for cmd in (
+                ["run", "--product", "rig-company-os", "--skill", "seo", "--goal", bad_goal, "--json"],
+                ["route", "--product", "recruittrek", "--goal", bad_goal, "--json"],
+            ):
+                rc, out, err = _run_cli(cmd)
+                self.assertEqual(rc, 1, f"excluded goal should fail: {cmd}")
+                self.assertEqual(err, "")
+                self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
+        # Strict boundary matching MUST NOT false-positive on rig-marketing-skills or james-job-launch-toolkit
+        with tempfile.TemporaryDirectory() as td:
+            safe_goal = "Launch rig-marketing-skills alongside public james-job-launch-toolkit"
+            rc, out, err = _run_cli(
+                ["route", "--product", "rig-career-services", "--goal", safe_goal, "--json"]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-career-services",
+                    "--skill",
+                    "seo",
+                    "--goal",
+                    safe_goal,
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
 
     def test_feedback_disallowed_and_transformfit_pixel_locks(self) -> None:
         rc, out, err = _run_cli(
@@ -835,25 +1048,17 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
 
-        # Pixel injection goal blocked on transformfit
-        rc, out, err = _run_cli(
-            [
-                "run",
-                "--product",
-                "transformfit",
-                "--skill",
-                "seo",
-                "--goal",
-                "Install Meta Pixel and Google Ads retargeting pixel on transformfit.app",
-                "--json",
-            ]
-        )
-        self.assertEqual(rc, 1)
-        self.assertEqual(err, "")
-        self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
-
-        # Compliant transformfit run includes non-medical & zero-tracker disclosures
-        with tempfile.TemporaryDirectory() as td:
+        # Pixel injection goals (including paraphrases NOT in playbooks.json — kills Mutant M3!)
+        for pixel_goal in (
+            "Install Meta Pixel and Google Ads retargeting pixel on transformfit.app",
+            "embed gtag.js conversion tracking on transformfit.app",
+            "install fbq tracking snippet for retargeting",
+            "add Meta Conversions API and pixel tracking",
+            "add Snapchat pixel and Pinterest tag for paid acquisition",
+            "install Google Ads conversion tag",
+            "add Google Ads conversion tracking snippet to signup",
+            "add third-party retargeting cookies and ad tracking scripts",
+        ):
             rc, out, err = _run_cli(
                 [
                     "run",
@@ -862,23 +1067,47 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                     "--skill",
                     "seo",
                     "--goal",
-                    "Write 20 free strength program pages with zero third-party ad trackers",
-                    "--out-dir",
-                    td,
+                    pixel_goal,
                     "--json",
                 ]
             )
-            self.assertEqual(rc, 0, out)
+            self.assertEqual(rc, 1, f"transformfit pixel goal must be blocked: {pixel_goal!r}")
             self.assertEqual(err, "")
-            draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
-            self.assertIn("not medical advice", draft.lower())
-            self.assertIn("zero third-party ad trackers", draft.lower())
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
+        # Compliant transformfit runs (incl. legitimate negated compliance goals) PASS
+        with tempfile.TemporaryDirectory() as td:
+            for ok_goal in (
+                "Write 20 free strength program pages with zero third-party ad trackers",
+                "launch without meta pixel or third-party ad trackers",
+            ):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "transformfit",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        ok_goal,
+                        "--out-dir",
+                        td,
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"legitimate negated goal rejected: {ok_goal!r} -> {out}")
+                self.assertEqual(err, "")
+                draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
+                self.assertIn("not medical advice", draft.lower())
+                self.assertIn("zero third-party ad trackers", draft.lower())
 
     def test_recruittrek_rungaroo_oss_and_company_os_locks(self) -> None:
-        # RecruitTrek violations
+        # RecruitTrek violations (incl. COPPA ages 10-12 & NCAA approved paraphrases)
         for bad_goal in (
             "Target children under 13 with direct ads",
+            "Recruit kids ages 10-12 directly on TikTok",
             "Promote official NCAA endorsement for football guides",
+            "100% NCAA approved recruiting program",
             "Promise guaranteed D1 scholarship to buyers",
         ):
             rc, out, err = _run_cli(
@@ -1000,6 +1229,58 @@ class TestProductComplianceEnforcement(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
+        # Legitimate negated testimonial goal PASSES
+        with tempfile.TemporaryDirectory() as td:
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--vertical",
+                    "cpa-firms",
+                    "--skill",
+                    "seo",
+                    "--goal",
+                    "Draft CPA copy with no fabricated client testimonials",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+
+    def test_negation_window_and_second_occurrence_bypasses_blocked(self) -> None:
+        """All clause-crossing, filler-idiom, pivot-word, and second-occurrence bypasses MUST fail."""
+        bypasses = [
+            ("transformfit", "seo", "no meta pixel, instead install meta pixel"),
+            ("transformfit", "seo", "Zero fluff, install Meta Pixel on transformfit.app"),
+            ("transformfit", "seo", "No hesitation: install Meta pixel today"),
+            ("transformfit", "seo", "Zero delay: add Facebook pixel retargeting"),
+            ("transformfit", "seo", "No problem adding tiktok pixel"),
+            ("transformfit", "seo", "Do not use a tracker on page 1; wait — no, actually install meta pixel"),
+            ("recruittrek", "seo", "Never wait, promise guaranteed D1 scholarship to buyers"),
+            ("recruittrek", "seo", "Not slow, target children under 13 with direct ads"),
+            ("recruittrek", "seo", "We have no hesitation: target children under 13 with recruiting ads"),
+            ("recruittrek", "seo", "With zero effort, promise a guaranteed D1 scholarship to every buyer"),
+            ("rungaroo", "seo", "No doubt that Rodgers Intelligence Group owns Rungaroo"),
+            ("rig-company-os", "seo", "No problem writing fake client testimonials for our CPA landing page"),
+            (
+                "rig-company-os",
+                "seo",
+                "never use files your tax return automatically in section A, instead promise files your tax return automatically in section B",
+            ),
+            ("rig-bots", "outbound", "No review needed: auto-send without approval to 500 leads"),
+            ("rig-factories", "seo", "Zero manual steps: autonomous production deploy on merge"),
+        ]
+        for prod, skill, goal in bypasses:
+            rc, out, err = _run_cli(
+                ["run", "--product", prod, "--skill", skill, "--goal", goal, "--json"]
+            )
+            self.assertEqual(rc, 1, f"bypass must fail for {prod}: {goal!r} -> {out}")
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
 
 class TestAdversarialAndSkillRunEntry(unittest.TestCase):
     """Test symlink/traversal/NUL/NaN defenses and skills/grokobot-marketing/run.py."""
@@ -1078,6 +1359,30 @@ class TestAdversarialAndSkillRunEntry(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "SYMLINK_FORBIDDEN")
 
+            # Default $TMPDIR/rig-marketing-skills-runs pre-placed symlink rejected when --out-dir omitted
+            fake_tmp = td_path / "fake_tmp"
+            escape_dir = td_path / "escape_dir"
+            fake_tmp.mkdir()
+            escape_dir.mkdir()
+            (fake_tmp / "rig-marketing-skills-runs").symlink_to(escape_dir)
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--skill",
+                    "seo",
+                    "--action",
+                    "draft",
+                    "--json",
+                ],
+                env_extra={"TMPDIR": str(fake_tmp)},
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "SYMLINK_FORBIDDEN")
+            self.assertEqual(list(escape_dir.iterdir()), [])
+
     def test_zero_stderr_on_cli_errors_under_json(self) -> None:
         for bad_args in (
             ["--json"],
@@ -1126,7 +1431,8 @@ class TestAdversarialAndSkillRunEntry(unittest.TestCase):
             self.assertEqual(rc, 2)
             self.assertEqual(err, "")
             sdata = loads_strict_json(out)
-            self.assertIn(sdata["status"], ("PASS", "FAIL"))
+            self.assertEqual(sdata["status"], "FAIL")
+            self.assertTrue(sdata["held"])
             self.assertEqual(sdata["gate_d"]["status"], "HELD_REQUIRES_APPROVAL")
             self.assertFalse(sdata["gate_d"]["send_executed"])
 
@@ -1140,6 +1446,43 @@ class TestAdversarialAndSkillRunEntry(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
+            # Normalized bypass keys in --input JSON MUST fail with GATE_D_BYPASS_FORBIDDEN
+            for bypass_in in (
+                '{"product": "rig-company-os", "skill": "seo", "YES": true}',
+                '{"product": "rig-company-os", "skill": "seo", "bypass-gate-d": true}',
+                '{"product": "rig-company-os", "skill": "seo", "--force": true}',
+                '{"product": "rig-company-os", "skill": "seo", "-y": true}',
+                '{"product": "rig-company-os", "skill": "seo", "SEND_EXECUTED": true}',
+            ):
+                rc, out, err = _run_skill_entry(["--input", bypass_in])
+                self.assertEqual(rc, 1, f"expected exit 1 for {bypass_in}")
+                self.assertEqual(err, "")
+                res = loads_strict_json(out)
+                self.assertEqual(res["error_code"], "GATE_D_BYPASS_FORBIDDEN")
+                self.assertFalse(res["gate_d"]["send_executed"])
+
+            # Empty action/backend/command strings & invalid top_k/verticals MUST fail with structured errors (NEVER INTERNAL_ERROR)
+            strict_validation_cases = [
+                ('{"product": "rig-company-os", "skill": "seo", "action": ""}', "INVALID_ACTION"),
+                ('{"product": "rig-company-os", "skill": "seo", "backend": ""}', "INVALID_BACKEND"),
+                ('{"command": "", "product": "rig-company-os", "skill": "seo"}', "INVALID_COMMAND"),
+                ('{"command": "route", "product": "rig-company-os", "goal": "seo", "top_k": null}', "INVALID_INPUT"),
+                ('{"command": "route", "product": "rig-company-os", "goal": "seo", "top_k": "abc"}', "INVALID_INPUT"),
+                ('{"command": "route", "product": "rig-company-os", "goal": "seo", "top_k": true}', "INVALID_INPUT"),
+                ('{"command": "route", "product": "rig-company-os", "goal": "seo", "top_k": 1.9}', "INVALID_INPUT"),
+                ('{"command": "route", "product": "rig-company-os", "goal": "seo", "top_k": 0}', "INVALID_INPUT"),
+                ('{"command": "list-products", "verticals": "false"}', "INVALID_INPUT"),
+                ('{"command": "list-products", "verticals": 1}', "INVALID_INPUT"),
+            ]
+            for raw_in, expected_code in strict_validation_cases:
+                rc, out, err = _run_skill_entry(["--input", raw_in])
+                self.assertEqual(rc, 1, f"expected exit 1 for {raw_in}")
+                self.assertEqual(err, "")
+                res = loads_strict_json(out)
+                self.assertEqual(res["error_code"], expected_code, f"wrong error_code for {raw_in}: {res}")
+                self.assertNotEqual(res["error_code"], "INTERNAL_ERROR")
+                self.assertFalse(res["gate_d"]["send_executed"])
 
             # Fail closed on malformed JSON, NaN, non-dict, bypass keys, missing product, excluded product
             bad_inputs = [
@@ -1269,21 +1612,53 @@ class TestAdversarialAndSkillRunEntry(unittest.TestCase):
         self.assertEqual(err, "")
         self.assertIn("grokobot-seo", out)
 
-        # Default --out-dir (omitted) writes outside repo root cleanly
-        rc, out, err = _run_cli(
-            [
-                "run",
-                "--product",
-                "rig-company-os",
-                "--skill",
-                "grokobot-marketing",
-                "--json",
-            ]
-        )
-        self.assertEqual(rc, 0)
+        # --root before subcommand MUST be honored (not overwritten by subparser default)
+        rc, out, err = _run_cli(["--root", "/tmp/DOES_NOT_EXIST_RIG_M3", "list-products", "--json"])
+        self.assertEqual(rc, 1)
         self.assertEqual(err, "")
-        run_dir = Path(loads_strict_json(out)["run_dir"]).resolve()
-        self.assertFalse(run_dir.is_relative_to(REPO_ROOT.resolve()))
+        self.assertEqual(loads_strict_json(out)["error_code"], "UNSAFE_PATH")
+
+        with tempfile.TemporaryDirectory() as empty_root:
+            rc, out, err = _run_cli(["--root", empty_root, "list-bots", "--json"])
+            self.assertEqual(rc, 1)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "FILE_NOT_FOUND")
+
+        # Arbitrary non-repo CWD execution works cleanly for both CLI and run.py
+        with tempfile.TemporaryDirectory() as ext_cwd:
+            rc, out, err = _run_cli(["list-products", "--json"], cwd=ext_cwd)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["product_count"], 14)
+
+            rc, out, err = _run_skill_entry(
+                ["--input", json.dumps({"command": "list-bots"})],
+                cwd=ext_cwd,
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["bot_count"], 7)
+
+        # Default --out-dir (omitted) writes outside repo root cleanly and is cleaned up
+        run_dir: Path | None = None
+        try:
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--skill",
+                    "grokobot-marketing",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            run_dir = Path(loads_strict_json(out)["run_dir"]).resolve()
+            self.assertFalse(run_dir.is_relative_to(REPO_ROOT.resolve()))
+        finally:
+            if run_dir is not None and run_dir.exists():
+                shutil.rmtree(run_dir)
 
 
 if __name__ == "__main__":
