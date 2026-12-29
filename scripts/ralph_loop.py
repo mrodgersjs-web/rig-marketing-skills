@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -385,6 +386,46 @@ def _is_valid_single_line(val: Any) -> bool:
     return isinstance(val, str) and bool(val.strip()) and "\x00" not in val and val.splitlines() == [val]
 
 
+def _validate_out_root_ancestors(out_root: Path) -> str | None:
+    """Walk every ancestor prefix of `out_root` before `.resolve()` and reject dangling/non-dir symlinks or non-dir ancestors."""
+    try:
+        out_abs = out_root if out_root.is_absolute() else (Path.cwd() / out_root)
+        cur = Path(out_abs.anchor) if out_abs.anchor else Path("/")
+        anc_parts = out_abs.parts[1:-1] if out_abs.anchor else out_abs.parts[:-1]
+        for part in anc_parts:
+            cur = cur / part
+            try:
+                lst = os.lstat(cur)
+            except FileNotFoundError:
+                continue
+            if stat.S_ISLNK(lst.st_mode):
+                try:
+                    st = os.stat(cur)
+                except OSError as exc:
+                    return (
+                        f"record_step: --out-root ancestor is a dangling or inaccessible symlink: "
+                        f"{cur} ({exc})"
+                    )
+                if not stat.S_ISDIR(st.st_mode):
+                    return (
+                        f"record_step: --out-root ancestor symlink does not point to a directory: {cur}"
+                    )
+            elif not stat.S_ISDIR(lst.st_mode):
+                return f"record_step: --out-root ancestor exists as a non-directory: {cur}"
+
+        try:
+            final_lst = os.lstat(out_abs)
+        except FileNotFoundError:
+            return None
+        if stat.S_ISLNK(final_lst.st_mode):
+            return f"record_step: --out-root must not be a symlink: {out_root}"
+        if not stat.S_ISDIR(final_lst.st_mode):
+            return f"record_step: --out-root exists as a non-directory: {out_root}"
+        return None
+    except OSError as exc:
+        return f"record_step: unable to inspect --out-root ancestors ({exc})"
+
+
 def record_step(
     source_root: Path,
     layer_id: str,
@@ -495,6 +536,18 @@ def record_step(
     if out_root is None:
         target_root = resolved_source
     else:
+        anc_err = _validate_out_root_ancestors(out_root)
+        if anc_err is not None:
+            return {
+                "status": "FAIL",
+                "ok": False,
+                "mode": "record-step",
+                "root": str(resolved_source),
+                "target_root": str(out_root),
+                "recorded": False,
+                "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+                "errors": [anc_err],
+            }
         try:
             target_root = out_root.resolve()
         except (ValueError, RuntimeError, OSError) as exc:

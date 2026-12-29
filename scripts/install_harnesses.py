@@ -210,24 +210,51 @@ def _assert_ancestors_not_files(path: Path, stop_at: Path) -> None:
             raise InstallerError(f"Unable to inspect planned directory component {cur}: {exc}") from exc
 
 
+def _assert_writable_path(path: Path, *, is_dir: bool = False) -> None:
+    """Assert an existing path is writable (and searchable if directory), or its nearest existing ancestor is."""
+    try:
+        if path.exists():
+            if is_dir or path.is_dir():
+                if not os.access(path, os.W_OK | os.X_OK):
+                    raise InstallerError(f"Destination path is not writable: {path}")
+            else:
+                if not os.access(path, os.W_OK):
+                    raise InstallerError(f"Destination path is not writable: {path}")
+            return
+        cur = path.parent
+        while not cur.exists() and cur.parent != cur:
+            cur = cur.parent
+        if not cur.exists() or not cur.is_dir() or not os.access(cur, os.W_OK | os.X_OK):
+            raise InstallerError(f"Destination path is not writable: {path}")
+    except InstallerError:
+        raise
+    except OSError as exc:
+        raise InstallerError(f"Unable to check write permissions for {path}: {exc}") from exc
+
+
 def _assert_planned_destinations_safe(
     base_dir: Path,
     rel_paths: Iterable[str],
     stop_at: Path,
 ) -> None:
-    """Preflight EVERY planned destination path and its ancestors before dry-run or apply writes."""
+    """Preflight EVERY planned destination path, its ancestors, and write permissions before dry-run or apply writes."""
     _assert_no_symlink_components(base_dir, stop_at)
     _assert_ancestors_not_files(base_dir, stop_at)
-    checked_parents: set[Path] = {base_dir}
+    if base_dir != stop_at:
+        _assert_writable_path(base_dir, is_dir=True)
+    checked_parents: set[Path] = set()
     for rel in sorted(rel_paths):
         dst = base_dir / _validate_rel_path(rel)
         _assert_no_symlink_components(dst, stop_at)
         parent = dst.parent
         if parent not in checked_parents:
-            _assert_ancestors_not_files(parent, stop_at)
+            if parent != base_dir:
+                _assert_ancestors_not_files(parent, stop_at)
+            _assert_writable_path(parent, is_dir=True)
             checked_parents.add(parent)
         if not os.path.islink(dst) and dst.is_dir():
             raise InstallerError(f"Planned destination file exists as a directory: {dst}")
+        _assert_writable_path(dst, is_dir=False)
 
 
 def _assert_safe_confined_path(path: Path, base_dir: Path, stop_at: Path) -> None:
@@ -786,6 +813,7 @@ def _plan_stale_ledger_cleanup(
         target_f = install_root / rel_p
         _assert_safe_confined_path(target_f, install_root, stop_at)
         if target_f.is_file():
+            _assert_writable_path(target_f.parent, is_dir=True)
             stale_files.append(target_f)
 
     if "extra_files" not in old or not isinstance(old["extra_files"], dict):
@@ -810,6 +838,7 @@ def _plan_stale_ledger_cleanup(
         target_f = home / rel_p
         _assert_safe_confined_path(target_f, home, home)
         if target_f.is_file():
+            _assert_writable_path(target_f.parent, is_dir=True)
             stale_extra.append(target_f)
 
     return stale_files, stale_extra
@@ -1085,6 +1114,9 @@ def _apply_or_dry_run_target(
         _assert_ancestors_not_files(agents_md_path.parent, home)
         if agents_md_path.exists() and not agents_md_path.is_file():
             raise InstallerError(f"codex: {agents_md_path} exists and is not a regular file")
+        _assert_writable_path(agents_md_path, is_dir=False)
+        if not agents_md_path.exists():
+            _assert_writable_path(agents_md_path.parent, is_dir=True)
         if agents_md_path.is_file():
             try:
                 existing_text: str | None = agents_md_path.read_text(encoding="utf-8")
@@ -1937,6 +1969,32 @@ def _plan_uninstall_from_root(
                     if changed:
                         delete_file = created_flag is True and not cleaned.strip()
                         managed_ops.append((mb_p, cleaned, delete_file))
+
+    # Phase 1 write-permission preflight: verify every unlink parent directory and every
+    # in-place managed file is writable BEFORE Phase 2 deletes or rewrites a single byte.
+    checked_unlink_parents: set[Path] = set()
+    for p in [*files_to_unlink, *extra_to_unlink, ledger_path]:
+        parent = p.parent
+        if parent not in checked_unlink_parents:
+            checked_unlink_parents.add(parent)
+            try:
+                if not os.access(parent, os.W_OK | os.X_OK):
+                    errors.append(f"{target}: parent directory is not writable for removal: {parent}")
+            except OSError as exc:
+                errors.append(f"{target}: unable to check write permissions for {parent}: {exc}")
+
+    for mb_p, _cleaned, delete_file in managed_ops:
+        try:
+            if delete_file:
+                if not os.access(mb_p.parent, os.W_OK | os.X_OK):
+                    errors.append(
+                        f"{target}: parent directory is not writable to remove managed file: {mb_p.parent}"
+                    )
+            else:
+                if not os.access(mb_p, os.W_OK):
+                    errors.append(f"{target}: managed file is not writable: {mb_p}")
+        except OSError as exc:
+            errors.append(f"{target}: unable to check write permissions for {mb_p}: {exc}")
 
     if errors:
         return None, False, errors

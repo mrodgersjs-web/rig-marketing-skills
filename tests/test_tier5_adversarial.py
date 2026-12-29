@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04).
+"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04; Iteration 6: C1-I6-01, C2-I6-01..C2-I6-02).
 
 Pure Python 3.12 stdlib + unittest. Every test runs strictly isolated inside
 `tempfile.TemporaryDirectory()` and never mutates the live repository.
@@ -1800,6 +1800,50 @@ class TestGroupAGrokobotAndGateD(unittest.TestCase):
             self.assertTrue(approval_p.is_file())
             self.assertTrue(execute_p.is_file())
 
+    # C1-I6-01
+    def test_c1_i6_01_sql_line_comment_bare_cr_and_unicode_line_separators_blocked(self) -> None:
+        attack_queries = [
+            "SELECT 1 -- a\r'\n; DROP TABLE users -- '",
+            "SELECT 1 --\r'\n; DROP TABLE users -- '",
+            "SELECT 1 -- a\r/*\n; DROP TABLE users -- */",
+            'SELECT 1 -- a\r"\n; DROP TABLE users -- "',
+            "SELECT 1 -- a\r$$\n; DROP TABLE users -- $$",
+            "SELECT 1 -- a\u0085'\n; DROP TABLE users -- '",
+            "SELECT 1 -- a\u2028'\n; DROP TABLE users -- '",
+            "SELECT 1 -- a\u2029'\n; DROP TABLE users -- '",
+            "SELECT 1 -- a\u2028/*\n; DROP TABLE users -- */",
+            'SELECT 1 -- a\u2028"\n; DROP TABLE users -- "',
+            "SELECT 1 -- a\u2029$$\n; DROP TABLE users -- $$",
+            "SELECT 1 -- a\r; DROP TABLE users",
+            "SELECT 1 --\r",
+            "SELECT 1 -- a\r\r\nFROM funnel_metrics",
+            "SELECT 1 -- a\u0085; DROP TABLE users",
+            "SELECT 1 -- a\u2028; DROP TABLE users",
+            "SELECT 1 -- a\u2029; DROP TABLE users",
+        ]
+        backend = get_adapter("grokobot", env={})
+        for query in attack_queries:
+            with self.assertRaises(GrokobotError, msg=f"Line-comment differential must be blocked: {query!r}") as ctx:
+                assert_read_only_sql(query)
+            self.assertEqual(ctx.exception.error_code, "SQL_READ_ONLY_VIOLATION")
+
+            with self.assertRaises(GrokobotError, msg=f"query_warehouse must block: {query!r}") as ctx_wh:
+                backend.query_warehouse(query)
+            self.assertEqual(ctx_wh.exception.error_code, "SQL_READ_ONLY_VIOLATION")
+
+        positive_queries = [
+            "SELECT 1 -- ok\nFROM funnel_metrics",
+            "SELECT 1 -- ok\r\nFROM funnel_metrics",
+            "SELECT 1 --\r\nFROM funnel_metrics",
+            "SELECT 1 --\nFROM funnel_metrics",
+            "SELECT 1 -- trailing",
+            "SELECT 1 --",
+            "SELECT 1 --\tindented\r\nFROM funnel_metrics",
+        ]
+        for query in positive_queries:
+            cleaned = assert_read_only_sql(query)
+            self.assertTrue(cleaned, f"Positive SQL line-comment control must pass: {query!r}")
+
 
 class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
     """Adversarial coverage for C2-01..C2-11, C2-I2-01..C2-I2-05, and C2-I3-01..C2-I3-04."""
@@ -3593,6 +3637,255 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
                     p_c = _run_cmd(cmd)
                     self.assertEqual(p_c.returncode, 0, f"mode={mode} {flag} failed: {p_c.stdout} {p_c.stderr}")
                     self.assertEqual(p_c.stderr, "")
+
+    # C2-I6-01
+    def test_c2_i6_01_ralph_loop_out_root_dangling_and_file_symlink_ancestors_blocked(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        verify_order_script = str(REPO_ROOT / "scripts/verify_order.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            outside_nonexistent = tmp_p / "outside_secret_target"
+            dangling_sym = tmp_p / "dangling_sym"
+            os.symlink(outside_nonexistent, dangling_sym)
+
+            reg_file = tmp_p / "regular.txt"
+            reg_file.write_text("file\n", encoding="utf-8")
+            sym_to_regfile = tmp_p / "sym_to_regfile"
+            os.symlink(reg_file, sym_to_regfile)
+
+            loop_a = tmp_p / "loop_a"
+            loop_b = tmp_p / "loop_b"
+            os.symlink(loop_b, loop_a)
+            os.symlink(loop_a, loop_b)
+
+            bad_out_roots = [
+                dangling_sym / "sub",
+                dangling_sym / "nested" / "sub",
+                sym_to_regfile / "sub",
+                reg_file / "sub",
+                loop_a / "sub",
+            ]
+            for bad_out in bad_out_roots:
+                p = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(bad_out),
+                    "--layer",
+                    "03_deep_i6",
+                    "--summary",
+                    "adversarial out-root test",
+                    "--json",
+                ])
+                self.assertEqual(p.returncode, 1, f"Must reject --out-root {bad_out}: {p.stdout} {p.stderr}")
+                self.assertEqual(p.stderr, "")
+                doc = json.loads(p.stdout)
+                self.assertEqual(doc["status"], "FAIL")
+                self.assertIs(doc["recorded"], False)
+                self.assertIs(doc["gate_d"]["send_executed"], False)
+                self.assertFalse(
+                    outside_nonexistent.exists(),
+                    f"Dangling symlink target must NEVER be materialized for {bad_out}",
+                )
+
+            # Positive control: valid symlink to an existing directory ancestor passes cleanly
+            real_parent = tmp_p / "real_parent_dir"
+            real_parent.mkdir(parents=True, exist_ok=True)
+            sym_to_existing_dir = tmp_p / "sym_to_existing_dir"
+            os.symlink(real_parent, sym_to_existing_dir)
+            good_out = sym_to_existing_dir / "sub"
+            p_ok = _run_py([
+                ralph_script,
+                "--record-step",
+                "--root",
+                str(REPO_ROOT),
+                "--out-root",
+                str(good_out),
+                "--layer",
+                "03_deep_i6",
+                "--summary",
+                "positive control through directory symlink",
+                "--json",
+            ])
+            self.assertEqual(p_ok.returncode, 0, f"Valid dir symlink ancestor must pass: {p_ok.stdout} {p_ok.stderr}")
+            self.assertEqual(p_ok.stderr, "")
+            doc_ok = json.loads(p_ok.stdout)
+            self.assertEqual(doc_ok["status"], "PASS")
+            self.assertIs(doc_ok["recorded"], True)
+            self.assertIs(doc_ok["gate_d"]["send_executed"], False)
+            p_ver = _run_py([verify_order_script, "--root", str(good_out), "--json"])
+            self.assertEqual(p_ver.returncode, 0, p_ver.stdout + p_ver.stderr)
+            self.assertEqual(json.loads(p_ver.stdout)["status"], "PASS")
+
+    # C2-I6-02
+    def test_c2_i6_02_installer_write_permission_preflight_atomic_across_apply_dry_run_uninstall(self) -> None:
+        installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            if os.geteuid() != 0:
+                # (a) Codex with 0o444 ~/.codex/AGENTS.md: both --dry-run and --apply fail with 0 files written
+                home_cx = tmp_p / "home_codex_ro"
+                agents_md = home_cx / ".codex/AGENTS.md"
+                agents_md.parent.mkdir(parents=True, exist_ok=True)
+                orig_agents = "# User custom codex instructions\n"
+                agents_md.write_text(orig_agents, encoding="utf-8")
+                try:
+                    os.chmod(agents_md, 0o444)
+                    for flag in ("--dry-run", "--apply"):
+                        p = _run_cmd([installer, "--target", "codex", flag, "--home", str(home_cx), "--json"])
+                        self.assertEqual(p.returncode, 1, f"codex {flag} must fail on 0o444 AGENTS.md: {p.stdout}")
+                        self.assertEqual(p.stderr, "")
+                        self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                        for check_dir in (
+                            home_cx / ".codex/skills",
+                            home_cx / ".agents/skills",
+                            home_cx / ".codex/agents",
+                            home_cx / ".codex/commands",
+                        ):
+                            self.assertFalse(
+                                check_dir.exists(),
+                                f"codex {flag} must write 0 files before failing on 0o444 AGENTS.md ({check_dir})",
+                            )
+                        self.assertEqual(agents_md.read_text(encoding="utf-8"), orig_agents)
+                finally:
+                    os.chmod(agents_md, 0o600)
+
+                # Positive recovery on codex after restoring 0o600
+                for flag in ("--dry-run", "--apply", "--verify"):
+                    p_rec = _run_cmd([installer, "--target", "codex", flag, "--home", str(home_cx), "--json"])
+                    self.assertEqual(p_rec.returncode, 0, f"codex recovery {flag} failed: {p_rec.stdout}")
+                    self.assertEqual(p_rec.stderr, "")
+
+                # (b) Installed codex with user notes + managed block in 0o444 AGENTS.md: --uninstall deletes 0 files
+                before_files = sorted(
+                    str(p.relative_to(home_cx)) for p in home_cx.rglob("*") if p.is_file()
+                )
+                agents_before_un = agents_md.read_bytes()
+                try:
+                    os.chmod(agents_md, 0o444)
+                    p_un = _run_cmd([installer, "--target", "codex", "--uninstall", "--home", str(home_cx), "--json"])
+                    self.assertEqual(p_un.returncode, 1, f"codex --uninstall must fail on 0o444 AGENTS.md: {p_un.stdout}")
+                    self.assertEqual(p_un.stderr, "")
+                    doc_un = json.loads(p_un.stdout)
+                    self.assertEqual(doc_un["status"], "FAIL")
+                    self.assertEqual(doc_un["results"][0]["removed_count"], 0)
+                    after_files = sorted(
+                        str(p.relative_to(home_cx)) for p in home_cx.rglob("*") if p.is_file()
+                    )
+                    self.assertEqual(after_files, before_files, "codex --uninstall must delete 0 files on Phase-1 failure")
+                    self.assertEqual(agents_md.read_bytes(), agents_before_un)
+                finally:
+                    os.chmod(agents_md, 0o600)
+
+                # Positive recovery: uninstall succeeds cleanly after restoring 0o600 and preserves user notes
+                p_un_ok = _run_cmd([installer, "--target", "codex", "--uninstall", "--home", str(home_cx), "--json"])
+                self.assertEqual(p_un_ok.returncode, 0, p_un_ok.stdout + p_un_ok.stderr)
+                self.assertEqual(p_un_ok.stderr, "")
+                self.assertEqual(agents_md.read_text(encoding="utf-8").strip(), orig_agents.strip())
+
+                # (c) Claude Code with 0o500 ~/.claude/commands: both --dry-run and --apply fail with 0 skills written
+                home_cc = tmp_p / "home_cc_ro"
+                cc_cmds = home_cc / ".claude/commands"
+                cc_cmds.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(cc_cmds, 0o500)
+                    for flag in ("--dry-run", "--apply"):
+                        p = _run_cmd([installer, "--target", "claude-code", flag, "--home", str(home_cc), "--json"])
+                        self.assertEqual(p.returncode, 1, f"claude-code {flag} must fail on 0o500 commands: {p.stdout}")
+                        self.assertEqual(p.stderr, "")
+                        self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                        self.assertFalse(
+                            (home_cc / ".claude/skills").exists(),
+                            f"claude-code {flag} must write 0 files under .claude/skills on 0o500 commands",
+                        )
+                finally:
+                    os.chmod(cc_cmds, 0o700)
+
+                for flag in ("--dry-run", "--apply", "--verify", "--uninstall"):
+                    p_cc = _run_cmd([installer, "--target", "claude-code", flag, "--home", str(home_cc), "--json"])
+                    self.assertEqual(p_cc.returncode, 0, f"claude-code recovery {flag} failed: {p_cc.stdout}")
+                    self.assertEqual(p_cc.stderr, "")
+
+                # (d) Dual-root Antigravity with 0o444 root-2 ledger: both --dry-run and --apply fail atomically
+                home_ag = tmp_p / "home_ag_dual"
+                (home_ag / ".gemini/antigravity").mkdir(parents=True, exist_ok=True)
+                self.assertEqual(
+                    _run_cmd([installer, "--target", "antigravity", "--apply", "--home", str(home_ag), "--json"]).returncode,
+                    0,
+                )
+                r2_ledger = home_ag / ".gemini/antigravity/skills/.rig-marketing-skills-ledger.json"
+                r1_ledger = home_ag / ".gemini/config/skills/.rig-marketing-skills-ledger.json"
+                r1_ledger_before = r1_ledger.read_bytes()
+                try:
+                    os.chmod(r2_ledger, 0o444)
+                    for flag in ("--dry-run", "--apply"):
+                        p = _run_cmd([installer, "--target", "antigravity", flag, "--home", str(home_ag), "--json"])
+                        self.assertEqual(p.returncode, 1, f"antigravity {flag} must fail on 0o444 root-2 ledger: {p.stdout}")
+                        self.assertEqual(p.stderr, "")
+                        self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                        self.assertEqual(r1_ledger.read_bytes(), r1_ledger_before)
+                finally:
+                    os.chmod(r2_ledger, 0o600)
+
+                # (e) 0o500 --home across ALL 5 concrete targets fails BOTH --dry-run and --apply
+                home_ro = tmp_p / "home_all_ro"
+                home_ro.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(home_ro, 0o500)
+                    for target in ("antigravity", "aside", "claude-code", "agentsroom", "codex"):
+                        for flag in ("--dry-run", "--apply"):
+                            p = _run_cmd([installer, "--target", target, flag, "--home", str(home_ro), "--json"])
+                            self.assertEqual(
+                                p.returncode,
+                                1,
+                                f"{target} {flag} must fail on 0o500 --home: {p.stdout}",
+                            )
+                            self.assertEqual(p.stderr, "")
+                            self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                finally:
+                    os.chmod(home_ro, 0o700)
+
+                # (f) Stale ledger cleanup preflight: full -> slim downgrade fails atomically if stale parent dir is 0o500
+                home_stale = tmp_p / "home_stale_ro"
+                self.assertEqual(
+                    _run_cmd([
+                        installer, "--target", "antigravity", "--mode", "full",
+                        "--apply", "--home", str(home_stale), "--json",
+                    ]).returncode,
+                    0,
+                )
+                stale_dir = home_stale / ".gemini/config/skills/static-ads"
+                self.assertTrue((stale_dir / "generate.sh").is_file())
+                stale_ledger = home_stale / ".gemini/config/skills/.rig-marketing-skills-ledger.json"
+                stale_ledger_before = stale_ledger.read_bytes()
+                try:
+                    os.chmod(stale_dir, 0o500)
+                    for flag in ("--dry-run", "--apply"):
+                        p_st = _run_cmd([
+                            installer, "--target", "antigravity", "--mode", "slim",
+                            flag, "--home", str(home_stale), "--json",
+                        ])
+                        self.assertEqual(p_st.returncode, 1, f"full->slim {flag} must fail on 0o500 stale dir: {p_st.stdout}")
+                        self.assertEqual(p_st.stderr, "")
+                        self.assertEqual(json.loads(p_st.stdout)["status"], "FAIL")
+                        self.assertEqual(stale_ledger.read_bytes(), stale_ledger_before)
+                finally:
+                    os.chmod(stale_dir, 0o700)
+
+                p_st_ok = _run_cmd([
+                    installer, "--target", "antigravity", "--mode", "slim",
+                    "--apply", "--home", str(home_stale), "--json",
+                ])
+                self.assertEqual(p_st_ok.returncode, 0, p_st_ok.stdout + p_st_ok.stderr)
+                self.assertFalse((stale_dir / "generate.sh").exists())
+
+                # Positive control: restoring 0o700 allows full lifecycle across all targets
+                for flag in ("--dry-run", "--apply", "--verify", "--uninstall"):
+                    p_all = _run_cmd([installer, "--target", "all", flag, "--home", str(home_ro), "--json"])
+                    self.assertEqual(p_all.returncode, 0, f"all recovery {flag} failed: {p_all.stdout}")
+                    self.assertEqual(p_all.stderr, "")
 
 
 if __name__ == "__main__":

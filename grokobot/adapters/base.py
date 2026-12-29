@@ -189,9 +189,9 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
     and triple-quoted literals), backtick-quoted identifiers (with `` escapes),
     bracket-quoted identifiers (with ]] escapes), PostgreSQL dollar-quoted strings
     ($tag$...$tag$), block comments (/*...*/, rejecting executable /*! comments),
-    and line comments (--... terminated at any CR/LF/Unicode line break, while
-    rejecting unquoted '#' MySQL/BigQuery line-comment differentials). Fails
-    closed on any unclosed delimiter or parser differential.
+    and line comments (--... terminated only at LF, CRLF, or EOF, rejecting bare CR
+    and Unicode line separators as well as unquoted '#' MySQL/BigQuery line-comment
+    differentials). Fails closed on any unclosed delimiter or parser differential.
 
     Returns (cleaned_sql, sanitized_sql) where:
       - cleaned_sql strips comments to spaces while preserving valid string literals.
@@ -206,9 +206,12 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
     while i < n:
         ch = sql[i]
 
-        # 1. Line comment: -- terminated at earliest of \n, \r, \u0085, \u2028, \u2029
+        # 1. Line comment: -- terminated ONLY at \n, CRLF (\r\n), or EOF.
         # Reject '--' followed by non-ASCII-whitespace (MySQL/MariaDB parser differential:
         # '--1', '--+1', '---1', and '--\u00a0', '--\u2000', '--\u3000').
+        # Also reject bare '\r' (not immediately followed by '\n') and Unicode line
+        # separators ('\u0085', '\u2028', '\u2029') inside/after '--' (cross-engine
+        # SQLite/MySQL/PostgreSQL/BigQuery/DuckDB parser differentials).
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
             if i + 2 < n and sql[i + 2] not in " \t\n\r\v\f":
                 raise GrokobotError(
@@ -216,7 +219,20 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             j = i + 2
-            while j < n and sql[j] not in _SQL_LINE_BREAKS:
+            while j < n and sql[j] != "\n":
+                if sql[j] == "\r":
+                    if j + 1 < n and sql[j + 1] == "\n":
+                        j += 1  # consume full CRLF together with i = j + 1
+                        break
+                    raise GrokobotError(
+                        "Bare CR ('\\r') inside SQL '--' line comment (PostgreSQL vs SQLite/MySQL parser differential) forbidden in read-only warehouse adapter",
+                        error_code="SQL_READ_ONLY_VIOLATION",
+                    )
+                if sql[j] in ("\u0085", "\u2028", "\u2029"):
+                    raise GrokobotError(
+                        "Unicode line separator inside SQL '--' line comment (cross-engine parser differential) forbidden in read-only warehouse adapter",
+                        error_code="SQL_READ_ONLY_VIOLATION",
+                    )
                 j += 1
             i = j + 1 if j < n else n
             cleaned_parts.append(" ")
