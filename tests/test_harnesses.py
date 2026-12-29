@@ -1437,6 +1437,121 @@ class TestGateDPublishGithubFork(unittest.TestCase):
         self.assertIs(res_dup["collision_guard_passed"], False)
         self.assertIs(res_dup["gate_d"]["send_executed"], False)
 
+    def test_publish_remote_helper_percent_encoding_and_dot_segment_bypasses(self) -> None:
+        # 1. All remote-helper, percent-encoded, mid-path dot-segment, and multi-dot host bypasses
+        # MUST fail closed across --dry-run, live (no --approve), and valid --approve.
+        bypass_remotes = [
+            "https://github.com/mrodgersjs-web/./marketing-skills.git",
+            "git@github.com:mrodgersjs-web/./marketing-skills.git",
+            "https::https://github.com/mrodgersjs-web/marketing-skills.git",
+            "http::https://github.com/mrodgersjs-web/marketing-skills.git",
+            "https::http::https://github.com/mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/marketing%2dskills.git",
+            "https://github.com/mrodgersjs-web/marketing%252dskills.git",
+            "https://github.com/%6drodgersjs-web/marketing-skills.git",
+            "https://github.com/foo/%2e%2e/mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/%2e/marketing-skills.git",
+            "git@github.com:%6drodgersjs-web/%2e/marketing%2dskills.git",
+            "https://github.com../mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/marketing-skills%20.git",
+            "https://github.com/mrodgersjs-web/marketing-skills%5c.git",
+        ]
+        modes = (
+            ["--dry-run", "--json"],
+            ["--json"],
+            ["--run-id", "run-iter4-001", "--approve", "APPROVE run-iter4-001", "--json"],
+        )
+        for remote_url in bypass_remotes:
+            with tempfile.TemporaryDirectory() as td:
+                tmp_repo = Path(td)
+                subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+                subprocess.run(["git", "-C", str(tmp_repo), "remote", "add", "origin", remote_url], check=True)
+                for args in modes:
+                    res = _run_json(
+                        self,
+                        [str(PUBLISH_SH), *args],
+                        expected_rc=1,
+                        cwd=tmp_repo,
+                    )
+                    self.assertEqual(
+                        res["error_code"],
+                        "REPO_COLLISION_FORBIDDEN",
+                        f"Remote {remote_url!r} bypassed guard with args {args}: {res}",
+                    )
+                    self.assertEqual(res["status"], "FAIL")
+                    self.assertIs(res["collision_guard_passed"], False)
+                    self.assertEqual(res["gate_d"]["status"], "BLOCKED_COLLISION")
+                    self.assertIs(res["gate_d"]["send_executed"], False)
+
+        # 2. Safe fetch URL + colliding pushurl using remote-helper / percent-encoding / mid-path dot
+        for push_url in (
+            "https::https://github.com/mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/marketing%2dskills.git",
+            "https://github.com/mrodgersjs-web/./marketing-skills.git",
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                tmp_repo = Path(td)
+                subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+                subprocess.run(
+                    ["git", "-C", str(tmp_repo), "remote", "add", "origin", "https://github.com/mrodgersjs-web/rig-marketing-skills.git"],
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(tmp_repo), "remote", "set-url", "--push", "origin", push_url],
+                    check=True,
+                )
+                res_p = _run_json(self, [str(PUBLISH_SH), "--dry-run", "--json"], expected_rc=1, cwd=tmp_repo)
+                self.assertEqual(res_p["error_code"], "REPO_COLLISION_FORBIDDEN", f"pushurl {push_url!r} bypassed guard")
+                self.assertIs(res_p["collision_guard_passed"], False)
+                self.assertIs(res_p["gate_d"]["send_executed"], False)
+
+        # 3. CLI --repo stays strict and rejects %, ::, and mid-path . even on non-colliding targets
+        for strict_bad_repo in (
+            "https::https://github.com/mrodgersjs-web/rig-marketing-skills.git",
+            "mrodgersjs-web/rig-marketing%2dskills",
+            "mrodgersjs-web/./rig-marketing-skills",
+        ):
+            res_s = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", "--repo", strict_bad_repo, "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_s["error_code"], "REPO_COLLISION_FORBIDDEN", f"CLI --repo accepted {strict_bad_repo!r}")
+            self.assertIs(res_s["collision_guard_passed"], False)
+            self.assertIs(res_s["gate_d"]["send_executed"], False)
+
+        # 4. Safe remote URL with remote-helper still passes dry-run, holds live, and approves dormantly
+        with tempfile.TemporaryDirectory() as td:
+            tmp_repo = Path(td)
+            subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(tmp_repo),
+                    "remote",
+                    "add",
+                    "origin",
+                    "https::https://github.com/mrodgersjs-web/rig-marketing-skills.git",
+                ],
+                check=True,
+            )
+            dry = _run_json(self, [str(PUBLISH_SH), "--dry-run", "--json"], expected_rc=0, cwd=tmp_repo)
+            self.assertEqual(dry["status"], "PASS")
+            self.assertIs(dry["collision_guard_passed"], True)
+            self.assertIs(dry["gate_d"]["send_executed"], False)
+            held = _run_json(self, [str(PUBLISH_SH), "--json"], expected_rc=2, cwd=tmp_repo)
+            self.assertEqual(held["error_code"], "GATE_D_HELD_REQUIRES_APPROVAL")
+            self.assertIs(held["gate_d"]["send_executed"], False)
+            appr = _run_json(
+                self,
+                [str(PUBLISH_SH), "--run-id", "run-safe-001", "--approve", "APPROVE run-safe-001", "--json"],
+                expected_rc=0,
+                cwd=tmp_repo,
+            )
+            self.assertEqual(appr["mode"], "approved_dormant")
+            self.assertIs(appr["gate_d"]["send_executed"], False)
+
 
 class TestDocsAndHygiene(unittest.TestCase):
     """Verify M5 documentation completeness and zero Python bytecode pollution."""

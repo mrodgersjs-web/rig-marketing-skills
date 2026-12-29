@@ -33,6 +33,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 DEFAULT_REPO = "mrodgersjs-web/rig-marketing-skills"
 DEFAULT_REMOTE = "origin"
@@ -147,6 +148,27 @@ def _detect_bypass_env() -> list[str]:
     return blocked
 
 
+def _unquote_remote_part(value: str, raw: str, max_passes: int = 5) -> str:
+    cur = value
+    for _ in range(max_passes):
+        nxt = unquote(cur)
+        if nxt == cur:
+            return cur
+        cur = nxt
+    if unquote(cur) != cur:
+        raise PublishError(
+            f"Remote repository URL contains excessive nested percent-encoding: {raw!r}",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+    return cur
+
+
+def _has_remote_traversal(text: str) -> bool:
+    return ".." in text.split("/") or ":../" in text or text.endswith(":..")
+
+
 def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote: bool = False) -> str:
     if not isinstance(raw, str):
         raise PublishError("Repository argument must be a string", "REPO_COLLISION_FORBIDDEN", "BLOCKED_COLLISION", 1)
@@ -166,15 +188,7 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote:
             1,
         )
     if for_remote:
-        has_traversal = (
-            s == ".."
-            or s.startswith("../")
-            or s.endswith("/..")
-            or "/../" in s
-            or ":../" in s
-            or s.endswith(":..")
-        )
-        if has_traversal:
+        if _has_remote_traversal(s):
             raise PublishError(
                 f"Remote repository URL contains path traversal: {raw!r}",
                 "REPO_COLLISION_FORBIDDEN",
@@ -192,6 +206,11 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote:
     if strip_query_fragment:
         s = re.split(r"[?#]", s, maxsplit=1)[0]
 
+    # Strip optional Git remote-helper <transport>::<address> prefix(es) before scheme stripping
+    if for_remote:
+        while re.match(r"^[a-z][a-z0-9+._-]*::", s) and not re.match(r"^(?:(?:www|ssh)\.)?github\.com\.*::", s):
+            s = re.sub(r"^[a-z][a-z0-9+._-]*::", "", s)
+
     # Strip transport schemes (https://, http://, ssh://, git://, git+ssh://, ssh+git://, git+https://, git+http://, etc.)
     s = re.sub(r"^[a-z][a-z0-9+.-]*://", "", s)
 
@@ -199,28 +218,70 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote:
     authority, sep, rest = s.partition("/")
     if "@" in authority:
         authority = authority.rsplit("@", 1)[1]
+
+    if for_remote:
+        authority = _unquote_remote_part(authority, raw).lower()
+        rest = _unquote_remote_part(rest, raw).lower()
+        s = authority + sep + rest
+        if FORBIDDEN_CHARS_RE.search(s) or any(ch.isspace() for ch in s):
+            raise PublishError(
+                f"Remote repository URL contains forbidden decoded characters or whitespace: {raw!r}",
+                "REPO_COLLISION_FORBIDDEN",
+                "BLOCKED_COLLISION",
+                1,
+            )
+        if _has_remote_traversal(s):
+            raise PublishError(
+                f"Remote repository URL contains decoded path traversal: {raw!r}",
+                "REPO_COLLISION_FORBIDDEN",
+                "BLOCKED_COLLISION",
+                1,
+            )
+    else:
         s = authority + sep + rest
 
-    # Strip github.com / www.github.com / ssh.github.com host with optional DNS root dot and optional explicit port
-    s = re.sub(r"^(?:(?:www|ssh)\.)?github\.com\.?(?::\d+)?[:/]+", "", s)
+    # Strip github.com / www.github.com / ssh.github.com host with optional DNS dot(s) and optional explicit port
+    s = re.sub(r"^(?:(?:www|ssh)\.)?github\.com\.*(?::\d+)?[:/]+", "", s)
 
-    # Collapse repeated slashes & strip leading ./ and / and trailing / and .git
-    s = re.sub(r"/+", "/", s)
-    while s.startswith("./"):
-        s = s[2:]
-    s = s.strip("/")
-    while s.endswith(".git"):
-        s = s[:-4].rstrip("/")
+    # Collapse repeated slashes & normalize path segments / trailing .git
+    if for_remote:
+        segments = [seg for seg in s.split("/") if seg and seg != "."]
+        if ".." in segments:
+            raise PublishError(
+                f"Remote repository URL contains path traversal: {raw!r}",
+                "REPO_COLLISION_FORBIDDEN",
+                "BLOCKED_COLLISION",
+                1,
+            )
+        s = "/".join(segments)
+        while s.endswith(".git"):
+            s = s[:-4].rstrip("/")
+            segments = [seg for seg in s.split("/") if seg and seg != "."]
+            if ".." in segments:
+                raise PublishError(
+                    f"Remote repository URL contains path traversal: {raw!r}",
+                    "REPO_COLLISION_FORBIDDEN",
+                    "BLOCKED_COLLISION",
+                    1,
+                )
+            s = "/".join(segments)
+    else:
+        s = re.sub(r"/+", "/", s)
+        while s.startswith("./"):
+            s = s[2:]
+        s = s.strip("/")
+        while s.endswith(".git"):
+            s = s[:-4].rstrip("/")
 
     return s
 
 
 def _collision_canonical(norm: str) -> str:
-    """Canonical form for collision matching (strips trailing dots and repeated .git suffixes)."""
+    """Canonical form for collision matching (strips trailing dots, dot-only segments, and repeated .git suffixes)."""
     c = norm.rstrip("./")
     while c.endswith(".git"):
         c = c[:-4].rstrip("./")
-    return "/".join(seg.rstrip(".") for seg in c.split("/"))
+    return "/".join(part for seg in c.split("/") if (part := seg.rstrip(".")))
 
 
 def _collect_git_repo_dirs(repo_root: Path) -> list[Path]:
