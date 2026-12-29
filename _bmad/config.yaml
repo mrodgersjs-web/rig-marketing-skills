@@ -1,0 +1,75 @@
+schema_version: "bmad-estate/v6.0"
+bmad_version: "6.0"
+
+project:
+  name: "rig-marketing-skills"
+  display_name: "RIG Grokobot Marketing Skills"
+  organization: "Rodgers Intelligence Group LLC"
+  upstream_repo: "https://github.com/graphed-inc/marketing-skills"
+  upstream_commit: "5923de4242eae788e0da068e6917368080247cae"
+  target_repo: "mrodgersjs-web/rig-marketing-skills"
+  collision_guard_blocked_repo: "mrodgersjs-web/marketing-skills"
+  license: "MIT"
+
+gate_d:
+  policy: "strict"
+  send_executed_default: false
+  drafts_only_default: true
+  approval_phrase_format: "APPROVE <run_id>"
+  allow_bypass_flags: false
+  skip_equals_pass: false
+
+paths:
+  bmad_root: "_bmad"
+  workflows_dir: "_bmad/workflows"
+  delivery_workflow: "_bmad/workflows/marketing-skills-delivery.yaml"
+  output_root: "_bmad-output"
+  planning_artifacts: "_bmad-output/planning-artifacts"
+  implementation_artifacts: "_bmad-output/implementation-artifacts"
+  product_brief: "_bmad-output/planning-artifacts/product-brief.md"
+  prd: "_bmad-output/planning-artifacts/prd.md"
+  architecture: "_bmad-output/planning-artifacts/architecture.md"
+  epics_and_stories: "_bmad-output/planning-artifacts/epics-and-stories.md"
+  readiness_report: "_bmad-output/planning-artifacts/implementation-readiness-report.md"
+  sprint_status: "_bmad-output/implementation-artifacts/sprint-status.yaml"
+  ralph_root: "ralph"
+  path_contract: "PATH_CONTRACT.json"
+
+traceability:
+  goal_pattern: "GOAL-[0-9]{2}"
+  fr_pattern: "FR-[0-9]{2}"
+  nfr_pattern: "NFR-[0-9]{2}"
+  epic_pattern: "EPIC-[0-9]{2}"
+  story_pattern: "STORY-[0-9]{2}\\.[0-9]+"
+  min_fr_count: 21
+  required_epics:
+    - "EPIC-01"
+    - "EPIC-02"
+    - "EPIC-03"
+    - "EPIC-04"
+    - "EPIC-05"
+    - "EPIC-06"
+  valid_statuses:
+    - "done"
+    - "in-progress"
+    - "planned"
+    - "blocked"
+
+verification_hooks:
+  bmad_validator: "scripts/verify_bmad.py"
+  order_verifier: "scripts/verify_order.py"
+  ralph_loop: "scripts/ralph_loop.py"
+  registry_validator: "scripts/validate_registry.py"
+  products_validator: "scripts/validate_products.py"
+
+catalog_scope:
+  upstream_skills_count: 24
+  target_skills_count: 25
+  rig_products_count: 14
+  rig_verticals_count: 16
+  rig_packages_count: 48
+  target_harnesses:
+    - "antigravity"
+    - "aside"
+    - "cloud-room"
+    - "codex"

@@ -1,0 +1,49 @@
+{
+  "schema_version": "rig.marketing_skills.path_contract.v1",
+  "version": "1.0.0",
+  "strict_order": true,
+  "block_on_failed_check": true,
+  "genesis_hash": "genesis",
+  "prd_path": "ralph/PRD.md",
+  "prd_sha256_path": "ralph/PRD.sha256",
+  "prd_sha256": "dbc7f8cb83e34cc8d2bf7e7ab130c6a6bd5e726362bcc701d30bf714499b56bc",
+  "progress_path": "ralph/progress.txt",
+  "prompt_path": "ralph/prompt.md",
+  "agents_md_max_lines": 60,
+  "alias_files": [
+    "CLAUDE.md",
+    "GEMINI.md"
+  ],
+  "layers": [
+    {
+      "order": 0,
+      "id": "00_foundation",
+      "title": "Upstream Fork, Portability Fixes & RIG Foundation",
+      "mode": "A1",
+      "job": "Verify upstream fork provenance, Linux sips portability fixes, AGENTS.md/aliases, pack.json, and skill registry parity.",
+      "contract": "ralph/layers/00_foundation/CONTEXT.md",
+      "output": "ralph/layers/00_foundation/out/output.json",
+      "check": "ralph/layers/00_foundation/out/check.md"
+    },
+    {
+      "order": 1,
+      "id": "01_bmad_planning",
+      "title": "BMAD Estate Planning, Architecture & Readiness",
+      "mode": "A1",
+      "job": "Verify _bmad/config.yaml, BMAD planning & implementation artifacts, and FR/Story traceability.",
+      "contract": "ralph/layers/01_bmad_planning/CONTEXT.md",
+      "output": "ralph/layers/01_bmad_planning/out/output.json",
+      "check": "ralph/layers/01_bmad_planning/out/check.md"
+    },
+    {
+      "order": 2,
+      "id": "02_ralph_governance",
+      "title": "Ralph Loop Pro Queue & Cryptographic Hash-Chain Governance",
+      "mode": "A1",
+      "job": "Maintain immutable PRD.md (SHA-256 locked), append-only progress.txt, strict prompt.md, and SHA-256 hash-chained layer outputs.",
+      "contract": "ralph/layers/02_ralph_governance/CONTEXT.md",
+      "output": "ralph/layers/02_ralph_governance/out/output.json",
+      "check": "ralph/layers/02_ralph_governance/out/check.md"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+schema_version: "bmad-workflow/v6.0"
+workflow_id: "marketing-skills-delivery"
+name: "RIG Grokobot Marketing Skills Delivery Workflow"
+project: "rig-marketing-skills"
+
+gate_d:
+  policy: "strict"
+  send_executed: false
+  drafts_only: true
+  require_typed_approval: true
+  approval_phrase_format: "APPROVE <run_id>"
+  forbid_bypass_flags: true
+
+phases:
+  - id: "phase-1-analysis"
+    name: "Analysis"
+    artifact: "_bmad-output/planning-artifacts/product-brief.md"
+    produces_id_types: ["GOAL"]
+    exit_gate: "Product brief defines GOAL-01..GOAL-08, 14 RIG products, 16 verticals, 4 harnesses, and Gate-D drafts-only invariant."
+  - id: "phase-2-planning"
+    name: "Planning"
+    artifact: "_bmad-output/planning-artifacts/prd.md"
+    produces_id_types: ["FR", "NFR"]
+    exit_gate: "PRD maps FR-01..FR-21 1:1 to PROJECT.md Feature Inventory #1-#21 and specifies NFR-01..NFR-08 including Gate-D, zero-symlink, and E2E Feature #22."
+  - id: "phase-3-solutioning"
+    name: "Solutioning"
+    artifacts:
+      - "_bmad-output/planning-artifacts/architecture.md"
+      - "_bmad-output/planning-artifacts/epics-and-stories.md"
+      - "_bmad-output/planning-artifacts/implementation-readiness-report.md"
+    produces_id_types: ["EPIC", "STORY"]
+    exit_gate: "100% FR-01..FR-21 traceability in architecture and epics; EPIC-01..EPIC-06 mapped to M1..M6; Implementation Readiness verdict is READY."
+  - id: "phase-4-implementation"
+    name: "Implementation and Verification"
+    artifact: "_bmad-output/implementation-artifacts/sprint-status.yaml"
+    ralph_contract: "PATH_CONTRACT.json"
+    exit_gate: "verify_bmad.py, verify_order.py, and ralph_loop.py --verify all exit 0 with PASS and send_executed=false."
+
+verification_gates:
+  - id: "bmad-estate-check"
+    script: "scripts/verify_bmad.py"
+    command: "python3 scripts/verify_bmad.py --json"
+    required_exit: 0
+  - id: "ralph-order-check"
+    script: "scripts/verify_order.py"
+    command: "python3 scripts/verify_order.py --json"
+    required_exit: 0
+  - id: "ralph-loop-check"
+    script: "scripts/ralph_loop.py"
+    command: "python3 scripts/ralph_loop.py --verify --json"
+    required_exit: 0
+  - id: "registry-check"
+    script: "scripts/validate_registry.py"
+    command: "python3 scripts/validate_registry.py --json"
+    required_exit: 0
+
+handoff_rules:
+  block_on_missing_traceability: true
+  block_on_not_ready_verdict: true
+  block_on_gate_d_violation: true
+  require_honest_sprint_status: true
+  require_pure_stdlib_validators: true

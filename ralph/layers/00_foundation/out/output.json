@@ -1,0 +1,14 @@
+{
+  "gate_d": {
+    "send_executed": false,
+    "status": "DRAFT_ONLY_AWAITING_APPROVAL"
+  },
+  "layer": "00_foundation",
+  "mode": "A1",
+  "order": 0,
+  "payload_hash": "afeaaa9ebc1a60f3f8fb43d56f7f9f14ab96d140e009e81b953142548409c4db",
+  "prev_hash": "genesis",
+  "recorded_at": "2026-12-29T01:30:00Z",
+  "status": "PASS",
+  "summary": "Verified M1 upstream fork (3d4e398), Linux sips fixes, AGENTS.md (<60 lines), 1-line CLAUDE.md/GEMINI.md aliases, pack.json, and validate_registry.py (36/36 tests PASS)."
+}

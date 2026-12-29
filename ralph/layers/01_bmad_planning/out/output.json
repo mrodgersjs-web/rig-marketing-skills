@@ -1,0 +1,14 @@
+{
+  "gate_d": {
+    "send_executed": false,
+    "status": "DRAFT_ONLY_AWAITING_APPROVAL"
+  },
+  "layer": "01_bmad_planning",
+  "mode": "A1",
+  "order": 1,
+  "payload_hash": "a5d9fdc5ea99712c33d57ac1ac4eff4be17f1e0b647fb81ea913078578c5a921",
+  "prev_hash": "afeaaa9ebc1a60f3f8fb43d56f7f9f14ab96d140e009e81b953142548409c4db",
+  "recorded_at": "2026-12-29T02:08:00Z",
+  "status": "PASS",
+  "summary": "Verified BMAD Estate config, delivery workflow, all 5 planning artifacts (GOAL-01..08, FR-01..21, NFR-01..08, EPIC-01..06, 23 STORY-*), honest sprint-status.yaml, and scripts/verify_bmad.py (PASS)."
+}

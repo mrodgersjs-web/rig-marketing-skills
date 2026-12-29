@@ -1,0 +1,139 @@
+schema_version: "bmad-sprint-status/v6.0"
+project: "rig-marketing-skills"
+updated_at: "2026-12-29T02:05:00Z"
+
+gate_d:
+  policy: "strict"
+  send_executed: false
+  drafts_only: true
+
+epics:
+  - id: "EPIC-01"
+    milestone: "M1"
+    title: "Upstream Fork, Portability Fixes and RIG Foundation"
+    status: "done"
+    commit: "3d4e398cbdb8b742ab857dc32f9b7ba6e3947fed"
+    frs: ["FR-01", "FR-02", "FR-03", "FR-04"]
+    stories:
+      - id: "STORY-01.1"
+        title: "Clone graphed-inc/marketing-skills, dual MIT LICENSE, NOTICE.md and remotes"
+        status: "done"
+        frs: ["FR-01", "FR-02"]
+      - id: "STORY-01.2"
+        title: "Patch macOS-only sips calls with Linux fallbacks and README parity"
+        status: "done"
+        frs: ["FR-03"]
+      - id: "STORY-01.3"
+        title: "Author AGENTS.md (<60 lines), CLAUDE.md/GEMINI.md aliases, pack.json and validate_registry.py"
+        status: "done"
+        frs: ["FR-04"]
+  - id: "EPIC-02"
+    milestone: "M2"
+    title: "RIG 14-Product Catalog and 16-Industry Vertical Engine"
+    status: "in-progress"
+    frs: ["FR-05", "FR-06", "FR-07", "FR-08", "FR-09", "FR-10"]
+    stories:
+      - id: "STORY-02.1"
+        title: "Author product schema, master catalog.json and exclusions.json"
+        status: "in-progress"
+        frs: ["FR-05"]
+      - id: "STORY-02.2"
+        title: "Author 4 flagship B2B platform packs including 16 verticals and 48 proposed USD packages"
+        status: "in-progress"
+        frs: ["FR-06"]
+      - id: "STORY-02.3"
+        title: "Author 5 RIG services and local funnel product packs"
+        status: "in-progress"
+        frs: ["FR-07"]
+      - id: "STORY-02.4"
+        title: "Author 3 consumer/vertical and 2 companion/OSS product packs with compliance locks"
+        status: "in-progress"
+        frs: ["FR-08", "FR-09"]
+      - id: "STORY-02.5"
+        title: "Implement validate_products.py and test_products.py"
+        status: "planned"
+        frs: ["FR-10"]
+  - id: "EPIC-03"
+    milestone: "M3"
+    title: "Grokobot Marketing Runtime, Dual-Mode Adapter and Gate-D Engine"
+    status: "planned"
+    frs: ["FR-11", "FR-12", "FR-13", "FR-14"]
+    stories:
+      - id: "STORY-03.1"
+        title: "Implement dual-mode 6-primitive Grokobot adapter with honest UNAVAILABLE/SKIP"
+        status: "planned"
+        frs: ["FR-11"]
+      - id: "STORY-03.2"
+        title: "Implement hard 6-stage Gate-D policy and approval engine"
+        status: "planned"
+        frs: ["FR-12"]
+      - id: "STORY-03.3"
+        title: "Implement skill_map, router, context injector, CLI and grokobot-marketing skill"
+        status: "planned"
+        frs: ["FR-13"]
+      - id: "STORY-03.4"
+        title: "Author 7 specialist marketing Grokobots and test_grokobot.py"
+        status: "planned"
+        frs: ["FR-14"]
+  - id: "EPIC-04"
+    milestone: "M4"
+    title: "BMAD Estate and Ralph Loop Pro Verification Layer"
+    status: "done"
+    frs: ["FR-15", "FR-16"]
+    stories:
+      - id: "STORY-04.1"
+        title: "Author BMAD config, delivery workflow, 5 planning artifacts and sprint-status.yaml"
+        status: "done"
+        frs: ["FR-15"]
+      - id: "STORY-04.2"
+        title: "Implement pure-stdlib scripts/verify_bmad.py with YAML parser and traceability checks"
+        status: "done"
+        frs: ["FR-15"]
+      - id: "STORY-04.3"
+        title: "Author Ralph Loop Pro artifacts, PATH_CONTRACT.json, verify_order.py and ralph_loop.py"
+        status: "done"
+        frs: ["FR-16"]
+      - id: "STORY-04.4"
+        title: "Implement live and planted-failure tests/test_bmad_ralph.py"
+        status: "done"
+        frs: ["FR-15", "FR-16"]
+  - id: "EPIC-05"
+    milestone: "M5"
+    title: "Multi-Harness Packaging and Unified Installer"
+    status: "planned"
+    frs: ["FR-17", "FR-18", "FR-19", "FR-20", "FR-21"]
+    stories:
+      - id: "STORY-05.1"
+        title: "Package Antigravity native plugin and workspace adapters"
+        status: "planned"
+        frs: ["FR-17"]
+      - id: "STORY-05.2"
+        title: "Package Aside symlink-free adapter and ROUTINE.md templates"
+        status: "planned"
+        frs: ["FR-18"]
+      - id: "STORY-05.3"
+        title: "Package Cloud Room (Claude Code and AgentsRoom) manifests and adapters"
+        status: "planned"
+        frs: ["FR-19"]
+      - id: "STORY-05.4"
+        title: "Package Codex native plugin, marketplace and subagent TOMLs"
+        status: "planned"
+        frs: ["FR-20"]
+      - id: "STORY-05.5"
+        title: "Implement unified install-harnesses CLI, Gate-D publish runbook, docs and tests"
+        status: "planned"
+        frs: ["FR-21"]
+  - id: "EPIC-06"
+    milestone: "M6"
+    title: "E2E Tiers 1-4 Verification and Tier-5 Adversarial Hardening"
+    status: "planned"
+    frs: ["FR-01", "FR-02", "FR-03", "FR-04", "FR-05", "FR-06", "FR-07", "FR-08", "FR-09", "FR-10", "FR-11", "FR-12", "FR-13", "FR-14", "FR-15", "FR-16", "FR-17", "FR-18", "FR-19", "FR-20", "FR-21"]
+    stories:
+      - id: "STORY-06.1"
+        title: "Execute opaque-box E2E suite sequentially across Tiers 1-4 to 100% pass"
+        status: "planned"
+        frs: []
+      - id: "STORY-06.2"
+        title: "Execute Tier-5 white-box adversarial hardening and close all remaining gaps"
+        status: "planned"
+        frs: []
