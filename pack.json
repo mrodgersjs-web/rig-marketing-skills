@@ -1,0 +1,39 @@
+{
+  "schema": "rig.pack.v1",
+  "name": "rig-marketing-skills",
+  "version": "1.0.0",
+  "description": "RIG Grokobot marketing skills fork of graphed-inc/marketing-skills configured for all 14 Rodgers Intelligence Group products under Gate-D drafts-only governance.",
+  "contract": {
+    "runtime": "grokobot + agent-skills runtime (Gate-D drafts-only; zero network in done_tests)",
+    "doctrine": "gate-d",
+    "provides": {
+      "agents": 0,
+      "harnesses": 0,
+      "skills": 24
+    },
+    "agent_sections": []
+  },
+  "permissions": {
+    "commands": [
+      "{python}"
+    ],
+    "env": [],
+    "writes_pack": false
+  },
+  "done_tests": [
+    {
+      "id": "validate-registry",
+      "description": "Verify index.json, catalog-copy.json, skills/*/SKILL.md frontmatter, AGENTS.md line count (<60), CLAUDE.md/GEMINI.md aliases, and MIT LICENSE attribution with zero network access.",
+      "run": [
+        "{python}",
+        "{pack}/scripts/validate_registry.py",
+        "--json"
+      ],
+      "expect_exit": 0,
+      "expect_stdout_contains": [
+        "\"status\": \"PASS\""
+      ],
+      "timeout_s": 30
+    }
+  ]
+}

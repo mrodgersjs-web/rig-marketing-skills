@@ -1,43 +1,313 @@
 #!/usr/bin/env bash
 # Generate every <name>.req.json in a folder with GPT Image 2 via Graphed Tools.
 # Usage: generate.sh <ads-dir> [downloads-folder-name] [--dry-run] [--account ID] [--project SLUG]
+#        generate.sh --crop-only <image-path>
 # Writes <name>.res.json + a 1080x1350 <name>.png next to each request,
 # copies PNGs to ~/Downloads/<folder>/, and uploads them to project storage.
 # Account and project are the logged-in Graphed CLI user. There is no default account.
 # The last successful account and project are reused. --account and --project override them.
 set -uo pipefail
 
-DIR=""
-DL=""
-DRY=""
-ACCT="${GRAPHED_ACCOUNT:-}"
-PROJ="${GRAPHED_PROJECT:-}"
+# Center-crop a 3:4 render to Meta's 4:5 size, 1080x1350.
+# Cross-platform backend chain: macOS sips -> Python Pillow -> ffprobe/ffmpeg -> ImageMagick.
+crop_meta() {
+  python3 - "$1" << 'PY'
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --dry-run) DRY="--dry-run"; shift ;;
-    --account)
-      [ -n "${2:-}" ] || { echo "generate.sh: --account needs an id"; exit 1; }
-      ACCT="$2"; shift 2 ;;
-    --project)
-      [ -n "${2:-}" ] || { echo "generate.sh: --project needs a slug"; exit 1; }
-      PROJ="$2"; shift 2 ;;
-    --*) echo "generate.sh: unknown flag $1"; exit 1 ;;
-    *)
-      if [ -z "$DIR" ]; then DIR="$1"
-      elif [ -z "$DL" ]; then DL="$1"
-      else echo "generate.sh: unexpected argument $1"; exit 1
-      fi
-      shift ;;
-  esac
-done
+path = sys.argv[1]
+if not os.path.isfile(path):
+    sys.exit(f"generate.sh: image not found: {path}")
 
-[ -n "$DIR" ] || { echo "usage: generate.sh <ads-dir> [downloads-folder-name] [--dry-run] [--account ID] [--project SLUG]"; exit 1; }
 
-# --dry-run only reads local files. It must not call Graphed or spend credits.
-if [ "$DRY" = "--dry-run" ]; then
-  echo "dry-run: checking request files only. Not calling Graphed."
-  python3 - "$ACCT" "$PROJ" << 'PY'
+def compute_crop(w, h):
+    ratio = 1080 / 1350
+    if (w / h) > ratio:
+        cw, ch = max(1, min(w, int(round(h * ratio)))), h
+    else:
+        cw, ch = w, max(1, min(h, int(round(w / ratio))))
+    left = (w - cw) // 2
+    top = (h - ch) // 2
+    return cw, ch, left, top
+
+
+def ext_to_format(p):
+    ext = os.path.splitext(p)[1].lower()
+    return {
+        ".png": "PNG",
+        ".jpg": "JPEG",
+        ".jpeg": "JPEG",
+        ".webp": "WEBP",
+        ".gif": "GIF",
+        ".bmp": "BMP",
+        ".tif": "TIFF",
+        ".tiff": "TIFF",
+    }.get(ext)
+
+
+def make_sibling_tmp(p, default_suffix=".png"):
+    parent = os.path.dirname(os.path.abspath(p))
+    ext = os.path.splitext(p)[1] or default_suffix
+    fd, tmp_path = tempfile.mkstemp(dir=parent, prefix=".crop_meta_", suffix=ext)
+    os.close(fd)
+    return tmp_path
+
+
+def cleanup(tmp_path):
+    if tmp_path and os.path.exists(tmp_path):
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+# 1. macOS sips (exact upstream behavior when available)
+if shutil.which("sips"):
+    try:
+        info = subprocess.check_output(
+            ["sips", "-g", "pixelWidth", "-g", "pixelHeight", path],
+            text=True,
+            stderr=subprocess.PIPE,
+        )
+    except subprocess.CalledProcessError as exc:
+        sys.exit(f"generate.sh: could not read the size of {path}: {exc}")
+    w = h = None
+    for line in info.splitlines():
+        if "pixelWidth:" in line:
+            w = int(line.split(":")[1].strip())
+        elif "pixelHeight:" in line:
+            h = int(line.split(":")[1].strip())
+    if not w or not h:
+        sys.exit(f"generate.sh: could not read the size of {path}")
+    if w == 1080 and h == 1350:
+        sys.exit(0)
+    cw, ch, _, _ = compute_crop(w, h)
+    subprocess.check_call(
+        ["sips", "-c", str(ch), str(cw), path, "--out", path],
+        stdout=subprocess.DEVNULL,
+    )
+    subprocess.check_call(
+        ["sips", "-z", "1350", "1080", path, "--out", path],
+        stdout=subprocess.DEVNULL,
+    )
+    print("cropped to 1080x1350")
+    sys.exit(0)
+
+# 2. Python Pillow (PIL)
+try:
+    from PIL import Image, ImageOps
+except ImportError:
+    Image = None
+    ImageOps = None
+
+if Image is not None:
+    tmp_path = None
+    try:
+        with Image.open(path) as raw_im:
+            orig_format = raw_im.format
+            im = ImageOps.exif_transpose(raw_im)
+            w, h = im.size
+            if not w or not h:
+                sys.exit(f"generate.sh: could not read the size of {path}")
+            if w == 1080 and h == 1350:
+                sys.exit(0)
+            cw, ch, left, top = compute_crop(w, h)
+            cropped = im.crop((left, top, left + cw, top + ch))
+            resample = getattr(Image, "Resampling", Image).LANCZOS
+            resized = cropped.resize((1080, 1350), resample=resample)
+            save_fmt = orig_format or ext_to_format(path) or "PNG"
+            if save_fmt == "JPEG" and resized.mode not in ("RGB", "L"):
+                resized = resized.convert("RGB")
+            tmp_path = make_sibling_tmp(path)
+            resized.save(tmp_path, format=save_fmt)
+        os.replace(tmp_path, path)
+        tmp_path = None
+    except SystemExit:
+        cleanup(tmp_path)
+        raise
+    except Exception as exc:
+        cleanup(tmp_path)
+        sys.exit(f"generate.sh: failed to crop {path}: {exc}")
+    print("cropped to 1080x1350")
+    sys.exit(0)
+
+# 3. ffprobe + ffmpeg
+if shutil.which("ffprobe") and shutil.which("ffmpeg"):
+    tmp_path = None
+    try:
+        dim_out = subprocess.check_output(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=width,height",
+                "-of", "csv=s=x:p=0",
+                path,
+            ],
+            text=True,
+            stderr=subprocess.PIPE,
+        ).strip()
+        parts = dim_out.splitlines()[0].split("x") if dim_out else []
+        w, h = int(parts[0]), int(parts[1])
+        if not w or not h:
+            sys.exit(f"generate.sh: could not read the size of {path}")
+        if w == 1080 and h == 1350:
+            sys.exit(0)
+        cw, ch, left, top = compute_crop(w, h)
+        tmp_path = make_sibling_tmp(path)
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v", "error",
+                "-y",
+                "-i", path,
+                "-vf", f"crop={cw}:{ch}:{left}:{top},scale=1080:1350:flags=lanczos",
+                tmp_path,
+            ],
+            stdout=subprocess.DEVNULL,
+        )
+        os.replace(tmp_path, path)
+        tmp_path = None
+    except SystemExit:
+        cleanup(tmp_path)
+        raise
+    except Exception as exc:
+        cleanup(tmp_path)
+        sys.exit(f"generate.sh: failed to crop {path}: {exc}")
+    print("cropped to 1080x1350")
+    sys.exit(0)
+
+# 4. ImageMagick (magick or convert)
+magick = shutil.which("magick")
+convert = shutil.which("convert")
+if magick or convert:
+    tmp_path = None
+    try:
+        id_cmd = (
+            [magick, path, "-auto-orient", "-format", "%w %h\n", "info:"]
+            if magick
+            else [convert, path, "-auto-orient", "-format", "%w %h\n", "info:"]
+        )
+        dim_out = subprocess.check_output(id_cmd, text=True, stderr=subprocess.PIPE)
+        lines = [ln for ln in dim_out.splitlines() if ln.strip()]
+        if not lines:
+            sys.exit(f"generate.sh: could not read the size of {path}")
+        parts = lines[0].split()
+        if len(parts) < 2:
+            sys.exit(f"generate.sh: could not read the size of {path}")
+        w, h = int(parts[0]), int(parts[1])
+        if not w or not h:
+            sys.exit(f"generate.sh: could not read the size of {path}")
+        if w == 1080 and h == 1350:
+            sys.exit(0)
+        cw, ch, _, _ = compute_crop(w, h)
+        tmp_path = make_sibling_tmp(path)
+        conv_cmd = (
+            [magick, path, "-auto-orient", "-gravity", "center", "-crop", f"{cw}x{ch}+0+0", "+repage", "-resize", "1080x1350!", tmp_path]
+            if magick
+            else [convert, path, "-auto-orient", "-gravity", "center", "-crop", f"{cw}x{ch}+0+0", "+repage", "-resize", "1080x1350!", tmp_path]
+        )
+        subprocess.check_call(conv_cmd, stdout=subprocess.DEVNULL)
+        os.replace(tmp_path, path)
+        tmp_path = None
+    except SystemExit:
+        cleanup(tmp_path)
+        raise
+    except Exception as exc:
+        cleanup(tmp_path)
+        sys.exit(f"generate.sh: failed to crop {path}: {exc}")
+    print("cropped to 1080x1350")
+    sys.exit(0)
+
+sys.exit(
+    f"generate.sh: no image tool available to crop {path} "
+    "(need sips, Python Pillow, ffmpeg/ffprobe, or ImageMagick)"
+)
+PY
+}
+
+# Latest tools-run status printed in a log. Empty when the CLI has not printed one.
+# graphed tools get --out throws without writing a file when the run is not ready,
+# so a failed run has to be read from this status or the poll never ends.
+tool_run_status() {
+  python3 - "$1" << 'PY'
+import json, sys
+path = sys.argv[1]
+try:
+    text = open(path, encoding="utf-8", errors="replace").read()
+except OSError:
+    print("")
+    raise SystemExit
+status = ""
+decoder = json.JSONDecoder()
+idx = 0
+while True:
+    start = text.find("{", idx)
+    if start < 0:
+        break
+    try:
+        obj, end = decoder.raw_decode(text, start)
+    except json.JSONDecodeError:
+        idx = start + 1
+        continue
+    if (
+        isinstance(obj, dict)
+        and isinstance(obj.get("id"), str)
+        and obj["id"].startswith("trn_")
+        and isinstance(obj.get("status"), str)
+    ):
+        status = obj["status"]
+    idx = end
+if not status and "ended in failed" in text:
+    status = "failed"
+print(status)
+PY
+}
+
+main() {
+  local DIR=""
+  local DL=""
+  local DRY=""
+  local CROP_ONLY=""
+  local ACCT="${GRAPHED_ACCOUNT:-}"
+  local PROJ="${GRAPHED_PROJECT:-}"
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --dry-run) DRY="--dry-run"; shift ;;
+      --crop-only)
+        [ -n "${2:-}" ] || { echo "generate.sh: --crop-only needs an image path" >&2; exit 1; }
+        CROP_ONLY="$2"; shift 2 ;;
+      --account)
+        [ -n "${2:-}" ] || { echo "generate.sh: --account needs an id"; exit 1; }
+        ACCT="$2"; shift 2 ;;
+      --project)
+        [ -n "${2:-}" ] || { echo "generate.sh: --project needs a slug"; exit 1; }
+        PROJ="$2"; shift 2 ;;
+      --*) echo "generate.sh: unknown flag $1"; exit 1 ;;
+      *)
+        if [ -z "$DIR" ]; then DIR="$1"
+        elif [ -z "$DL" ]; then DL="$1"
+        else echo "generate.sh: unexpected argument $1"; exit 1
+        fi
+        shift ;;
+    esac
+  done
+
+  if [ -n "$CROP_ONLY" ]; then
+    crop_meta "$CROP_ONLY"
+    exit $?
+  fi
+
+  [ -n "$DIR" ] || { echo "usage: generate.sh <ads-dir> [downloads-folder-name] [--dry-run] [--account ID] [--project SLUG]"; exit 1; }
+
+  # --dry-run only reads local files. It must not call Graphed or spend credits.
+  if [ "$DRY" = "--dry-run" ]; then
+    echo "dry-run: checking request files only. Not calling Graphed."
+    python3 - "$ACCT" "$PROJ" << 'PY'
 import json, sys
 from pathlib import Path
 account, project = sys.argv[1], sys.argv[2]
@@ -48,15 +318,16 @@ use_project = project or saved.get("project") or "(ask on a real run)"
 print(f"a real run would use account {use_account}  project {use_project}")
 print("pass --account and --project to use a different one")
 PY
-fi
-
-# Resolve before cd, so a graphed.yaml / .graphed.json above the ads folder still counts.
-if [ "$DRY" != "--dry-run" ]; then
-  if ! command -v graphed >/dev/null 2>&1; then
-    echo "generate.sh: graphed CLI is not installed. Install it and run graphed login."
-    exit 1
   fi
-  SCOPE=$(python3 - "$ACCT" "$PROJ" "$PWD" << 'PY'
+
+  # Resolve before cd, so a graphed.yaml / .graphed.json above the ads folder still counts.
+  if [ "$DRY" != "--dry-run" ]; then
+    if ! command -v graphed >/dev/null 2>&1; then
+      echo "generate.sh: graphed CLI is not installed. Install it and run graphed login."
+      exit 1
+    fi
+    local SCOPE
+    SCOPE=$(python3 - "$ACCT" "$PROJ" "$PWD" << 'PY'
 import json, subprocess, sys
 from pathlib import Path
 
@@ -107,146 +378,96 @@ saved_path.write_text(json.dumps({"account": account, "project": project}))
 print(account)
 print(project)
 PY
-  ) || exit 1
-  ACCT=$(printf '%s\n' "$SCOPE" | sed -n '1p')
-  PROJ=$(printf '%s\n' "$SCOPE" | sed -n '2p')
-  [ -n "$ACCT" ] && [ -n "$PROJ" ] || { echo "generate.sh: could not resolve a Graphed account and project"; exit 1; }
-  echo "using account $ACCT  project $PROJ"
-  echo "pass --account and --project to use a different one"
-fi
-
-cd "$DIR" || exit 1
-TOOL="kie:gpt-image-2-image-to-image"
-
-# Center-crop a 3:4 render to Meta's 4:5 size, 1080x1350.
-crop_meta() {
-  python3 - "$1" << 'PY'
-import subprocess, sys
-path = sys.argv[1]
-info = subprocess.check_output(
-    ["sips", "-g", "pixelWidth", "-g", "pixelHeight", path], text=True
-)
-w = h = None
-for line in info.splitlines():
-    if "pixelWidth:" in line:
-        w = int(line.split(":")[1].strip())
-    elif "pixelHeight:" in line:
-        h = int(line.split(":")[1].strip())
-if not w or not h:
-    sys.exit(f"generate.sh: could not read the size of {path}")
-if w == 1080 and h == 1350:
-    sys.exit(0)
-ratio = 1080 / 1350
-if (w / h) > ratio:
-    cw, ch = int(round(h * ratio)), h
-else:
-    cw, ch = w, int(round(w / ratio))
-subprocess.check_call(
-    ["sips", "-c", str(ch), str(cw), path, "--out", path],
-    stdout=subprocess.DEVNULL,
-)
-subprocess.check_call(
-    ["sips", "-z", "1350", "1080", path, "--out", path],
-    stdout=subprocess.DEVNULL,
-)
-print(f"cropped to 1080x1350")
-PY
-}
-
-# Latest tools-run status printed in a log. Empty when the CLI has not printed one.
-# graphed tools get --out throws without writing a file when the run is not ready,
-# so a failed run has to be read from this status or the poll never ends.
-tool_run_status() {
-  python3 - "$1" << 'PY'
-import json, sys
-path = sys.argv[1]
-try:
-    text = open(path, encoding="utf-8", errors="replace").read()
-except OSError:
-    print("")
-    raise SystemExit
-status = ""
-decoder = json.JSONDecoder()
-idx = 0
-while True:
-    start = text.find("{", idx)
-    if start < 0:
-        break
-    try:
-        obj, end = decoder.raw_decode(text, start)
-    except json.JSONDecodeError:
-        idx = start + 1
-        continue
-    if (
-        isinstance(obj, dict)
-        and isinstance(obj.get("id"), str)
-        and obj["id"].startswith("trn_")
-        and isinstance(obj.get("status"), str)
-    ):
-        status = obj["status"]
-    idx = end
-if not status and "ended in failed" in text:
-    status = "failed"
-print(status)
-PY
-}
-
-gen() {
-  local k="$1"
-  if [ "$DRY" = "--dry-run" ]; then
-    python3 -c "import json;d=json.load(open('$k.req.json'));print('$k:',d['aspect_ratio'],d['resolution'],len(d['prompt']),'chars,',len(d.get('input_urls',[])),'refs')"
-    return
+    ) || exit 1
+    ACCT=$(printf '%s\n' "$SCOPE" | sed -n '1p')
+    PROJ=$(printf '%s\n' "$SCOPE" | sed -n '2p')
+    [ -n "$ACCT" ] && [ -n "$PROJ" ] || { echo "generate.sh: could not resolve a Graphed account and project"; exit 1; }
+    echo "using account $ACCT  project $PROJ"
+    echo "pass --account and --project to use a different one"
   fi
-  [ -s "$k.png" ] && { echo "$k: exists, skip"; return; }
-  graphed tools run "$TOOL" --account "$ACCT" --project "$PROJ" --wait --timeout 400 \
-    --out "$k.res.json" --body "$(cat "$k.req.json")" >"$k.log" 2>&1
-  # --wait timing out does not kill the run. Poll until it is ready.
-  # A failed run never writes --out. Stop there and mark the ad FAILED.
-  local run; run=$(grep -oE 'trn_[a-z0-9]+' "$k.log" | head -1)
-  local status; status=$(tool_run_status "$k.log")
-  local tries=0
-  while [ ! -s "$k.res.json" ] && [ -n "$run" ] && [ "$tries" -lt 20 ]; do
-    if [ -n "$status" ] && [ "$status" != "pending" ] && [ "$status" != "ready" ]; then
-      break
+
+  cd "$DIR" || exit 1
+  local TOOL="kie:gpt-image-2-image-to-image"
+
+  gen() {
+    local k="$1"
+    if [ "$DRY" = "--dry-run" ]; then
+      python3 - "$k" "$k.req.json" << 'PY'
+import json, sys
+k, req_path = sys.argv[1], sys.argv[2]
+with open(req_path, encoding="utf-8") as fh:
+    d = json.load(fh)
+print(f"{k}:", d["aspect_ratio"], d["resolution"], len(d["prompt"]), "chars,", len(d.get("input_urls", [])), "refs")
+PY
+      return
     fi
-    if [ "$status" = "ready" ]; then
-      graphed tools get "$run" --account "$ACCT" --project "$PROJ" --out "$k.res.json" >>"$k.log" 2>&1
-      if [ -s "$k.res.json" ]; then
+    [ -s "$k.png" ] && { echo "$k: exists, skip"; return; }
+    graphed tools run "$TOOL" --account "$ACCT" --project "$PROJ" --wait --timeout 400 \
+      --out "$k.res.json" --body "$(cat "$k.req.json")" >"$k.log" 2>&1
+    # --wait timing out does not kill the run. Poll until it is ready.
+    # A failed run never writes --out. Stop there and mark the ad FAILED.
+    local run; run=$(grep -oE 'trn_[a-z0-9]+' "$k.log" | head -1)
+    local status; status=$(tool_run_status "$k.log")
+    local tries=0
+    while [ ! -s "$k.res.json" ] && [ -n "$run" ] && [ "$tries" -lt 20 ]; do
+      if [ -n "$status" ] && [ "$status" != "pending" ] && [ "$status" != "ready" ]; then
         break
       fi
+      if [ "$status" = "ready" ]; then
+        graphed tools get "$run" --account "$ACCT" --project "$PROJ" --out "$k.res.json" >>"$k.log" 2>&1
+        if [ -s "$k.res.json" ]; then
+          break
+        fi
+      fi
+      sleep 30
+      tries=$((tries + 1))
+      graphed tools get "$run" --account "$ACCT" --project "$PROJ" >>"$k.log" 2>&1
+      status=$(tool_run_status "$k.log")
+    done
+    # The poll that uses the last try can be the one that becomes ready.
+    if [ "$status" = "ready" ] && [ ! -s "$k.res.json" ] && [ -n "$run" ]; then
+      graphed tools get "$run" --account "$ACCT" --project "$PROJ" --out "$k.res.json" >>"$k.log" 2>&1
     fi
-    sleep 30
-    tries=$((tries + 1))
-    graphed tools get "$run" --account "$ACCT" --project "$PROJ" >>"$k.log" 2>&1
-    status=$(tool_run_status "$k.log")
+    local url
+    url=$(python3 - "$k.res.json" 2>/dev/null << 'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    print(json.load(fh)["resultUrls"][0])
+PY
+    )
+    if [ -n "$url" ] && curl -sL "$url" -o "$k.png" && crop_meta "$k.png"; then
+      echo "$k: done"
+    else
+      echo "$k: FAILED — see $k.log"
+    fi
+  }
+
+  local f
+  for f in *.req.json; do
+    [ -e "$f" ] || continue
+    gen "${f%.req.json}" &
   done
-  # The poll that uses the last try can be the one that becomes ready.
-  if [ "$status" = "ready" ] && [ ! -s "$k.res.json" ] && [ -n "$run" ]; then
-    graphed tools get "$run" --account "$ACCT" --project "$PROJ" --out "$k.res.json" >>"$k.log" 2>&1
+  wait
+
+  if [ -n "$DL" ] && [ "$DRY" != "--dry-run" ]; then
+    mkdir -p ~/Downloads/"$DL" && cp ./*.png ~/Downloads/"$DL"/ 2>/dev/null && echo "copied to ~/Downloads/$DL"
   fi
-  local url; url=$(python3 -c "import json;print(json.load(open('$k.res.json'))['resultUrls'][0])" 2>/dev/null)
-  if [ -n "$url" ] && curl -sL "$url" -o "$k.png" && crop_meta "$k.png"; then
-    echo "$k: done"
-  else
-    echo "$k: FAILED — see $k.log"
+
+  if [ "$DRY" != "--dry-run" ]; then
+    local prefix="static-ads/${DL:-ads}"
+    local png key
+    for png in *.png; do
+      [ -s "$png" ] || continue
+      key="$prefix/$png"
+      if graphed storage upload "$png" "$key" --account "$ACCT" --project "$PROJ" --content-type image/png; then
+        echo "uploaded $key"
+      else
+        echo "upload failed: $key"
+      fi
+    done
   fi
 }
 
-for f in *.req.json; do gen "${f%.req.json}" & done; wait
-
-if [ -n "$DL" ] && [ "$DRY" != "--dry-run" ]; then
-  mkdir -p ~/Downloads/"$DL" && cp ./*.png ~/Downloads/"$DL"/ 2>/dev/null && echo "copied to ~/Downloads/$DL"
-fi
-
-if [ "$DRY" != "--dry-run" ]; then
-  prefix="static-ads/${DL:-ads}"
-  for png in *.png; do
-    [ -s "$png" ] || continue
-    key="$prefix/$png"
-    if graphed storage upload "$png" "$key" --account "$ACCT" --project "$PROJ" --content-type image/png; then
-      echo "uploaded $key"
-    else
-      echo "upload failed: $key"
-    fi
-  done
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  main "$@"
 fi
