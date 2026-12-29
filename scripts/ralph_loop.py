@@ -162,10 +162,43 @@ def _assert_no_type_collisions(src: Path, dst: Path) -> None:
             _assert_no_type_collisions(child, dst / child.name)
 
 
+_BOOTSTRAP_REQUIRED_FILES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json")
+_BOOTSTRAP_DIR_NAMES = ("ralph", "_bmad", "_bmad-output")
+
+
+def _validate_out_root_disjoint(source_root: Path, out_root: Path) -> str | None:
+    """Verify `--out-root` does not overlap `--root` or any bootstrap destination."""
+    resolved_src = source_root.resolve()
+    resolved_out = out_root.resolve()
+    if resolved_out == resolved_src:
+        return None
+    if resolved_out.is_relative_to(resolved_src):
+        return (
+            f"record_step: --out-root must not be inside --root "
+            f"(would mutate source or self-copy): {out_root}"
+        )
+    for dirname in _BOOTSTRAP_DIR_NAMES:
+        src_d = resolved_src / dirname
+        dst_d = resolved_out / dirname
+        if dst_d == resolved_src or resolved_src.is_relative_to(dst_d) or dst_d.is_relative_to(src_d):
+            return f"record_step: --out-root destination '{dirname}' overlaps --root: {out_root}"
+    for fname in _BOOTSTRAP_REQUIRED_FILES:
+        dst_f = resolved_out / fname
+        if dst_f == resolved_src or resolved_src.is_relative_to(dst_f):
+            return f"record_step: --out-root destination '{fname}' overlaps --root: {out_root}"
+    return None
+
+
 def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
     """Copy governance files from `source_root` into isolated `out_root` with zero symlinks."""
-    required_files = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json")
-    dir_names = ("ralph", "_bmad", "_bmad-output")
+    overlap_err = _validate_out_root_disjoint(source_root, out_root)
+    if overlap_err is not None:
+        raise ValueError(overlap_err)
+    if source_root.resolve() == out_root.resolve():
+        raise ValueError(f"record_step: --out-root must be distinct from --root during bootstrap: {out_root}")
+
+    required_files = _BOOTSTRAP_REQUIRED_FILES
+    dir_names = _BOOTSTRAP_DIR_NAMES
 
     # Pre-scan EVERY file and directory to be copied BEFORE creating out_root or writing a byte
     for fname in required_files:
@@ -610,6 +643,18 @@ def record_step(
             }
 
         if target_root != resolved_source:
+            overlap_err = _validate_out_root_disjoint(resolved_source, target_root)
+            if overlap_err is not None:
+                return {
+                    "status": "FAIL",
+                    "ok": False,
+                    "mode": "record-step",
+                    "root": str(resolved_source),
+                    "target_root": str(target_root),
+                    "recorded": False,
+                    "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+                    "errors": [overlap_err],
+                }
             target_contract_path = target_root / "PATH_CONTRACT.json"
             try:
                 if target_contract_path.is_symlink():

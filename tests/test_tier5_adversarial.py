@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04; Iteration 6: C1-I6-01, C2-I6-01..C2-I6-02; Iteration 7: C2-I7-01..C2-I7-02).
+"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04; Iteration 6: C1-I6-01, C2-I6-01..C2-I6-02; Iteration 7: C2-I7-01..C2-I7-02; Iteration 8: C2-I8-01).
 
 Pure Python 3.12 stdlib + unittest. Every test runs strictly isolated inside
 `tempfile.TemporaryDirectory()` and never mutates the live repository.
@@ -50,6 +50,7 @@ from grokobot.gate_d import (  # noqa: E402
     verify_and_approve_run,
 )
 from grokobot.runner import approve_marketing_run, run_marketing_skill  # noqa: E402
+import ralph_loop  # noqa: E402
 import validate_registry  # noqa: E402
 import verify_bmad  # noqa: E402
 
@@ -4231,6 +4232,186 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
                 p_d_ver = _run_py([verify_order_script, "--root", str(out_d), "--json"])
                 self.assertEqual(p_d_ver.returncode, 0, p_d_ver.stdout + p_d_ver.stderr)
                 self.assertEqual(json.loads(p_d_ver.stdout)["status"], "PASS")
+
+    # C2-I8-01
+    def test_c2_i8_01_ralph_loop_out_root_overlap_and_self_copy_bomb_blocked(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        verify_order_script = str(REPO_ROOT / "scripts/verify_order.py")
+
+        def _copy_ralph_repo(dst: Path) -> None:
+            dst.mkdir(parents=True, exist_ok=True)
+            for fname in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json"):
+                shutil.copy2(REPO_ROOT / fname, dst / fname)
+            for dname in ("ralph", "_bmad", "_bmad-output"):
+                shutil.copytree(REPO_ROOT / dname, dst / dname, symlinks=False)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            src = tmp_p / "src_repo"
+            _copy_ralph_repo(src)
+
+            def _run_record(root_p: Path, out_p: Path, layer: str = "03_i8_overlap") -> subprocess.CompletedProcess[str]:
+                return _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(root_p),
+                    "--out-root",
+                    str(out_p),
+                    "--layer",
+                    layer,
+                    "--summary",
+                    "overlap guard probe",
+                    "--json",
+                ])
+
+            # (a) Non-existent --out-root <src>/ralph/nested_out
+            nest_nonexist = src / "ralph/nested_out"
+            p_a = _run_record(src, nest_nonexist)
+            self.assertEqual(p_a.returncode, 1, f"Must reject non-existent nested out-root: {p_a.stdout}")
+            self.assertEqual(p_a.stderr, "")
+            doc_a = json.loads(p_a.stdout)
+            self.assertEqual(doc_a["status"], "FAIL")
+            self.assertIs(doc_a["recorded"], False)
+            self.assertIs(doc_a["gate_d"]["send_executed"], False)
+            self.assertFalse(nest_nonexist.exists(), "Must not create nested_out inside --root/ralph")
+
+            # (b) Pre-existing empty dirs <src>/ralph/nested_out, <src>/_bmad/sandbox, <src>/_bmad-output/sandbox
+            for rel_dir in ("ralph/nested_out", "_bmad/sandbox", "_bmad-output/sandbox"):
+                pre_dir = src / rel_dir
+                pre_dir.mkdir(parents=True, exist_ok=True)
+                p_b = _run_record(src, pre_dir)
+                self.assertEqual(p_b.returncode, 1, f"Must reject pre-existing {rel_dir}: {p_b.stdout}")
+                self.assertEqual(p_b.stderr, "")
+                doc_b = json.loads(p_b.stdout)
+                self.assertEqual(doc_b["status"], "FAIL")
+                self.assertIs(doc_b["recorded"], False)
+                self.assertIs(doc_b["gate_d"]["send_executed"], False)
+                self.assertEqual(list(pre_dir.iterdir()), [], f"Must leave 0 orphaned files in {rel_dir}")
+                pre_dir.rmdir()
+
+            # (c) Exact copied dir --out-root <src>/ralph and <src>/_bmad
+            for copied_dir in (src / "ralph", src / "_bmad"):
+                p_c = _run_record(src, copied_dir)
+                self.assertEqual(p_c.returncode, 1, f"Must reject exact copied dir {copied_dir}: {p_c.stdout}")
+                self.assertEqual(p_c.stderr, "")
+                doc_c = json.loads(p_c.stdout)
+                self.assertEqual(doc_c["status"], "FAIL")
+                self.assertIs(doc_c["recorded"], False)
+                self.assertIs(doc_c["gate_d"]["send_executed"], False)
+            self.assertFalse((src / "ralph/PATH_CONTRACT.json").exists())
+            self.assertFalse((src / "ralph/ralph").exists())
+            self.assertFalse((src / "_bmad/PATH_CONTRACT.json").exists())
+            self.assertFalse((src / "_bmad/_bmad").exists())
+
+            # (d) Direct subdirectory --out-root <src>/isolated_sub and symlink-ancestor alias into <src>
+            iso_sub = src / "isolated_sub"
+            p_d1 = _run_record(src, iso_sub)
+            self.assertEqual(p_d1.returncode, 1, f"Must reject direct subdir {iso_sub}: {p_d1.stdout}")
+            self.assertEqual(p_d1.stderr, "")
+            doc_d1 = json.loads(p_d1.stdout)
+            self.assertEqual(doc_d1["status"], "FAIL")
+            self.assertIs(doc_d1["recorded"], False)
+            self.assertIs(doc_d1["gate_d"]["send_executed"], False)
+            self.assertFalse(iso_sub.exists(), "Must not create isolated_sub inside --root")
+
+            sym_src = tmp_p / "sym_src"
+            os.symlink(src, sym_src)
+            p_d2 = _run_record(src, sym_src / "ralph/via_sym_nested")
+            self.assertEqual(p_d2.returncode, 1, f"Must reject symlink-aliased nested out-root: {p_d2.stdout}")
+            self.assertEqual(p_d2.stderr, "")
+            doc_d2 = json.loads(p_d2.stdout)
+            self.assertEqual(doc_d2["status"], "FAIL")
+            self.assertIs(doc_d2["recorded"], False)
+            self.assertIs(doc_d2["gate_d"]["send_executed"], False)
+            self.assertFalse((src / "ralph/via_sym_nested").exists())
+
+            # (e) Inverse overlap: --root <wrap>/<colliding_name> --out-root <wrap> (and nested under <wrap>/ralph/...)
+            for idx, rel_repo in enumerate((
+                "ralph",
+                "_bmad",
+                "_bmad-output",
+                "ralph/nested_repo",
+                "AGENTS.md",
+                "PATH_CONTRACT.json",
+            )):
+                wrap = tmp_p / f"wrap_inv_{idx}"
+                inv_root = wrap / rel_repo
+                _copy_ralph_repo(inv_root)
+                p_e = _run_record(inv_root, wrap)
+                self.assertEqual(
+                    p_e.returncode,
+                    1,
+                    f"Must reject inverse overlap root={inv_root} out_root={wrap}: {p_e.stdout}",
+                )
+                self.assertEqual(p_e.stderr, "")
+                doc_e = json.loads(p_e.stdout)
+                self.assertEqual(doc_e["status"], "FAIL")
+                self.assertIs(doc_e["recorded"], False)
+                self.assertIs(doc_e["gate_d"]["send_executed"], False)
+                if rel_repo != "PATH_CONTRACT.json":
+                    self.assertFalse((wrap / "PATH_CONTRACT.json").exists())
+                if rel_repo == "ralph":
+                    self.assertFalse((wrap / "ralph/PRD.md").exists(), "--root must remain unmutated")
+
+            # (f) Direct _bootstrap_out_root calls raise ValueError with zero filesystem mutations
+            direct_nest = src / "ralph/direct_nested_out"
+            with self.assertRaises(ValueError):
+                ralph_loop._bootstrap_out_root(src, direct_nest)
+            self.assertFalse(direct_nest.exists())
+
+            wrap_direct = tmp_p / "wrap_direct"
+            inv_direct_root = wrap_direct / "ralph"
+            _copy_ralph_repo(inv_direct_root)
+            with self.assertRaises(ValueError):
+                ralph_loop._bootstrap_out_root(inv_direct_root, wrap_direct)
+            self.assertFalse((wrap_direct / "PATH_CONTRACT.json").exists())
+            self.assertFalse((inv_direct_root / "PRD.md").exists())
+
+            with self.assertRaises(ValueError):
+                ralph_loop._bootstrap_out_root(src, src)
+
+            # Positive control 1: Disjoint sibling --out-root succeeds and leaves src unmutated
+            src_contract_before = (src / "PATH_CONTRACT.json").read_bytes()
+            disjoint_out = tmp_p / "disjoint_out"
+            p_ok1 = _run_record(src, disjoint_out, layer="03_i8_disjoint")
+            self.assertEqual(p_ok1.returncode, 0, p_ok1.stdout + p_ok1.stderr)
+            self.assertEqual(p_ok1.stderr, "")
+            doc_ok1 = json.loads(p_ok1.stdout)
+            self.assertEqual(doc_ok1["status"], "PASS")
+            self.assertIs(doc_ok1["recorded"], True)
+            self.assertIs(doc_ok1["gate_d"]["send_executed"], False)
+            self.assertEqual((src / "PATH_CONTRACT.json").read_bytes(), src_contract_before)
+            p_ver1 = _run_py([verify_order_script, "--root", str(disjoint_out), "--json"])
+            self.assertEqual(p_ver1.returncode, 0, p_ver1.stdout + p_ver1.stderr)
+            self.assertEqual(json.loads(p_ver1.stdout)["status"], "PASS")
+
+            # Positive control 2: Valid parent-dir --out-root when repo dir does NOT collide with bootstrap names
+            wrap_ok = tmp_p / "wrap_ok"
+            repo_in_wrap = wrap_ok / "myrepo"
+            _copy_ralph_repo(repo_in_wrap)
+            p_ok2 = _run_record(repo_in_wrap, wrap_ok, layer="03_i8_parent_ok")
+            self.assertEqual(p_ok2.returncode, 0, p_ok2.stdout + p_ok2.stderr)
+            self.assertEqual(p_ok2.stderr, "")
+            doc_ok2 = json.loads(p_ok2.stdout)
+            self.assertEqual(doc_ok2["status"], "PASS")
+            self.assertIs(doc_ok2["recorded"], True)
+            self.assertIs(doc_ok2["gate_d"]["send_executed"], False)
+            p_ver2 = _run_py([verify_order_script, "--root", str(wrap_ok), "--json"])
+            self.assertEqual(p_ver2.returncode, 0, p_ver2.stdout + p_ver2.stderr)
+            self.assertEqual(json.loads(p_ver2.stdout)["status"], "PASS")
+
+            # Positive control 3: In-place --out-root == --root succeeds
+            p_ok3 = _run_record(src, src, layer="03_i8_inplace")
+            self.assertEqual(p_ok3.returncode, 0, p_ok3.stdout + p_ok3.stderr)
+            self.assertEqual(p_ok3.stderr, "")
+            doc_ok3 = json.loads(p_ok3.stdout)
+            self.assertEqual(doc_ok3["status"], "PASS")
+            self.assertIs(doc_ok3["recorded"], True)
+            self.assertIs(doc_ok3["gate_d"]["send_executed"], False)
+            p_ver3 = _run_py([verify_order_script, "--root", str(src), "--json"])
+            self.assertEqual(p_ver3.returncode, 0, p_ver3.stdout + p_ver3.stderr)
+            self.assertEqual(json.loads(p_ver3.stdout)["status"], "PASS")
 
 
 if __name__ == "__main__":
