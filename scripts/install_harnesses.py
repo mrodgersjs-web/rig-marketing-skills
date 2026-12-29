@@ -197,10 +197,17 @@ def _assert_ancestors_not_files(path: Path, stop_at: Path) -> None:
         parts = check_path.parts[1:] if check_path.anchor else check_path.parts
     for part in parts:
         cur = cur / part
-        if os.path.islink(cur):
-            continue
-        if cur.exists() and not cur.is_dir():
-            raise InstallerError(f"Planned directory component exists as a non-directory: {cur}")
+        try:
+            if os.path.islink(cur):
+                if cur.exists() and cur.is_dir():
+                    continue
+                raise InstallerError(
+                    f"Planned directory component is a dangling symlink or symlink to non-directory: {cur}"
+                )
+            if cur.exists() and not cur.is_dir():
+                raise InstallerError(f"Planned directory component exists as a non-directory: {cur}")
+        except OSError as exc:
+            raise InstallerError(f"Unable to inspect planned directory component {cur}: {exc}") from exc
 
 
 def _assert_planned_destinations_safe(
@@ -241,20 +248,34 @@ def _assert_safe_confined_path(path: Path, base_dir: Path, stop_at: Path) -> Non
 def _scan_tree_for_symlinks(root: Path, label: str) -> list[str]:
     """Return list of symlink paths found at or anywhere inside root (including dangling links)."""
     found: list[str] = []
-    if os.path.islink(root):
-        found.append(f"{label}: symlink detected at root {root}")
+    try:
+        if os.path.islink(root):
+            found.append(f"{label}: symlink detected at root {root}")
+            return found
+        if not root.exists():
+            return found
+    except OSError as exc:
+        found.append(f"{label}: unreadable directory during symlink scan ({exc})")
         return found
-    if not root.exists():
-        return found
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def _on_walk_error(exc: OSError) -> None:
+        found.append(f"{label}: unreadable directory during symlink scan ({exc})")
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=_on_walk_error):
         for name in sorted(dirnames):
             full = os.path.join(dirpath, name)
-            if os.path.islink(full):
-                found.append(f"{label}: symlink directory detected at {full}")
+            try:
+                if os.path.islink(full):
+                    found.append(f"{label}: symlink directory detected at {full}")
+            except OSError as exc:
+                found.append(f"{label}: unreadable entry during symlink scan ({exc})")
         for name in sorted(filenames):
             full = os.path.join(dirpath, name)
-            if os.path.islink(full):
-                found.append(f"{label}: symlink file detected at {full}")
+            try:
+                if os.path.islink(full):
+                    found.append(f"{label}: symlink file detected at {full}")
+            except OSError as exc:
+                found.append(f"{label}: unreadable entry during symlink scan ({exc})")
     return found
 
 
@@ -486,7 +507,10 @@ def _collect_source_skill_files(
                     raise InstallerError(f"Source grokobot-marketing/run.py missing or symlinked: {run_py}")
                 collected.append((f"{slug}/run.py", run_py))
             continue
-        for dirpath, dirnames, filenames in os.walk(sdir, followlinks=False):
+        def _on_source_walk_error(exc: OSError) -> None:
+            raise InstallerError(f"Unreadable source skill directory: {exc}") from exc
+
+        for dirpath, dirnames, filenames in os.walk(sdir, followlinks=False, onerror=_on_source_walk_error):
             dirnames.sort()
             filenames.sort()
             for fname in filenames:
@@ -1338,17 +1362,26 @@ def _verify_ledger_common(
             errors.append(f"{expected_target}: ledger files missing required entry '{ROUTING_META_REL}'")
         if GROKOBOT_RUN_REL not in files_map_recorded:
             errors.append(f"{expected_target}: ledger files missing required entry '{GROKOBOT_RUN_REL}'")
-        if ledger_mode == "full":
-            try:
-                expected_full_files = _collect_source_skill_files(repo_root, expected_skills, mode="full")
-            except InstallerError as exc:
-                errors.append(f"{expected_target}: {exc}")
-            else:
-                for rel, _ in expected_full_files:
+        try:
+            expected_mode_files = _collect_source_skill_files(repo_root, expected_skills, mode=ledger_mode)
+        except InstallerError as exc:
+            errors.append(f"{expected_target}: {exc}")
+        else:
+            expected_files_set = {rel for rel, _ in expected_mode_files} | {ROUTING_META_REL}
+            if expected_target == "aside":
+                expected_files_set |= {ASIDE_ROUTINE_REL, ASIDE_MANIFEST_REL}
+            if ledger_mode == "full":
+                for rel, _ in expected_mode_files:
                     if rel not in files_map_recorded:
                         errors.append(
                             f"{expected_target}: full-mode ledger files missing required entry '{rel}'"
                         )
+            unexpected_files = sorted(k for k in files_map_recorded if k not in expected_files_set)
+            if unexpected_files:
+                errors.append(
+                    f"{expected_target}: unexpected non-canonical file(s) in ledger files: "
+                    f"{', '.join(str(k) for k in unexpected_files)}"
+                )
         run_py_path = install_root / _validate_rel_path(GROKOBOT_RUN_REL)
         try:
             _assert_safe_confined_path(run_py_path, install_root, stop_at)
@@ -1516,6 +1549,13 @@ def _verify_target(
                             errors.append(
                                 f"claude-code: unexpected non-canonical slash command(s) in ledger extra_files: {', '.join(unexpected_cmds)}"
                             )
+                    unexpected_extra = sorted(
+                        str(k) for k in extra_files if k not in set(expected_cmd_keys) and k not in set(cmd_entries)
+                    )
+                    if unexpected_extra:
+                        errors.append(
+                            f"claude-code: unexpected non-canonical entry(ies) in ledger extra_files: {', '.join(unexpected_extra)}"
+                        )
 
     elif target == "agentsroom":
         lib_dir = home / ".agentsroom" / "libraries"
@@ -1532,6 +1572,11 @@ def _verify_target(
             ar_files = ledger.get("files") if isinstance(ledger.get("files"), dict) else {}
             if "rig-marketing-skills.json" not in ar_files:
                 errors.append("agentsroom: ledger files missing required entry 'rig-marketing-skills.json'")
+            unexpected_ar_files = sorted(str(k) for k in ar_files if k != "rig-marketing-skills.json")
+            if unexpected_ar_files:
+                errors.append(
+                    f"agentsroom: unexpected non-canonical file(s) in ledger files: {', '.join(unexpected_ar_files)}"
+                )
         lib_file = lib_dir / "rig-marketing-skills.json"
         try:
             _assert_safe_confined_path(lib_file, lib_dir, home)
@@ -1707,6 +1752,31 @@ def _verify_target(
                         if unexpected_cmds:
                             errors.append(
                                 f"codex: unexpected non-canonical slash command(s) in ledger extra_files: {', '.join(unexpected_cmds)}"
+                            )
+
+                # Enforce exact canonical key-set equality on codex ledger["extra_files"]
+                if lmode in MODE_CHOICES and expected_toml_names and expected_cmd_names:
+                    try:
+                        expected_codex_files_set = {
+                            rel
+                            for rel, _ in _collect_source_skill_files(
+                                repo_root, _expected_skills_for_mode(meta, lmode), mode=lmode
+                            )
+                        } | {ROUTING_META_REL}
+                    except InstallerError:
+                        expected_codex_files_set = None
+                    if expected_codex_files_set is not None:
+                        expected_extra_set = (
+                            {f".agents/skills/{rel}" for rel in expected_codex_files_set}
+                            | {f".codex/agents/{tname}" for tname in expected_toml_names}
+                            | {f".codex/commands/{cname}" for cname in expected_cmd_names}
+                        )
+                        unexpected_extra = sorted(
+                            str(k) for k in extra_files if k not in expected_extra_set
+                        )
+                        if unexpected_extra:
+                            errors.append(
+                                f"codex: unexpected non-canonical entry(ies) in ledger extra_files: {', '.join(unexpected_extra)}"
                             )
 
             # Verify managed block in ~/.codex/AGENTS.md

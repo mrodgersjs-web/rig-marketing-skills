@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03).
+"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04).
 
 Pure Python 3.12 stdlib + unittest. Every test runs strictly isolated inside
 `tempfile.TemporaryDirectory()` and never mutates the live repository.
@@ -1697,6 +1697,109 @@ class TestGroupAGrokobotAndGateD(unittest.TestCase):
         )
         self.assertEqual(res_ok["status"], "PASS")
 
+    # C1-I5-01
+    def test_c1_i5_01_sql_bigquery_hash_in_brackets_and_mysql_non_ascii_line_comment(self) -> None:
+        attack_queries = [
+            "SELECT [1 # ] '\n]; DROP TABLE users -- '",
+            "SELECT [1 # ] /*\n]; DROP TABLE users -- */",
+            "SELECT [1 # ] '\n]; DELETE FROM leads -- '",
+            "SELECT 1 --\u00a0x; DROP TABLE users",
+            "SELECT 1 --\u2000x; DROP TABLE users",
+            "SELECT 1 --\u3000x; DROP TABLE users",
+            "SELECT 1 --\u2028x; DROP TABLE users",
+            "SELECT `a#b` FROM metrics",
+            "SELECT `a\nb` FROM metrics",
+            "SELECT [a\nb] FROM metrics",
+            "SELECT [a\\b] FROM metrics",
+        ]
+        for query in attack_queries:
+            with self.assertRaises(GrokobotError, msg=f"SQL differential must be blocked: {query!r}") as ctx:
+                assert_read_only_sql(query)
+            self.assertEqual(ctx.exception.error_code, "SQL_READ_ONLY_VIOLATION")
+
+        positive_queries = [
+            "SELECT 1 -- ascii space comment",
+            "SELECT 1 --\tascii tab comment",
+            "SELECT 1 --\nFROM funnel_metrics",
+            "SELECT 1 --",
+            "SELECT [metric_name] FROM [funnel_metrics] LIMIT 5",
+            "SELECT [user name] FROM [funnel_metrics]",
+            "SELECT `metric_name` FROM `proj.ds.funnel_metrics` LIMIT 5",
+            "SELECT tags[1] FROM metrics",
+        ]
+        for query in positive_queries:
+            cleaned = assert_read_only_sql(query)
+            self.assertTrue(cleaned)
+
+    # C1-I5-02
+    def test_c1_i5_02_atomic_gate_d_approval_and_recovery_on_readonly_proof(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "runs"
+            res, rc = run_marketing_skill(
+                REPO_ROOT,
+                product_slug="rig-bots",
+                skill_slug="seo",
+                goal="Draft outbound SEO outreach for RIG Bots",
+                action="send",
+                out_dir=out_dir,
+                env={},
+            )
+            self.assertEqual(rc, 2)
+            run_id = res["run_id"]
+            run_dir = Path(res["run_dir"])
+            proof_p = run_dir / "proof.json"
+            approval_p = run_dir / "approval.json"
+            execute_p = run_dir / "execute.json"
+            orig_proof_bytes = proof_p.read_bytes()
+
+            if os.geteuid() != 0:
+                try:
+                    os.chmod(proof_p, 0o400)
+                    with self.assertRaises(GrokobotError) as ctx:
+                        verify_and_approve_run(
+                            run_dir_raw=run_dir,
+                            phrase=f"APPROVE {run_id}",
+                            root=REPO_ROOT,
+                            env={},
+                        )
+                    self.assertEqual(ctx.exception.error_code, "UNSAFE_PATH")
+                    self.assertFalse(approval_p.exists(), "approval.json must not be left behind on failure")
+                    self.assertFalse(execute_p.exists(), "execute.json must not be left behind on failure")
+                    self.assertEqual(proof_p.read_bytes(), orig_proof_bytes)
+                    self.assertEqual(json.loads(orig_proof_bytes.decode("utf-8"))["lifecycle_state"], "DORMANT_SEALED")
+                finally:
+                    os.chmod(proof_p, 0o600)
+
+                try:
+                    os.chmod(run_dir, 0o500)
+                    with self.assertRaises(GrokobotError) as ctx_dir:
+                        verify_and_approve_run(
+                            run_dir_raw=run_dir,
+                            phrase=f"APPROVE {run_id}",
+                            root=REPO_ROOT,
+                            env={},
+                        )
+                    self.assertEqual(ctx_dir.exception.error_code, "UNSAFE_PATH")
+                    self.assertFalse(approval_p.exists())
+                    self.assertFalse(execute_p.exists())
+                    self.assertEqual(proof_p.read_bytes(), orig_proof_bytes)
+                finally:
+                    os.chmod(run_dir, 0o700)
+
+            # Recovery / positive control: retrying after restoring permissions succeeds cleanly
+            approved = verify_and_approve_run(
+                run_dir_raw=run_dir,
+                phrase=f"APPROVE {run_id}",
+                root=REPO_ROOT,
+                env={},
+            )
+            self.assertEqual(approved["status"], "PASS")
+            self.assertIs(approved["gate_d"]["send_executed"], False)
+            sealed_after = json.loads(proof_p.read_text(encoding="utf-8"))
+            self.assertEqual(sealed_after["lifecycle_state"], "APPROVED_SEALED")
+            self.assertTrue(approval_p.is_file())
+            self.assertTrue(execute_p.is_file())
+
 
 class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
     """Adversarial coverage for C2-01..C2-11, C2-I2-01..C2-I2-05, and C2-I3-01..C2-I3-04."""
@@ -3086,6 +3189,410 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
             p_ok = _run_cmd([installer, "--target", "all", "--verify", "--home", str(home_ok), "--json"])
             self.assertEqual(p_ok.returncode, 0, p_ok.stdout + p_ok.stderr)
             self.assertEqual(p_ok.stderr, "")
+
+    # C2-I5-01
+    def test_c2_i5_01_ralph_invalid_preexisting_context_and_zero_mode_out_root(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        verify_script = str(REPO_ROOT / "scripts/verify_order.py")
+        src_layers = json.loads((REPO_ROOT / "PATH_CONTRACT.json").read_text(encoding="utf-8"))["layers"]
+        next_layer = f"{len(src_layers):02d}_t5_i5_ctx"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+
+            # (a) Valid out_root with invalid pre-existing CONTEXT.md (whitespace, bad UTF-8, 0o000)
+            cases: list[tuple[str, bytes, bool]] = [
+                ("whitespace", b"   \n\t\n", False),
+                ("bad_utf8", b"\xff\xfe\x00bad", False),
+            ]
+            if os.geteuid() != 0:
+                cases.append(("unreadable_000", b"# Valid text but unreadable\n", True))
+
+            for label, raw_bytes, make_zero_mode in cases:
+                out_root = tmp_p / f"out_{label}"
+                out_root.mkdir(parents=True, exist_ok=True)
+                for fname in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json"):
+                    shutil.copy2(REPO_ROOT / fname, out_root / fname)
+                for dname in ("ralph", "_bmad", "_bmad-output"):
+                    shutil.copytree(REPO_ROOT / dname, out_root / dname, symlinks=False)
+
+                contract_p = out_root / "PATH_CONTRACT.json"
+                progress_p = out_root / "ralph/progress.txt"
+                orig_contract = contract_p.read_bytes()
+                orig_progress = progress_p.read_bytes()
+
+                ctx_p = out_root / "ralph/layers" / next_layer / "CONTEXT.md"
+                ctx_p.parent.mkdir(parents=True, exist_ok=True)
+                ctx_p.write_bytes(raw_bytes)
+                try:
+                    if make_zero_mode:
+                        os.chmod(ctx_p, 0o000)
+                    p = _run_py(
+                        [
+                            ralph_script,
+                            "--record-step",
+                            "--root",
+                            str(REPO_ROOT),
+                            "--out-root",
+                            str(out_root),
+                            "--layer",
+                            next_layer,
+                            "--summary",
+                            f"Test invalid context {label}",
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(p.returncode, 1, f"{label} must fail: {p.stdout} {p.stderr}")
+                    self.assertEqual(p.stderr, "")
+                    data = json.loads(p.stdout)
+                    self.assertEqual(data["status"], "FAIL")
+                    self.assertIs(data["recorded"], False)
+                    self.assertIs(data["gate_d"]["send_executed"], False)
+                    self.assertEqual(contract_p.read_bytes(), orig_contract, f"{label}: PATH_CONTRACT mutated")
+                    self.assertEqual(progress_p.read_bytes(), orig_progress, f"{label}: progress.txt mutated")
+                finally:
+                    if make_zero_mode:
+                        os.chmod(ctx_p, 0o600)
+
+                pv = _run_py([verify_script, "--root", str(out_root), "--json"])
+                self.assertEqual(pv.returncode, 0, f"{label}: verify_order must still PASS: {pv.stdout}")
+
+            # (b) 0o000 --out-root returns structured FAIL JSON with empty stderr
+            if os.geteuid() != 0:
+                zero_out = tmp_p / "out_zero_000"
+                zero_out.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(zero_out, 0o000)
+                    p_zero = _run_py(
+                        [
+                            ralph_script,
+                            "--record-step",
+                            "--root",
+                            str(REPO_ROOT),
+                            "--out-root",
+                            str(zero_out),
+                            "--layer",
+                            next_layer,
+                            "--summary",
+                            "Zero mode out-root",
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(p_zero.returncode, 1)
+                    self.assertEqual(p_zero.stderr, "")
+                    dz = json.loads(p_zero.stdout)
+                    self.assertEqual(dz["status"], "FAIL")
+                    self.assertIs(dz["recorded"], False)
+                    self.assertIs(dz["gate_d"]["send_executed"], False)
+                finally:
+                    os.chmod(zero_out, 0o700)
+
+            # Positive control: pre-existing valid UTF-8 non-empty CONTEXT.md succeeds
+            out_ok = tmp_p / "out_ok"
+            out_ok.mkdir(parents=True, exist_ok=True)
+            for fname in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json"):
+                shutil.copy2(REPO_ROOT / fname, out_ok / fname)
+            for dname in ("ralph", "_bmad", "_bmad-output"):
+                shutil.copytree(REPO_ROOT / dname, out_ok / dname, symlinks=False)
+            ok_ctx = out_ok / "ralph/layers" / next_layer / "CONTEXT.md"
+            ok_ctx.parent.mkdir(parents=True, exist_ok=True)
+            ok_ctx.write_text("# Valid Pre-existing Context\n\nReady.\n", encoding="utf-8")
+            p_ok = _run_py(
+                [
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(out_ok),
+                    "--layer",
+                    next_layer,
+                    "--summary",
+                    "Valid pre-existing context test",
+                    "--json",
+                ]
+            )
+            self.assertEqual(p_ok.returncode, 0, p_ok.stdout + p_ok.stderr)
+            self.assertEqual(p_ok.stderr, "")
+            self.assertIs(json.loads(p_ok.stdout)["recorded"], True)
+            self.assertEqual(_run_py([verify_script, "--root", str(out_ok), "--json"]).returncode, 0)
+
+    # C2-I5-02
+    def test_c2_i5_02_fail_closed_os_walk_across_all_five_scanners(self) -> None:
+        installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+        verify_order_script = str(REPO_ROOT / "scripts/verify_order.py")
+        verify_bmad_script = str(REPO_ROOT / "scripts/verify_bmad.py")
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        src_layers = json.loads((REPO_ROOT / "PATH_CONTRACT.json").read_text(encoding="utf-8"))["layers"]
+        next_layer = f"{len(src_layers):02d}_t5_i5_walk"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            if os.geteuid() != 0:
+                # (a) Aside installed skills tree with symlink inside 0o000 subdir
+                home_aside = tmp_p / "home_aside"
+                self.assertEqual(
+                    _run_cmd([installer, "--target", "aside", "--apply", "--home", str(home_aside), "--json"]).returncode,
+                    0,
+                )
+                aside_hidden = home_aside / ".aside/u/default/skills/hidden_000"
+                aside_hidden.mkdir(parents=True, exist_ok=True)
+                os.symlink("/etc/hosts", aside_hidden / "evil_link")
+                try:
+                    os.chmod(aside_hidden, 0o000)
+                    for flag in ("--verify", "--apply"):
+                        p = _run_cmd([installer, "--target", "aside", flag, "--home", str(home_aside), "--json"])
+                        self.assertEqual(p.returncode, 1, f"aside {flag} must fail closed on 0o000 dir: {p.stdout}")
+                        self.assertEqual(p.stderr, "")
+                        self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                finally:
+                    os.chmod(aside_hidden, 0o700)
+
+                # (b) Installer source skill tree with symlink inside 0o000 subdir (--mode full --apply)
+                repo_src = tmp_p / "repo_src"
+                shutil.copytree(REPO_ROOT / "skills", repo_src / "skills", symlinks=False)
+                shutil.copytree(REPO_ROOT / "adapters", repo_src / "adapters", symlinks=False)
+                shutil.copytree(REPO_ROOT / "products", repo_src / "products", symlinks=False)
+                shutil.copytree(REPO_ROOT / "grokobot", repo_src / "grokobot", symlinks=False)
+                for fname in ("index.json", "catalog-copy.json"):
+                    shutil.copy2(REPO_ROOT / fname, repo_src / fname)
+                src_hidden = repo_src / "skills/seo/hidden_000"
+                src_hidden.mkdir(parents=True, exist_ok=True)
+                os.symlink("/etc/hosts", src_hidden / "evil_link")
+                home_src = tmp_p / "home_src"
+                try:
+                    os.chmod(src_hidden, 0o000)
+                    p = _run_cmd(
+                        [
+                            installer,
+                            "--target",
+                            "aside",
+                            "--mode",
+                            "full",
+                            "--apply",
+                            "--root",
+                            str(repo_src),
+                            "--home",
+                            str(home_src),
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(p.returncode, 1, f"installer full apply must fail closed: {p.stdout}")
+                    self.assertEqual(p.stderr, "")
+                    self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+                finally:
+                    os.chmod(src_hidden, 0o700)
+
+                # (c) verify_order.py + ralph_loop.py --verify with 0o000 subdir in ralph/
+                repo_ralph = tmp_p / "repo_ralph"
+                repo_ralph.mkdir(parents=True, exist_ok=True)
+                for fname in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "PATH_CONTRACT.json"):
+                    shutil.copy2(REPO_ROOT / fname, repo_ralph / fname)
+                for dname in ("ralph", "_bmad", "_bmad-output"):
+                    shutil.copytree(REPO_ROOT / dname, repo_ralph / dname, symlinks=False)
+                ralph_hidden = repo_ralph / "ralph/hidden_000"
+                ralph_hidden.mkdir(parents=True, exist_ok=True)
+                os.symlink("/etc/hosts", ralph_hidden / "evil_link")
+                try:
+                    os.chmod(ralph_hidden, 0o000)
+                    p_vo = _run_py([verify_order_script, "--root", str(repo_ralph), "--json"])
+                    self.assertEqual(p_vo.returncode, 1, f"verify_order must fail closed: {p_vo.stdout}")
+                    self.assertEqual(p_vo.stderr, "")
+                    self.assertEqual(json.loads(p_vo.stdout)["status"], "FAIL")
+
+                    p_rl = _run_py([ralph_script, "--verify", "--root", str(repo_ralph), "--json"])
+                    self.assertEqual(p_rl.returncode, 1, f"ralph_loop --verify must fail closed: {p_rl.stdout}")
+                    self.assertEqual(p_rl.stderr, "")
+                    self.assertEqual(json.loads(p_rl.stdout)["status"], "FAIL")
+                finally:
+                    os.chmod(ralph_hidden, 0o700)
+
+                # (d) verify_bmad.py with 0o000 subdir in _bmad/
+                repo_bmad = tmp_p / "repo_bmad"
+                _copy_minimal_bmad_repo(repo_bmad)
+                bmad_hidden = repo_bmad / "_bmad/hidden_000"
+                bmad_hidden.mkdir(parents=True, exist_ok=True)
+                os.symlink("/etc/hosts", bmad_hidden / "evil_link")
+                try:
+                    os.chmod(bmad_hidden, 0o000)
+                    p_bm = _run_py([verify_bmad_script, "--root", str(repo_bmad), "--json"])
+                    self.assertEqual(p_bm.returncode, 1, f"verify_bmad must fail closed: {p_bm.stdout}")
+                    self.assertEqual(p_bm.stderr, "")
+                    self.assertEqual(json.loads(p_bm.stdout)["status"], "FAIL")
+                finally:
+                    os.chmod(bmad_hidden, 0o700)
+
+                # (e) ralph_loop.py --record-step bootstrap with 0o000 subdir in pre-existing out_root
+                boot_out = tmp_p / "boot_out"
+                boot_hidden = boot_out / "hidden_000"
+                boot_hidden.mkdir(parents=True, exist_ok=True)
+                os.symlink("/etc/hosts", boot_hidden / "evil_link")
+                try:
+                    os.chmod(boot_hidden, 0o000)
+                    p_boot = _run_py(
+                        [
+                            ralph_script,
+                            "--record-step",
+                            "--root",
+                            str(REPO_ROOT),
+                            "--out-root",
+                            str(boot_out),
+                            "--layer",
+                            next_layer,
+                            "--summary",
+                            "Bootstrap hidden symlink test",
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(p_boot.returncode, 1, f"ralph bootstrap must fail closed: {p_boot.stdout}")
+                    self.assertEqual(p_boot.stderr, "")
+                    d_boot = json.loads(p_boot.stdout)
+                    self.assertEqual(d_boot["status"], "FAIL")
+                    self.assertIs(d_boot["recorded"], False)
+                finally:
+                    os.chmod(boot_hidden, 0o700)
+
+            # Positive controls on clean live repo
+            self.assertEqual(_run_py([verify_order_script, "--json"]).returncode, 0)
+            self.assertEqual(_run_py([verify_bmad_script, "--json"]).returncode, 0)
+            self.assertEqual(_run_py([ralph_script, "--verify", "--json"]).returncode, 0)
+
+    # C2-I5-03
+    def test_c2_i5_03_zero_mode_root_structured_json_across_all_validators(self) -> None:
+        cmds = [
+            [str(REPO_ROOT / "scripts/validate_registry.py"), "--json"],
+            [str(REPO_ROOT / "scripts/verify_bmad.py"), "--json"],
+            [str(REPO_ROOT / "scripts/verify_order.py"), "--json"],
+            [str(REPO_ROOT / "scripts/ralph_loop.py"), "--verify", "--json"],
+        ]
+        if os.geteuid() != 0:
+            with tempfile.TemporaryDirectory() as tmp:
+                zero_root = Path(tmp) / "zero_root"
+                zero_root.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(zero_root, 0o000)
+                    for base_cmd in cmds:
+                        p = _run_py([*base_cmd, "--root", str(zero_root)])
+                        self.assertEqual(p.returncode, 1, f"{base_cmd[0]} must exit 1 on 0o000 root")
+                        self.assertEqual(p.stderr, "", f"{base_cmd[0]} must keep stderr empty on 0o000 root: {p.stderr}")
+                        data = json.loads(p.stdout)
+                        self.assertEqual(data["status"], "FAIL")
+                        self.assertTrue(data["errors"])
+                finally:
+                    os.chmod(zero_root, 0o700)
+
+        # Positive controls on live repo
+        for base_cmd in cmds:
+            p = _run_py(base_cmd)
+            self.assertEqual(p.returncode, 0, f"{base_cmd[0]} must pass on live repo: {p.stdout} {p.stderr}")
+            self.assertEqual(p.stderr, "")
+            self.assertEqual(json.loads(p.stdout)["status"], "PASS")
+
+    # C2-I5-04
+    def test_c2_i5_04_home_symlink_ancestor_parity_and_exact_ledger_sets(self) -> None:
+        installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+
+            # (a) --home <sym_to_regfile>/subhome and <dangling_sym>/subhome fail BOTH --dry-run and --apply
+            reg_file = tmp_p / "regular.txt"
+            reg_file.write_text("file\n", encoding="utf-8")
+            sym_to_file = tmp_p / "sym_to_file"
+            os.symlink(reg_file, sym_to_file)
+            dangling_sym = tmp_p / "dangling_sym"
+            os.symlink(tmp_p / "nonexistent_target", dangling_sym)
+
+            for bad_home in (sym_to_file / "subhome", dangling_sym / "subhome"):
+                for mode_flag in ("--dry-run", "--apply"):
+                    p = _run_cmd([installer, "--target", "antigravity", mode_flag, "--home", str(bad_home), "--json"])
+                    self.assertEqual(
+                        p.returncode,
+                        1,
+                        f"{bad_home} {mode_flag} must fail closed: {p.stdout} {p.stderr}",
+                    )
+                    self.assertEqual(p.stderr, "")
+                    self.assertEqual(json.loads(p.stdout)["status"], "FAIL")
+
+            # (b) Rogue entry in ledger["files"] fails --verify across ALL 5 targets
+            home_rogue = tmp_p / "home_rogue_files"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--apply", "--home", str(home_rogue), "--json"]).returncode,
+                0,
+            )
+            target_roots = [
+                ("antigravity", home_rogue / ".gemini/config/skills"),
+                ("aside", home_rogue / ".aside/u/default/skills"),
+                ("claude-code", home_rogue / ".claude/skills"),
+                ("agentsroom", home_rogue / ".agentsroom/libraries"),
+                ("codex", home_rogue / ".codex/skills"),
+            ]
+            for target, root_dir in target_roots:
+                rogue_file = root_dir / "rogue_evil.txt"
+                rogue_file.write_text("evil\n", encoding="utf-8")
+                rogue_sha = sha256_file(rogue_file)
+                lp = root_dir / ".rig-marketing-skills-ledger.json"
+                ld = json.loads(lp.read_text(encoding="utf-8"))
+                ld["files"]["rogue_evil.txt"] = rogue_sha
+                if target == "codex":
+                    mirror_rogue = home_rogue / ".agents/skills/rogue_evil.txt"
+                    mirror_rogue.write_text("evil\n", encoding="utf-8")
+                    ld["extra_files"][".agents/skills/rogue_evil.txt"] = rogue_sha
+                lp.write_text(json.dumps(ld, indent=2) + "\n", encoding="utf-8")
+                p_ver = _run_cmd([installer, "--target", target, "--verify", "--home", str(home_rogue), "--json"])
+                self.assertEqual(
+                    p_ver.returncode,
+                    1,
+                    f"{target} --verify must reject rogue ledger['files'] entry: {p_ver.stdout}",
+                )
+                self.assertEqual(p_ver.stderr, "")
+                self.assertEqual(json.loads(p_ver.stdout)["status"], "FAIL")
+
+            # (c) Rogue .codex/agents/evil.sh and .agents/skills/evil_skill/evil.md in codex extra_files
+            for label, rogue_rel in (
+                ("codex_agent_sh", ".codex/agents/evil.sh"),
+                ("codex_mirror_skill", ".agents/skills/evil_skill/evil.md"),
+            ):
+                home_cx = tmp_p / f"home_{label}"
+                self.assertEqual(
+                    _run_cmd([installer, "--target", "codex", "--apply", "--home", str(home_cx), "--json"]).returncode,
+                    0,
+                )
+                rogue_p = home_cx / rogue_rel
+                rogue_p.parent.mkdir(parents=True, exist_ok=True)
+                rogue_p.write_text("# rogue\n", encoding="utf-8")
+                lp = home_cx / ".codex/skills/.rig-marketing-skills-ledger.json"
+                ld = json.loads(lp.read_text(encoding="utf-8"))
+                ld["extra_files"][rogue_rel] = sha256_file(rogue_p)
+                lp.write_text(json.dumps(ld, indent=2) + "\n", encoding="utf-8")
+                p_cx = _run_cmd([installer, "--target", "codex", "--verify", "--home", str(home_cx), "--json"])
+                self.assertEqual(
+                    p_cx.returncode,
+                    1,
+                    f"codex --verify must reject rogue extra_file {rogue_rel}: {p_cx.stdout}",
+                )
+                self.assertEqual(p_cx.stderr, "")
+                self.assertEqual(json.loads(p_cx.stdout)["status"], "FAIL")
+
+            # (d) Positive controls: valid symlinked dir ancestor above --home + clean slim & full lifecycle
+            real_dir = tmp_p / "real_parent_dir"
+            real_dir.mkdir(parents=True, exist_ok=True)
+            sym_to_dir = tmp_p / "sym_to_dir"
+            os.symlink(real_dir, sym_to_dir)
+            sym_home = sym_to_dir / "subhome"
+            for flag in ("--dry-run", "--apply"):
+                p_sym = _run_cmd([installer, "--target", "antigravity", flag, "--home", str(sym_home), "--json"])
+                self.assertEqual(p_sym.returncode, 0, f"valid dir symlink ancestor must pass {flag}: {p_sym.stdout}")
+                self.assertEqual(p_sym.stderr, "")
+
+            for mode in ("slim", "full"):
+                home_clean = tmp_p / f"home_clean_{mode}"
+                for flag in ("--dry-run", "--apply", "--verify", "--uninstall"):
+                    cmd = [installer, "--target", "all", flag, "--home", str(home_clean), "--json"]
+                    if flag in ("--dry-run", "--apply"):
+                        cmd.extend(["--mode", mode])
+                    p_c = _run_cmd(cmd)
+                    self.assertEqual(p_c.returncode, 0, f"mode={mode} {flag} failed: {p_c.stdout} {p_c.stderr}")
+                    self.assertEqual(p_c.stderr, "")
 
 
 if __name__ == "__main__":

@@ -1964,6 +1964,28 @@ def verify_and_approve_run(
         "bypass_env_blocked": bypass_env_blocked,
     }
 
+    # Preflight writability of run_dir and proof.json BEFORE mutating a single byte.
+    try:
+        if not os.access(run_dir, os.W_OK | os.X_OK):
+            raise GrokobotError(
+                f"Gate-D run directory is not writable: {run_dir}",
+                error_code="UNSAFE_PATH",
+                exit_code=1,
+            )
+        if not os.access(proof_path, os.W_OK):
+            raise GrokobotError(
+                f"Gate-D proof.json is not writable: {proof_path}",
+                error_code="UNSAFE_PATH",
+                exit_code=1,
+            )
+        original_proof_bytes = proof_path.read_bytes()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Unable to verify writability or snapshot proof.json at {proof_path}: {exc}",
+            error_code="UNSAFE_PATH",
+            exit_code=1,
+        ) from exc
+
     # Stage 4: Write approval.json.
     approval_doc: dict[str, Any] = {
         "schema_version": "1.0.0",
@@ -1982,9 +2004,8 @@ def verify_and_approve_run(
         "bypass_env_blocked": bypass_env_blocked,
         "gate_d": gate_d_approved,
     }
-    write_json_no_symlink(approval_path, approval_doc)
 
-    # Stage 5: Write honest execute.json (NEVER fakes a live send).
+    # Stage 5: Prepare honest execute.json (NEVER fakes a live send).
     execute_doc: dict[str, Any] = {
         "schema_version": "1.0.0",
         "stage": "execute",
@@ -2000,25 +2021,57 @@ def verify_and_approve_run(
         "note": exec_note,
         "gate_d": gate_d_approved,
     }
-    write_json_no_symlink(execute_path, execute_doc)
 
-    # Stage 6: Re-seal proof.json with hash chain to prior_proof_hash.
-    new_artifacts = dict(artifacts)
-    new_artifacts["approval.json"] = sha256_file(approval_path)
-    new_artifacts["execute.json"] = sha256_file(execute_path)
+    approval_attempted = False
+    execute_attempted = False
+    proof_attempted = False
+    try:
+        approval_attempted = True
+        write_json_no_symlink(approval_path, approval_doc)
 
-    new_proof_doc: dict[str, Any] = {
-        "schema_version": "1.0.0",
-        "stage": "proof",
-        "lifecycle_state": "APPROVED_SEALED",
-        "run_id": run_id,
-        "sealed_at_utc": now,
-        "prev_proof_hash": declared_proof_hash,
-        "gate_d": gate_d_approved,
-        "artifacts": new_artifacts,
-    }
-    new_proof_doc["proof_hash"] = compute_proof_hash(new_proof_doc)
-    write_json_no_symlink(proof_path, new_proof_doc)
+        execute_attempted = True
+        write_json_no_symlink(execute_path, execute_doc)
+
+        # Stage 6: Re-seal proof.json with hash chain to prior_proof_hash.
+        new_artifacts = dict(artifacts)
+        new_artifacts["approval.json"] = sha256_file(approval_path)
+        new_artifacts["execute.json"] = sha256_file(execute_path)
+
+        new_proof_doc: dict[str, Any] = {
+            "schema_version": "1.0.0",
+            "stage": "proof",
+            "lifecycle_state": "APPROVED_SEALED",
+            "run_id": run_id,
+            "sealed_at_utc": now,
+            "prev_proof_hash": declared_proof_hash,
+            "gate_d": gate_d_approved,
+            "artifacts": new_artifacts,
+        }
+        new_proof_doc["proof_hash"] = compute_proof_hash(new_proof_doc)
+        proof_attempted = True
+        write_json_no_symlink(proof_path, new_proof_doc)
+    except Exception:
+        if proof_attempted:
+            try:
+                if not proof_path.is_symlink():
+                    current_proof_bytes = proof_path.read_bytes() if proof_path.exists() else None
+                    if current_proof_bytes != original_proof_bytes:
+                        proof_path.write_bytes(original_proof_bytes)
+            except OSError:
+                pass
+        if execute_attempted:
+            try:
+                if not execute_path.is_symlink() and execute_path.exists():
+                    execute_path.unlink()
+            except OSError:
+                pass
+        if approval_attempted:
+            try:
+                if not approval_path.is_symlink() and approval_path.exists():
+                    approval_path.unlink()
+            except OSError:
+                pass
+        raise
 
     return {
         "status": "PASS",

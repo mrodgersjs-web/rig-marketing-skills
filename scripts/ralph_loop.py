@@ -102,7 +102,10 @@ def _assert_no_symlinks_tree(path: Path) -> None:
     if not path.exists():
         return
     if path.is_dir():
-        for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+        def _on_walk_error(exc: OSError) -> None:
+            raise OSError(f"unreadable directory during symlink scan: {exc}") from exc
+
+        for dirpath, dirnames, filenames in os.walk(path, followlinks=False, onerror=_on_walk_error):
             dp = Path(dirpath)
             for dname in sorted(dirnames):
                 cand = dp / dname
@@ -507,7 +510,23 @@ def record_step(
             }
 
         if target_root != resolved_source:
-            if (target_root / "PATH_CONTRACT.json").is_symlink():
+            target_contract_path = target_root / "PATH_CONTRACT.json"
+            try:
+                if target_contract_path.is_symlink():
+                    return {
+                        "status": "FAIL",
+                        "ok": False,
+                        "mode": "record-step",
+                        "root": str(resolved_source),
+                        "target_root": str(target_root),
+                        "recorded": False,
+                        "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+                        "errors": [
+                            f"record_step: symlink rejected at {target_contract_path} (zero writes performed)"
+                        ],
+                    }
+                target_has_contract = target_contract_path.exists()
+            except OSError as exc:
                 return {
                     "status": "FAIL",
                     "ok": False,
@@ -516,15 +535,25 @@ def record_step(
                     "target_root": str(target_root),
                     "recorded": False,
                     "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
-                    "errors": [
-                        f"record_step: symlink rejected at {target_root / 'PATH_CONTRACT.json'} (zero writes performed)"
-                    ],
+                    "errors": [f"record_step: cannot access --out-root ({exc})"],
                 }
-            if not (target_root / "PATH_CONTRACT.json").exists():
+            if not target_has_contract:
                 # Validate --layer ordering against source PATH_CONTRACT.json BEFORE bootstrapping out_root
-                src_contract = verify_order.load_json_strict(
-                    (resolved_source / "PATH_CONTRACT.json").read_text(encoding="utf-8")
-                )
+                try:
+                    src_contract = verify_order.load_json_strict(
+                        (resolved_source / "PATH_CONTRACT.json").read_text(encoding="utf-8")
+                    )
+                except (OSError, UnicodeDecodeError, ValueError) as exc:
+                    return {
+                        "status": "FAIL",
+                        "ok": False,
+                        "mode": "record-step",
+                        "root": str(resolved_source),
+                        "target_root": str(target_root),
+                        "recorded": False,
+                        "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+                        "errors": [f"record_step: failed to read source PATH_CONTRACT.json ({exc})"],
+                    }
                 _, _, pre_order_err = _validate_layer_ordering(src_contract["layers"], layer_id)
                 if pre_order_err is not None:
                     return {
@@ -646,6 +675,15 @@ def record_step(
                 return _fail_record(
                     f"record_step: planned file collides with non-file {planned_file}"
                 )
+        if context_file.exists():
+            ctx_text, ctx_err = verify_order._read_safe_text(
+                target_root, context_rel, f"layer[{layer_id}].contract"
+            )
+            if ctx_err is not None or not (ctx_text or "").strip():
+                return _fail_record(
+                    f"record_step: pre-existing {context_rel} is invalid or empty "
+                    f"({ctx_err or 'empty file'}) (zero writes performed)"
+                )
         if is_new_layer and contract_file.exists() and not os.access(contract_file, os.W_OK):
             return _fail_record(f"record_step: PATH_CONTRACT.json is not writable: {contract_file}")
         if progress_file.exists():
@@ -654,7 +692,7 @@ def record_step(
         elif not os.access(progress_file.parent, os.W_OK):
             return _fail_record(f"record_step: progress directory is not writable: {progress_file.parent}")
         for check_dir in (layers_root_dir, layer_dir, out_dir):
-            if check_dir.exists() and not os.access(check_dir, os.W_OK):
+            if check_dir.exists() and not os.access(check_dir, os.W_OK | os.X_OK):
                 return _fail_record(f"record_step: planned directory is not writable: {check_dir}")
         for check_f in (output_file, check_file):
             if check_f.exists() and not os.access(check_f, os.W_OK):

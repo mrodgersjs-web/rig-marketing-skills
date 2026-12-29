@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -659,13 +660,13 @@ def _reject_json_constant(token: str) -> Any:
 
 
 def _load_json(path: Path, label: str, errors: list[str]) -> Any | None:
-    if path.is_symlink():
-        errors.append(f"{label}: {path.name} must not be a symlink")
-        return None
-    if not path.is_file():
-        errors.append(f"{label}: missing file {path.name}")
-        return None
     try:
+        if path.is_symlink():
+            errors.append(f"{label}: {path.name} must not be a symlink")
+            return None
+        if not path.is_file():
+            errors.append(f"{label}: missing file {path.name}")
+            return None
         return json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         errors.append(f"{label}: invalid JSON ({exc})")
@@ -751,20 +752,23 @@ def _validate_index_json(root: Path) -> tuple[list[str], set[str]]:
                     errors.append(f"index.json: scaffolds[{idx}].path must not use symlinks: {sc_path!r}")
                 else:
                     sc_dir = _safe_resolve(root / sc_rel)
-                    if sc_dir is None or not sc_dir.is_relative_to(root_resolved):
-                        errors.append(f"index.json: scaffolds[{idx}].path escapes repository root: {sc_path!r}")
-                    elif not sc_dir.is_dir():
-                        errors.append(f"index.json: scaffold directory missing: {sc_path}")
-                    elif sc_name == "base":
-                        sc_yaml = root / sc_rel / "scaffold.yaml"
-                        if sc_yaml.is_symlink():
-                            errors.append(f"index.json: {sc_path}/scaffold.yaml must not use symlinks")
-                        else:
-                            sc_yaml_resolved = _safe_resolve(sc_yaml)
-                            if sc_yaml_resolved is None or not sc_yaml_resolved.is_relative_to(sc_dir):
+                    try:
+                        if sc_dir is None or not sc_dir.is_relative_to(root_resolved):
+                            errors.append(f"index.json: scaffolds[{idx}].path escapes repository root: {sc_path!r}")
+                        elif not sc_dir.is_dir():
+                            errors.append(f"index.json: scaffold directory missing: {sc_path}")
+                        elif sc_name == "base":
+                            sc_yaml = root / sc_rel / "scaffold.yaml"
+                            if sc_yaml.is_symlink():
                                 errors.append(f"index.json: {sc_path}/scaffold.yaml must not use symlinks")
-                            elif not sc_yaml.is_file():
-                                errors.append(f"index.json: missing {sc_path}/scaffold.yaml")
+                            else:
+                                sc_yaml_resolved = _safe_resolve(sc_yaml)
+                                if sc_yaml_resolved is None or not sc_yaml_resolved.is_relative_to(sc_dir):
+                                    errors.append(f"index.json: {sc_path}/scaffold.yaml must not use symlinks")
+                                elif not sc_yaml.is_file():
+                                    errors.append(f"index.json: missing {sc_path}/scaffold.yaml")
+                    except OSError as exc:
+                        errors.append(f"index.json: scaffolds[{idx}].path unreadable ({exc})")
             if sc_name == "base" and sc_ver == "0.2.0":
                 found_base = True
         if not found_base:
@@ -859,8 +863,11 @@ def _validate_index_json(root: Path) -> tuple[list[str], set[str]]:
                                     f"index.json: skill {name!r} thumbnail {theme_key!r} escapes skill directory: {rel_thumb!r}"
                                 )
                                 continue
-                            if not candidate.is_file():
-                                errors.append(f"index.json: skill {name!r} missing thumbnail {rel_thumb!r}")
+                            try:
+                                if not candidate.is_file():
+                                    errors.append(f"index.json: skill {name!r} missing thumbnail {rel_thumb!r}")
+                            except OSError as exc:
+                                errors.append(f"index.json: skill {name!r} thumbnail {rel_thumb!r} unreadable ({exc})")
 
     return errors, slugs
 
@@ -900,11 +907,15 @@ def _validate_skills_parity(root: Path, index_slugs: set[str], catalog_slugs: se
         errors.append(f"skills/: unable to resolve repository root {str(root)!r}")
         return errors, []
     skills_dir = root / "skills"
-    if skills_dir.is_symlink():
-        errors.append("skills/: directory must not be a symlink")
-        return errors, []
-    if not skills_dir.is_dir():
-        errors.append("skills/: directory missing")
+    try:
+        if skills_dir.is_symlink():
+            errors.append("skills/: directory must not be a symlink")
+            return errors, []
+        if not skills_dir.is_dir():
+            errors.append("skills/: directory missing")
+            return errors, []
+    except OSError as exc:
+        errors.append(f"skills/: directory unreadable ({exc})")
         return errors, []
     skills_resolved = _safe_resolve(skills_dir)
     if skills_resolved is None or not skills_resolved.is_relative_to(root_resolved):
@@ -916,10 +927,15 @@ def _validate_skills_parity(root: Path, index_slugs: set[str], catalog_slugs: se
     except OSError as exc:
         errors.append(f"skills/: directory unreadable ({exc})")
         return errors, []
+    dir_slugs: set[str] = set()
     for p in sorted(entries, key=lambda x: x.name):
-        if p.is_symlink():
-            errors.append(f"skills/: symlink entry forbidden inside skills/: {p.name}")
-    dir_slugs = {p.name for p in entries if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")}
+        try:
+            if p.is_symlink():
+                errors.append(f"skills/: symlink entry forbidden inside skills/: {p.name}")
+            elif p.is_dir() and not p.name.startswith("."):
+                dir_slugs.add(p.name)
+        except OSError as exc:
+            errors.append(f"skills/: entry unreadable inside skills/: {p.name} ({exc})")
     sorted_skills = sorted(dir_slugs)
 
     if not dir_slugs:
@@ -958,8 +974,12 @@ def _validate_skill_frontmatter(root: Path, sorted_skills: list[str]) -> list[st
     if root_resolved is None:
         errors.append(f"skill_frontmatter: unable to resolve repository root {str(root)!r}")
         return errors
-    if (root / "skills").is_symlink():
-        errors.append("skill_frontmatter: skills/ directory must not be a symlink")
+    try:
+        if (root / "skills").is_symlink():
+            errors.append("skill_frontmatter: skills/ directory must not be a symlink")
+            return errors
+    except OSError as exc:
+        errors.append(f"skill_frontmatter: skills/ directory unreadable ({exc})")
         return errors
     for slug in sorted_skills:
         skill_rel = Path("skills") / slug
@@ -978,10 +998,10 @@ def _validate_skill_frontmatter(root: Path, sorted_skills: list[str]) -> list[st
         ):
             errors.append(f"skill_frontmatter: skills/{slug}/SKILL.md escapes repository root")
             continue
-        if not skill_md.is_file():
-            errors.append(f"skill_frontmatter: skills/{slug}/SKILL.md missing")
-            continue
         try:
+            if not skill_md.is_file():
+                errors.append(f"skill_frontmatter: skills/{slug}/SKILL.md missing")
+                continue
             text = skill_md.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             errors.append(f"skill_frontmatter: skills/{slug}/SKILL.md unreadable ({exc})")
@@ -1011,13 +1031,13 @@ def _validate_skill_frontmatter(root: Path, sorted_skills: list[str]) -> list[st
 def _validate_agents_md(root: Path) -> list[str]:
     errors: list[str] = []
     agents_path = root / "AGENTS.md"
-    if agents_path.is_symlink():
-        errors.append("agents_md: AGENTS.md must not be a symlink")
-        return errors
-    if not agents_path.is_file():
-        errors.append("agents_md: AGENTS.md missing")
-        return errors
     try:
+        if agents_path.is_symlink():
+            errors.append("agents_md: AGENTS.md must not be a symlink")
+            return errors
+        if not agents_path.is_file():
+            errors.append("agents_md: AGENTS.md missing")
+            return errors
         text = agents_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         errors.append(f"agents_md: AGENTS.md unreadable ({exc})")
@@ -1038,13 +1058,13 @@ def _validate_aliases(root: Path) -> list[str]:
     errors: list[str] = []
     for alias in ("CLAUDE.md", "GEMINI.md"):
         p = root / alias
-        if p.is_symlink():
-            errors.append(f"aliases: {alias} must not be a symlink")
-            continue
-        if not p.is_file():
-            errors.append(f"aliases: {alias} missing")
-            continue
         try:
+            if p.is_symlink():
+                errors.append(f"aliases: {alias} must not be a symlink")
+                continue
+            if not p.is_file():
+                errors.append(f"aliases: {alias} missing")
+                continue
             text = p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             errors.append(f"aliases: {alias} unreadable ({exc})")
@@ -1058,13 +1078,13 @@ def _validate_aliases(root: Path) -> list[str]:
 def _validate_license(root: Path) -> list[str]:
     errors: list[str] = []
     lic_path = root / "LICENSE"
-    if lic_path.is_symlink():
-        errors.append("license: LICENSE must not be a symlink")
-        return errors
-    if not lic_path.is_file():
-        errors.append("license: LICENSE missing")
-        return errors
     try:
+        if lic_path.is_symlink():
+            errors.append("license: LICENSE must not be a symlink")
+            return errors
+        if not lic_path.is_file():
+            errors.append("license: LICENSE missing")
+            return errors
         text = lic_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         errors.append(f"license: LICENSE unreadable ({exc})")
@@ -1312,8 +1332,10 @@ def validate_registry(root: Path) -> dict[str, Any]:
         return _invalid_root_result(root, "embedded NUL byte in path")
     try:
         root = root.resolve()
+        if root.exists() and root.is_dir():
+            os.listdir(root)
     except (ValueError, RuntimeError, OSError) as exc:
-        return _invalid_root_result(root, str(exc))
+        return _invalid_root_result(root, f"unreadable directory: {exc}")
     all_errors: list[str] = []
 
     idx_errs, index_slugs = _validate_index_json(root)

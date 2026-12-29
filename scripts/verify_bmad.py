@@ -653,13 +653,21 @@ EXPECTED_CONFIG_DIR_PATHS: dict[str, str] = {
 }
 
 
-def _has_symlink_component(root: Path, rel_path: Path) -> bool:
+def _check_symlink_component(root: Path, rel_path: Path) -> tuple[bool, OSError | None]:
     cur = root
     for part in rel_path.parts:
         cur = cur / part
-        if cur.is_symlink():
-            return True
-    return False
+        try:
+            if cur.is_symlink():
+                return True, None
+        except OSError as exc:
+            return False, exc
+    return False, None
+
+
+def _has_symlink_component(root: Path, rel_path: Path) -> bool:
+    has_sym, err = _check_symlink_component(root, rel_path)
+    return has_sym or err is not None
 
 
 def _validate_safe_rel_path(
@@ -683,7 +691,10 @@ def _validate_safe_rel_path(
     rel_path = Path(val)
     if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts or rel_path.parts == (".",):
         return None, f"{label}: path traversal or invalid relative path rejected ({val!r})"
-    if _has_symlink_component(root, rel_path):
+    has_sym, sym_err = _check_symlink_component(root, rel_path)
+    if sym_err is not None:
+        return None, f"{label}: unreadable path ({sym_err})"
+    if has_sym:
         return None, f"{label}: symlink component rejected inside repository root ({val!r})"
     candidate = root / rel_path
     try:
@@ -702,12 +713,15 @@ def _validate_safe_rel_path(
         return None, f"{label}: path {val!r} must reside under {' or '.join(allowed_prefixes)}"
 
     if require_exists or require_file or require_dir:
-        if not candidate.exists():
-            return None, f"{label}: configured path does not exist ({val!r})"
-        if require_file and not candidate.is_file():
-            return None, f"{label}: configured path is not a regular file ({val!r})"
-        if require_dir and not candidate.is_dir():
-            return None, f"{label}: configured path is not a directory ({val!r})"
+        try:
+            if not candidate.exists():
+                return None, f"{label}: configured path does not exist ({val!r})"
+            if require_file and not candidate.is_file():
+                return None, f"{label}: configured path is not a regular file ({val!r})"
+            if require_dir and not candidate.is_dir():
+                return None, f"{label}: configured path is not a directory ({val!r})"
+        except OSError as exc:
+            return None, f"{label}: unreadable path {val!r} ({exc})"
     return candidate, None
 
 
@@ -715,23 +729,37 @@ def _scan_dir_for_symlinks(root: Path, rel_dir: str) -> list[str]:
     """Recursively scan `root / rel_dir` for any symlink (files or dirs) without following links."""
     errs: list[str] = []
     target = root / rel_dir
-    if target.is_symlink():
-        errs.append(f"{rel_dir}: directory is a symlink (forbidden)")
+    try:
+        if target.is_symlink():
+            errs.append(f"{rel_dir}: directory is a symlink (forbidden)")
+            return errs
+        if not target.exists() or not target.is_dir():
+            return errs
+    except OSError as exc:
+        errs.append(f"{rel_dir}: unreadable directory during symlink scan ({exc})")
         return errs
-    if not target.exists() or not target.is_dir():
-        return errs
-    for dirpath, dirnames, filenames in os.walk(target, followlinks=False):
+
+    def _on_walk_error(exc: OSError) -> None:
+        errs.append(f"{rel_dir}: unreadable directory during symlink scan ({exc})")
+
+    for dirpath, dirnames, filenames in os.walk(target, followlinks=False, onerror=_on_walk_error):
         dp = Path(dirpath)
         for dname in sorted(dirnames):
             cand = dp / dname
-            if cand.is_symlink():
-                rel = cand.relative_to(root).as_posix()
-                errs.append(f"{rel}: unreferenced symlink directory rejected")
+            try:
+                if cand.is_symlink():
+                    rel = cand.relative_to(root).as_posix()
+                    errs.append(f"{rel}: unreferenced symlink directory rejected")
+            except OSError as exc:
+                errs.append(f"{rel_dir}: unreadable entry during symlink scan ({exc})")
         for fname in sorted(filenames):
             cand = dp / fname
-            if cand.is_symlink():
-                rel = cand.relative_to(root).as_posix()
-                errs.append(f"{rel}: unreferenced symlink file rejected")
+            try:
+                if cand.is_symlink():
+                    rel = cand.relative_to(root).as_posix()
+                    errs.append(f"{rel}: unreferenced symlink file rejected")
+            except OSError as exc:
+                errs.append(f"{rel_dir}: unreadable entry during symlink scan ({exc})")
     return errs
 
 
@@ -742,7 +770,10 @@ def _read_safe_artifact(root: Path, rel_str: str) -> tuple[str | None, str | Non
     rel_path = Path(rel_str)
     if rel_path.is_absolute() or ".." in rel_path.parts:
         return None, f"{rel_str}: path traversal rejected"
-    if _has_symlink_component(root, rel_path):
+    has_sym, sym_err = _check_symlink_component(root, rel_path)
+    if sym_err is not None:
+        return None, f"{rel_str}: unreadable path ({sym_err})"
+    if has_sym:
         return None, f"{rel_str}: symlink component rejected inside repository root"
     candidate = root / rel_path
     try:
@@ -751,11 +782,11 @@ def _read_safe_artifact(root: Path, rel_str: str) -> tuple[str | None, str | Non
         return None, f"{rel_str}: failed to resolve path ({exc})"
     if not resolved.is_relative_to(root):
         return None, f"{rel_str}: resolved path escapes repository root"
-    if not candidate.exists():
-        return None, f"{rel_str}: missing required artifact"
-    if not candidate.is_file():
-        return None, f"{rel_str}: path is not a regular file"
     try:
+        if not candidate.exists():
+            return None, f"{rel_str}: missing required artifact"
+        if not candidate.is_file():
+            return None, f"{rel_str}: path is not a regular file"
         text = candidate.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError) as exc:
         return None, f"{rel_str}: unreadable UTF-8 file ({exc})"
@@ -1152,8 +1183,12 @@ def verify(root: Path) -> dict[str, Any]:
         resolved_root = root.resolve()
     except (ValueError, RuntimeError, OSError) as exc:
         return _invalid_root_result(root, str(exc))
-    if not resolved_root.exists() or not resolved_root.is_dir():
-        return _invalid_root_result(resolved_root, "directory does not exist")
+    try:
+        if not resolved_root.exists() or not resolved_root.is_dir():
+            return _invalid_root_result(resolved_root, "directory does not exist")
+        os.listdir(resolved_root)
+    except OSError as exc:
+        return _invalid_root_result(resolved_root, f"unreadable directory: {exc}")
 
     contents: dict[str, str] = {}
     read_errors: dict[str, str] = {}

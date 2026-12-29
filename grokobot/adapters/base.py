@@ -207,11 +207,12 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
         ch = sql[i]
 
         # 1. Line comment: -- terminated at earliest of \n, \r, \u0085, \u2028, \u2029
-        # Reject '--' followed by non-whitespace (MySQL/MariaDB parser differential: '--1', '--+1', '---1').
+        # Reject '--' followed by non-ASCII-whitespace (MySQL/MariaDB parser differential:
+        # '--1', '--+1', '---1', and '--\u00a0', '--\u2000', '--\u3000').
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
-            if i + 2 < n and not sql[i + 2].isspace():
+            if i + 2 < n and sql[i + 2] not in " \t\n\r\v\f":
                 raise GrokobotError(
-                    "SQL '--' comment without following whitespace (MySQL parser differential) forbidden in read-only warehouse adapter",
+                    "SQL '--' comment without following ASCII whitespace (MySQL parser differential) forbidden in read-only warehouse adapter",
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             j = i + 2
@@ -382,7 +383,8 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             if (
-                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$"))
+                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$", "#", "\\"))
+                or any(c in inner for c in _SQL_LINE_BREAKS)
                 or "--" in inner
                 or "/*" in inner
                 or "*/" in inner
@@ -425,7 +427,8 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                 )
             inner = sql[i + 1 : j].replace("]]", "]")
             if (
-                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$"))
+                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$", "#", "\\"))
+                or any(c in inner for c in _SQL_LINE_BREAKS)
                 or "--" in inner
                 or "/*" in inner
                 or "*/" in inner

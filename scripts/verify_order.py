@@ -97,36 +97,58 @@ def sha256_file(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _has_symlink_component(root: Path, rel_path: Path) -> bool:
+def _check_symlink_component(root: Path, rel_path: Path) -> tuple[bool, OSError | None]:
     cur = root
     for part in rel_path.parts:
         cur = cur / part
-        if cur.is_symlink():
-            return True
-    return False
+        try:
+            if cur.is_symlink():
+                return True, None
+        except OSError as exc:
+            return False, exc
+    return False, None
+
+
+def _has_symlink_component(root: Path, rel_path: Path) -> bool:
+    has_sym, err = _check_symlink_component(root, rel_path)
+    return has_sym or err is not None
 
 
 def _scan_ralph_symlinks(root: Path) -> list[str]:
     """Recursively scan `root / 'ralph'` for any symlink (files or dirs) without following links."""
     errs: list[str] = []
     ralph_dir = root / "ralph"
-    if ralph_dir.is_symlink():
-        errs.append("ralph_files: 'ralph' directory is a symlink (forbidden)")
+    try:
+        if ralph_dir.is_symlink():
+            errs.append("ralph_files: 'ralph' directory is a symlink (forbidden)")
+            return errs
+        if not ralph_dir.exists() or not ralph_dir.is_dir():
+            return errs
+    except OSError as exc:
+        errs.append(f"ralph_files: unreadable directory during symlink scan ({exc})")
         return errs
-    if not ralph_dir.exists() or not ralph_dir.is_dir():
-        return errs
-    for dirpath, dirnames, filenames in os.walk(ralph_dir, followlinks=False):
+
+    def _on_walk_error(exc: OSError) -> None:
+        errs.append(f"ralph_files: unreadable directory during symlink scan ({exc})")
+
+    for dirpath, dirnames, filenames in os.walk(ralph_dir, followlinks=False, onerror=_on_walk_error):
         dp = Path(dirpath)
         for dname in sorted(dirnames):
             cand = dp / dname
-            if cand.is_symlink():
-                rel = cand.relative_to(root).as_posix()
-                errs.append(f"ralph_files: symlink directory rejected inside ralph/ ({rel!r})")
+            try:
+                if cand.is_symlink():
+                    rel = cand.relative_to(root).as_posix()
+                    errs.append(f"ralph_files: symlink directory rejected inside ralph/ ({rel!r})")
+            except OSError as exc:
+                errs.append(f"ralph_files: unreadable entry during symlink scan ({exc})")
         for fname in sorted(filenames):
             cand = dp / fname
-            if cand.is_symlink():
-                rel = cand.relative_to(root).as_posix()
-                errs.append(f"ralph_files: symlink file rejected inside ralph/ ({rel!r})")
+            try:
+                if cand.is_symlink():
+                    rel = cand.relative_to(root).as_posix()
+                    errs.append(f"ralph_files: symlink file rejected inside ralph/ ({rel!r})")
+            except OSError as exc:
+                errs.append(f"ralph_files: unreadable entry during symlink scan ({exc})")
     return errs
 
 
@@ -138,7 +160,10 @@ def _resolve_safe_rel(root: Path, rel_str: Any, label: str) -> tuple[Path | None
     rel_path = Path(rel_str)
     if rel_path.is_absolute() or ".." in rel_path.parts:
         return None, f"{label}: path traversal rejected ({rel_str!r})"
-    if _has_symlink_component(root, rel_path):
+    has_sym, sym_err = _check_symlink_component(root, rel_path)
+    if sym_err is not None:
+        return None, f"{label}: unreadable path '{rel_str}' ({sym_err})"
+    if has_sym:
         return None, f"{label}: symlink component rejected ({rel_str!r})"
     candidate = root / rel_path
     try:
@@ -154,11 +179,11 @@ def _read_safe_bytes(root: Path, rel_str: Any, label: str) -> tuple[bytes | None
     candidate, err = _resolve_safe_rel(root, rel_str, label)
     if err is not None or candidate is None:
         return None, err
-    if not candidate.exists():
-        return None, f"{label}: missing file '{rel_str}'"
-    if not candidate.is_file():
-        return None, f"{label}: '{rel_str}' is not a regular file"
     try:
+        if not candidate.exists():
+            return None, f"{label}: missing file '{rel_str}'"
+        if not candidate.is_file():
+            return None, f"{label}: '{rel_str}' is not a regular file"
         return candidate.read_bytes(), None
     except OSError as exc:
         return None, f"{label}: unreadable file '{rel_str}' ({exc})"
@@ -219,8 +244,12 @@ def verify(root: Path) -> dict[str, Any]:
         resolved_root = root.resolve()
     except (ValueError, RuntimeError, OSError) as exc:
         return _invalid_root_result(root, str(exc))
-    if not resolved_root.exists() or not resolved_root.is_dir():
-        return _invalid_root_result(resolved_root, "directory does not exist")
+    try:
+        if not resolved_root.exists() or not resolved_root.is_dir():
+            return _invalid_root_result(resolved_root, "directory does not exist")
+        os.listdir(resolved_root)
+    except OSError as exc:
+        return _invalid_root_result(resolved_root, f"unreadable directory: {exc}")
 
     contract_errs: list[str] = []
     layer_check_errs: list[str] = []
