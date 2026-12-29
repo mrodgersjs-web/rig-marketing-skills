@@ -454,6 +454,8 @@ def _parse_block_scalar(lines: list[str], header_idx: int, header_raw: str) -> t
 
 
 def _strip_inline_comment(val: str) -> str:
+    if val.lstrip(" \t").startswith("#"):
+        return ""
     return re.sub(r"[ \t]+#.*$", "", val).rstrip()
 
 
@@ -646,13 +648,20 @@ def parse_frontmatter(text: str) -> dict[str, Any]:
     return data
 
 
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-RFC-8259 JSON constant forbidden: {token}")
+
+
 def _load_json(path: Path, label: str, errors: list[str]) -> Any | None:
+    if path.is_symlink():
+        errors.append(f"{label}: {path.name} must not be a symlink")
+        return None
     if not path.is_file():
         errors.append(f"{label}: missing file {path.name}")
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         errors.append(f"{label}: invalid JSON ({exc})")
         return None
 
@@ -901,7 +910,10 @@ def _validate_skills_parity(root: Path, index_slugs: set[str], catalog_slugs: se
     except OSError as exc:
         errors.append(f"skills/: directory unreadable ({exc})")
         return errors, []
-    dir_slugs = {p.name for p in entries if p.is_dir() and not p.name.startswith(".")}
+    for p in sorted(entries, key=lambda x: x.name):
+        if p.is_symlink():
+            errors.append(f"skills/: symlink entry forbidden inside skills/: {p.name}")
+    dir_slugs = {p.name for p in entries if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")}
     sorted_skills = sorted(dir_slugs)
 
     if not dir_slugs:
@@ -993,6 +1005,9 @@ def _validate_skill_frontmatter(root: Path, sorted_skills: list[str]) -> list[st
 def _validate_agents_md(root: Path) -> list[str]:
     errors: list[str] = []
     agents_path = root / "AGENTS.md"
+    if agents_path.is_symlink():
+        errors.append("agents_md: AGENTS.md must not be a symlink")
+        return errors
     if not agents_path.is_file():
         errors.append("agents_md: AGENTS.md missing")
         return errors
@@ -1017,6 +1032,9 @@ def _validate_aliases(root: Path) -> list[str]:
     errors: list[str] = []
     for alias in ("CLAUDE.md", "GEMINI.md"):
         p = root / alias
+        if p.is_symlink():
+            errors.append(f"aliases: {alias} must not be a symlink")
+            continue
         if not p.is_file():
             errors.append(f"aliases: {alias} missing")
             continue
@@ -1034,6 +1052,9 @@ def _validate_aliases(root: Path) -> list[str]:
 def _validate_license(root: Path) -> list[str]:
     errors: list[str] = []
     lic_path = root / "LICENSE"
+    if lic_path.is_symlink():
+        errors.append("license: LICENSE must not be a symlink")
+        return errors
     if not lic_path.is_file():
         errors.append("license: LICENSE missing")
         return errors

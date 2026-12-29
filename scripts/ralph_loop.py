@@ -115,9 +115,11 @@ def _assert_no_symlinks_tree(path: Path) -> None:
 
 
 def _copy_tree_hard_no_symlinks(src: Path, dst: Path) -> None:
-    """Hard-copy a directory tree (`symlinks=False`), refusing any symlink inside `src`."""
+    """Hard-copy a directory tree (`symlinks=False`), refusing any symlink inside `src` or at `dst`."""
     if src.is_symlink():
         raise ValueError(f"symlink rejected during bootstrap copy: {src}")
+    if dst.is_symlink():
+        raise ValueError(f"symlink rejected at destination during bootstrap copy: {dst}")
     if src.is_file():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst, follow_symlinks=False)
@@ -127,6 +129,8 @@ def _copy_tree_hard_no_symlinks(src: Path, dst: Path) -> None:
         if child.is_symlink():
             raise ValueError(f"symlink rejected during bootstrap copy: {child}")
         target = dst / child.name
+        if target.is_symlink():
+            raise ValueError(f"symlink rejected at destination during bootstrap copy: {target}")
         if child.is_dir():
             _copy_tree_hard_no_symlinks(child, target)
         elif child.is_file():
@@ -148,8 +152,10 @@ def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
 
     if out_root.is_symlink():
         raise ValueError(f"out_root must not be a symlink: {out_root}")
-    if out_root.exists() and not out_root.is_dir():
-        raise OSError(f"out_root exists and is not a directory: {out_root}")
+    if out_root.exists():
+        if not out_root.is_dir():
+            raise OSError(f"out_root exists and is not a directory: {out_root}")
+        _assert_no_symlinks_tree(out_root)
 
     first_created: Path | None = None
     if not out_root.exists():
@@ -476,6 +482,19 @@ def record_step(
             }
 
         if target_root != resolved_source:
+            if (target_root / "PATH_CONTRACT.json").is_symlink():
+                return {
+                    "status": "FAIL",
+                    "ok": False,
+                    "mode": "record-step",
+                    "root": str(resolved_source),
+                    "target_root": str(target_root),
+                    "recorded": False,
+                    "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+                    "errors": [
+                        f"record_step: symlink rejected at {target_root / 'PATH_CONTRACT.json'} (zero writes performed)"
+                    ],
+                }
             if not (target_root / "PATH_CONTRACT.json").exists():
                 # Validate --layer ordering against source PATH_CONTRACT.json BEFORE bootstrapping out_root
                 src_contract = verify_order.load_json_strict(

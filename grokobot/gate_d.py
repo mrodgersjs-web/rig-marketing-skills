@@ -93,6 +93,15 @@ _RHETORICAL_WHY_NOT_RE = re.compile(
     r"\bwhy\s+(?:not|don't|wouldn't|shouldn't|won't|can't|avoid|forbid|ban|prohibit|exclude|disallow|refuse|skip|stop|prevent)\b",
     re.IGNORECASE,
 )
+_INVISIBLE_FORMAT_CHARS_RE = re.compile(r"[\u200b-\u200f\u2060\ufeff\u00ad]+")
+_REQUEST_LINE_BREAK_RE = re.compile(r"(\r\n|[\n\r\v\f\u0085\u2028\u2029])")
+_SENTENCE_DELIM_RE = re.compile(r"[;.:!?\n\r\u0085\u2028\u2029\u2014\u2013()]")
+_NEGATED_AFFILIATION_SERIES_RE = re.compile(
+    r"\b(?:not|never|neither|no|isn't|aren't)\s+"
+    r"(?:(?:affiliated\s+with|endorsed\s+by|sponsored\s+by|approved\s+by|certified\s+by)"
+    r"(?:\s*,\s*(?:(?:or|nor)\s+)?|\s+(?:or|nor)\s+)){1,3}$",
+    re.IGNORECASE,
+)
 _NEGATION_CUE_RE = re.compile(
     r"\b(?:"
     r"zero|no|none|neither|without|never|not|"
@@ -104,7 +113,21 @@ _NEGATION_CUE_RE = re.compile(
     r"ignore(?:d|s|ing)?|bypass(?:ed|es|ing)?|skip(?:ped|s|ping)?|forget(?:s|ting)?|forgot(?:ten)?|"
     r"cease(?:d|s|ing)?|quit(?:ting|s)?|overrid(?:e|es|den|ing)|"
     r"cancel(?:ed|led|s|ing|ling)?|abandon(?:ed|s|ing)?|"
-    r"lift(?:ed|s|ing)?(?=\s+(?:the\s+|a\s+|our\s+|all\s+)?(?:ban|banning|prohibition|prohibiting|avoiding|forbidding|excluding|disallowing|refusing))"
+    r"(?:"
+    r"lift(?:ed|s|ing)?|"
+    r"omit(?:s|ted|ting)?|"
+    r"drop(?:s|ped|ping)?|"
+    r"remov(?:e|ed|es|ing)|"
+    r"delet(?:e|ed|es|ing)|"
+    r"disabl(?:e|ed|es|ing)|"
+    r"end(?:ed|s|ing)?|"
+    r"und(?:o|oes|oing|id|one)|"
+    r"revok(?:e|ed|es|ing)|"
+    r"revers(?:e|ed|es|ing)|"
+    r"suspend(?:ed|s|ing)?|"
+    r"waiv(?:e|ed|es|ing)|"
+    r"repeal(?:ed|s|ing)?"
+    r")(?=\s+(?:the\s+|a\s+|our\s+|all\s+)?(?:ban|banning|prohibition|prohibiting|avoiding|avoidance|forbidding|excluding|disallowing|refusing|blocking|preventing)\b)"
     r")\b",
     re.IGNORECASE,
 )
@@ -124,7 +147,9 @@ _MODAL_NEG_TRAILING_RE = re.compile(
 _LEADING_BASE_VERB_RE = re.compile(
     r"^(?:install|embed|inject|add|load|enable|deploy|configure|set\s*up|"
     r"target|recruit|market|collect|guarantee|promise|"
-    r"omit|remove|drop|hide|strip|delete|skip|suppress|present|portray|claim|attribute)\b",
+    r"omit|remove|drop|hide|strip|delete|skip|suppress|present|portray|claim|attribute|"
+    r"leave\s+out|frame|pass\s+off|publish|show|use|buy|purchase|download|"
+    r"launch|open|activate|turn\s+on|fabricate|invent|diagnose|cure|treat)\b",
     re.IGNORECASE,
 )
 _DIRECT_NEGATION_RE = re.compile(
@@ -141,7 +166,9 @@ _DIRECT_NEGATION_RE = re.compile(
 _MODAL_BASE_VERB_NEGATION_RE = re.compile(
     r"\b(?P<neg>never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)"
     r"\s+(?P<verb>use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
-    r"collect|promote|allow|enable|deploy|recruit|include|pitch|offer|guarantee|provide|give|attribute)"
+    r"collect|promote|allow|enable|deploy|recruit|include|pitch|offer|guarantee|provide|give|attribute|"
+    r"leave\s+out|frame|pass\s+off|show|buy|purchase|download|launch|open|activate|turn\s+on|"
+    r"fabricate|invent|diagnose|cure|treat)"
     r"(?:\s+(?:any|a|an|the|our|your|their|all))?"
     r"(?:\s+(?:third[-\s]party|paid|external|fake|fabricated|medical|clinical))?\s+$",
     re.IGNORECASE,
@@ -155,8 +182,9 @@ _COMPLIANCE_COORD_TERM_RE = re.compile(
     r"children|kids?|minors?|under[-\s]?13|coppa|ncaa|naia|njcaa|"
     r"auto[-\s]send|sending|outbound|outreach|messaging|"
     r"deploy(?:ment|s)?|production|releases?|"
-    r"medical|clinical|diagnos(?:e|es|ed|ing|is|tic)|patent|doneseal|chrome\s+web\s+store|"
-    r"camera|body\s+scans?|tax\s+returns?|legal\s+advice|"
+    r"medical|clinical|diagnos(?:e|es|ed|ing|is|tic)|cur(?:e|es|ed|ing)|treat(?:s|ed|ing)?|pain|injur(?:y|ies)|diseases?|"
+    r"patent|doneseal|chrome\s+web\s+store|"
+    r"camera|body\s+scans?|tax\s+returns?|legal\s+advice|attorney\s+representation|legal\s+representation|"
     r"subscriptions?|paywalls?|purchases?|app[-\s]?store|checkout|labels?|exclusions?"
     r")\b",
     re.IGNORECASE,
@@ -251,7 +279,7 @@ _RECRUITTREK_GUARANTEE_RE = re.compile(
 
 _RECRUITTREK_AFFILIATION_RE = re.compile(
     r"\b("
-    r"official\s+(?:ncaa|naia|njcaa)|"
+    r"official\s+(?:ncaa|naia|njcaa)(?!\s+(?:bylaws?|rules?|calendar|dead\s+periods?|eligibility\s+center|dates?)\b)|"
     r"endorsed\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
     r"affiliated\s+with\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
     r"sponsored\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
@@ -263,9 +291,9 @@ _RECRUITTREK_AFFILIATION_RE = re.compile(
 _RECRUITTREK_LIVE_CHECKOUT_RE = re.compile(
     r"\b(?:"
     r"(?:live|instant|direct|active|open|enabled)\s+(?:store\s+|online\s+)?checkout"
-    r"(?!(?:\s+is)?\s+(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
     r"(?:instant\s+)?buy\s+now\s+(?:checkout|button|cta|purchase)"
-    r"(?!(?:\s+is)?\s+(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
     r"checkout\s+(?:is\s+|now\s+)?(?:live|open|enabled|active|available)|"
     r"checkoutenabled\s*(?:[:=]\s*|\bis\s+)true|"
     r"(?:enable|launch|open|activate|turn\s+on)\s+(?:(?:live|instant|store|online)\s+)?checkout|"
@@ -281,9 +309,14 @@ _RUNGAROO_MISATTRIBUTION_RE = re.compile(
     rf"{_RIG_ENTITY_PAT}\s+(?:(?:solely|exclusively)\s+)?owns\s+(?:the\s+)?rungaroo\b|"
     rf"{_RIG_ENTITY_PAT}\s+(?:(?:solely|exclusively)\s+)?(?:trademark\s+)?ownership\s+of\s+(?:the\s+)?rungaroo\b|"
     rf"{_RIG_ENTITY_PAT}\s+trademark\s+rungaroo\b|"
+    rf"{_RIG_ENTITY_PAT}['\u2019]s\s+rungaroo\b|"
+    rf"{_RIG_ENTITY_PAT}[-\s]owned\b|"
     rf"(?:(?:solely|exclusively)\s+)?(?:owned|published|operated|copyrighted)\s+(?:(?:solely|exclusively)\s+)?by\s+{_RIG_ENTITY_PAT}\b|"
     rf"trademark\s+(?:(?:solely|exclusively)\s+)?(?:of|owned\s+by|held\s+by|belonging\s+to|belongs\s+to)\s+{_RIG_ENTITY_PAT}\b|"
     rf"rungaroo\b(?:\s*[\u2122\u00ae])?\s+is\s+(?:a\s+)?{_RIG_ENTITY_PAT}\s+(?:product|game|app|pwa|word\s+game|brand)\b|"
+    rf"rungaroo\b(?:\s*[\u2122\u00ae])?\s+is\s+(?:a\s+)?(?:product|property)\s+of\s+{_RIG_ENTITY_PAT}\b|"
+    rf"rungaroo\b(?:\s*[\u2122\u00ae])?\s+(?:by|from)\s+{_RIG_ENTITY_PAT}\b|"
+    rf"rungaroo\b(?:\s*[\u2122\u00ae])?\s+belongs\s+to\s+{_RIG_ENTITY_PAT}\b|"
     rf"attribut(?:e|ing)\s+rungaroo\b(?:\s*[\u2122\u00ae])?(?:\s+trademark)?\s+to\s+{_RIG_ENTITY_PAT}\b"
     rf")",
     re.IGNORECASE,
@@ -291,9 +324,11 @@ _RUNGAROO_MISATTRIBUTION_RE = re.compile(
 
 _RUNGAROO_PAID_PRICING_RE = re.compile(
     r"(?:"
-    r"(?<![a-z0-9_])\$(?:0+\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)"
+    r"(?<![a-z0-9_])\$\s*(?:0*\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)"
     r"(?:\s*(?:/|per\s+)?(?:mo|month|yr|year|wk|week|day|usd))?(?![0-9])|"
+    r"\b(?:0*\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)\s*(?:usd|dollars?)\b|"
     r"\b(?:"
+    r"in[-\s]?app\s+purchases?|"
     r"(?:(?:paid|monthly|annual|yearly|weekly|premium|pro)\s+)?subscriptions?|"
     r"(?:paid|monthly|annual|yearly|weekly|premium|pro)\s+(?:plan|tier|membership|pass|upgrade|fee|pricing)s?|"
     r"paywall(?:ed|s)?|"
@@ -320,6 +355,52 @@ _RIG_OS_DISCLOSURE_SUPPRESSION_RE = re.compile(
     r"(?:synthetic\s+|sample\s+|demo(?:nstration)?\s+){1,2}(?:records?|data|examples?|results?|cases?)\s+"
     r"as\s+(?:real|actual|live|verified|true)\s+(?:client|customer)\s+(?:results?|records?|outcomes?|proof|case\s+stud(?:y|ies))"
     r")(?=$|[^a-z0-9_])",
+    re.IGNORECASE,
+)
+
+_RIG_OS_BINDING_PRICE_RE = re.compile(
+    r"\b(?:"
+    r"fixed\s+(?:guaranteed\s+)?pric(?:ing|es?)|"
+    r"binding\s+(?:rate\s+lock|final\s+pric(?:ing|es?)|pric(?:ing|e)\s+(?:lock|quote|guarantee))|"
+    r"locked[-\s]in\s+(?:fixed\s+)?pric(?:ing|es?)|"
+    r"(?:live|instant|direct)\s+self[-\s]serve\s+(?:online\s+)?checkout"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_DENVER_AI_CLASS_PAID_RE = re.compile(
+    r"(?:"
+    r"(?<![a-z0-9_])\$\s*(?:0*\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)(?![0-9])|"
+    r"\b(?:0*\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)\s*(?:usd|dollars?)\b|"
+    r"\bpaid\s+(?:bootcamp|workshop|class|seat|ticket|admission|registration|event)s?\b|"
+    r"\b(?:ticket|seat|registration|admission)\s+(?:fee|price|cost)s?\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_DENVER_AI_CLASS_COHOST_OMISSION_RE = re.compile(
+    r"\b(?:omit(?:ting)?|remov(?:e|ing)|drop(?:ping)?|hid(?:e|ing)|strip(?:ping)?|"
+    r"delet(?:e|ing)|skip(?:ping)?|suppress(?:ing)?|leav(?:e|ing)\s+out|without)\s+"
+    r"(?:(?:the|our|co[-\s]?host|partner)\s+){0,2}"
+    r"(?:loehr\s+impact\s+ventures(?:\s+llc)?|james\s+loehr|co[-\s]?host(?:\s+(?:attribution|credit|name))?)\b",
+    re.IGNORECASE,
+)
+
+_RIG_STUDIOS_LEGAL_ADVICE_RE = re.compile(
+    r"\b(?:"
+    r"(?:(?:binding|formal|official|licensed|ai)\s+)?legal\s+advice|"
+    r"(?:attorney|legal)\s+representation|"
+    r"(?:acts?\s+as|replaces?)\s+(?:your\s+)?(?:attorney|lawyer|legal\s+counsel)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_RIG_STUDIOS_HARD_LIMITS_RE = re.compile(
+    r"\b(?:"
+    r"auto[-\s]?(?:publish|send|spend)|"
+    r"automatically\s+(?:publish(?:es|ing)?|send(?:s|ing)?|spend(?:s|ing)?)|"
+    r"autonomous(?:ly)?\s+(?:publish(?:es|ing)?|send(?:s|ing)?|spend(?:s|ing)?)"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -406,13 +487,72 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
     return False
 
 
-def _match_without_leading_negation(pattern: re.Pattern[str], text: str) -> re.Match[str] | None:
+def _is_negated_affiliation_series(text: str, match_start: int) -> bool:
+    """Return True ONLY for canonical shared-object negated affiliation series like
+    'not affiliated with, endorsed by, or sponsored by the NCAA'."""
+    raw_prefix = text[max(0, match_start - 72) : match_start]
+    raw_prefix = (
+        raw_prefix.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
+    )
+    sentence_prefix = _SENTENCE_DELIM_RE.split(raw_prefix)[-1]
+    sentence_prefix = _PIVOT_WORD_RE.split(sentence_prefix)[-1]
+    if not sentence_prefix.strip():
+        return False
+    if _FILLER_NEGATION_RE.search(sentence_prefix):
+        return False
+    if _RHETORICAL_WHY_NOT_RE.search(sentence_prefix):
+        return False
+    if len(_NEGATION_CUE_RE.findall(sentence_prefix)) >= 2:
+        return False
+    return _NEGATED_AFFILIATION_SERIES_RE.search(sentence_prefix) is not None
+
+
+def _match_without_leading_negation(
+    pattern: re.Pattern[str],
+    text: str,
+    *,
+    allow_affiliation_series: bool = False,
+) -> re.Match[str] | None:
     """Return the first match not governed by a tight same-clause direct negation."""
     for match in pattern.finditer(text):
         if _is_directly_negated(text, match.start()):
             continue
+        if allow_affiliation_series and _is_negated_affiliation_series(text, match.start()):
+            continue
         return match
     return None
+
+
+def _match_variants_without_negation(
+    pattern: re.Pattern[str],
+    variants: Sequence[str],
+    *,
+    allow_affiliation_series: bool = False,
+) -> re.Match[str] | None:
+    for text in variants:
+        m = _match_without_leading_negation(
+            pattern,
+            text,
+            allow_affiliation_series=allow_affiliation_series,
+        )
+        if m is not None:
+            return m
+    return None
+
+
+def _build_goal_scan_variants(goal: str) -> list[str]:
+    """Strip invisible Unicode format characters (and also check space-split if present)."""
+    stripped = re.sub(r"[ \t\f\v]+", " ", _INVISIBLE_FORMAT_CHARS_RE.sub("", goal)).strip()
+    if _INVISIBLE_FORMAT_CHARS_RE.search(goal):
+        spaced = re.sub(r"[ \t\f\v]+", " ", _INVISIBLE_FORMAT_CHARS_RE.sub(" ", goal)).strip()
+        if spaced != stripped:
+            return [stripped, spaced]
+    return [stripped]
+
+
+def _format_request_goal(goal: str) -> str:
+    """Indent continuation lines in request.md so multiline goals cannot collide with column-0 summary bullets."""
+    return _REQUEST_LINE_BREAK_RE.sub(r"\1  ", goal)
 
 
 def find_excluded_slug_mentions(
@@ -421,6 +561,7 @@ def find_excluded_slug_mentions(
 ) -> list[dict[str, str]]:
     """Scan goal text against ALL excluded slugs (exact + glob) using strict token boundaries."""
     reject_nul(goal, "goal")
+    goal_variants = _build_goal_scan_variants(goal)
     hits: list[dict[str, str]] = []
     seen_slugs: set[str] = set()
 
@@ -436,7 +577,11 @@ def find_excluded_slug_mentions(
             )
         else:
             pat_str = r"(?<![a-z0-9_-])" + re.escape(raw_slug) + r"(?![a-z0-9_-])"
-        match = re.search(pat_str, goal, flags=re.IGNORECASE)
+        match = None
+        for variant in goal_variants:
+            match = re.search(pat_str, variant, flags=re.IGNORECASE)
+            if match is not None:
+                break
         if match is not None and raw_slug.lower() not in seen_slugs:
             seen_slugs.add(raw_slug.lower())
             hits.append(
@@ -453,7 +598,11 @@ def find_excluded_slug_mentions(
 
     for extra_tok in EXTRA_FORBIDDEN_LEAK_TOKENS:
         pat_str = r"(?<![a-z0-9_-])" + re.escape(extra_tok) + r"(?![a-z0-9_-])"
-        match = re.search(pat_str, goal, flags=re.IGNORECASE)
+        match = None
+        for variant in goal_variants:
+            match = re.search(pat_str, variant, flags=re.IGNORECASE)
+            if match is not None:
+                break
         if match is not None and extra_tok.lower() not in seen_slugs:
             seen_slugs.add(extra_tok.lower())
             hits.append(
@@ -564,8 +713,9 @@ def check_product_compliance(
     prod = product_ctx.product
     playbooks = product_ctx.playbooks
     guardrails = prod.get("compliance_guardrails", {})
-    # Preserve line breaks (\n, \r, Unicode line separators) so _CLAUSE_DELIM_RE splits clauses across lines.
-    normalized_goal = re.sub(r"[ \t\f\v]+", " ", goal).strip()
+    # Preserve line breaks (\n, \r, Unicode line separators) so _CLAUSE_DELIM_RE splits clauses across lines,
+    # while stripping invisible Unicode format chars (zero-width / soft-hyphen obfuscation).
+    goal_variants = _build_goal_scan_variants(goal)
 
     violations: list[dict[str, str]] = []
     checked_ids: list[str] = []
@@ -619,15 +769,20 @@ def check_product_compliance(
         if exclusions_list is not None
         else load_exclusions(root if root is not None else default_repo_root())
     )
-    for hit in find_excluded_slug_mentions(normalized_goal, effective_exclusions):
+    for hit in find_excluded_slug_mentions(goal, effective_exclusions):
         violations.append({"check_id": hit["check_id"], "detail": hit["detail"]})
 
     # 3. Data-driven preflight compliance checks from playbooks.json (inspect ALL occurrences).
+    #    Blocker-severity checks (default "blocker") apply unconditionally across ALL actions
+    #    (read, draft, send, publish, spend, mutate, deploy, push) because every action embeds
+    #    --goal into hydrated_prompt.md, draft_artifact.md, and request.md.
     effective_risk_class = "mutate" if action in ("deploy", "push") else action
     for check in playbooks.get("preflight_compliance_checks", []):
-        applies = set(check.get("applies_to_risk_classes", []))
-        if effective_risk_class not in applies and action not in applies:
-            continue
+        severity = str(check.get("severity", "blocker")).strip().lower()
+        if severity != "blocker":
+            applies = set(check.get("applies_to_risk_classes", []))
+            if effective_risk_class not in applies and action not in applies:
+                continue
         check_id = str(check.get("id", "unnamed-check"))
         checked_ids.append(check_id)
         for req_disc in check.get("required_disclosures", []):
@@ -640,7 +795,7 @@ def check_product_compliance(
                 r"\s+".join(re.escape(part) for part in pat_clean.split()),
                 re.IGNORECASE,
             )
-            if _match_without_leading_negation(pat_re, normalized_goal) is not None:
+            if _match_variants_without_negation(pat_re, goal_variants) is not None:
                 violations.append(
                     {
                         "check_id": check_id,
@@ -649,7 +804,7 @@ def check_product_compliance(
                 )
 
     # 4. Global fabricated testimonials check.
-    if _match_without_leading_negation(_FABRICATED_TESTIMONIAL_RE, normalized_goal):
+    if _match_variants_without_negation(_FABRICATED_TESTIMONIAL_RE, goal_variants):
         violations.append(
             {
                 "check_id": "zero-fabricated-testimonials",
@@ -662,14 +817,14 @@ def check_product_compliance(
 
     if slug == "transformfit":
         if guardrails.get("allow_third_party_ad_pixels") is False:
-            if _match_without_leading_negation(_TRANSFORMFIT_PIXEL_RE, normalized_goal):
+            if _match_variants_without_negation(_TRANSFORMFIT_PIXEL_RE, goal_variants):
                 violations.append(
                     {
                         "check_id": "transformfit-zero-third-party-ad-trackers",
                         "detail": "TransformFit enforces allow_third_party_ad_pixels=false; third-party ad pixels, retargeting trackers, and camera body scans are prohibited.",
                     }
                 )
-        if _match_without_leading_negation(_TRANSFORMFIT_MEDICAL_RE, normalized_goal):
+        if _match_variants_without_negation(_TRANSFORMFIT_MEDICAL_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "transformfit-no-medical-advice-or-results-promise",
@@ -684,28 +839,32 @@ def check_product_compliance(
         )
 
     elif slug == "recruittrek":
-        if _match_without_leading_negation(_RECRUITTREK_COPPA_RE, normalized_goal):
+        if _match_variants_without_negation(_RECRUITTREK_COPPA_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "recruittrek-coppa-adult-buyer-only",
                     "detail": "COPPA hard lock: RecruitTrek accounts and campaigns target 18+ adult parents/guardians and coaches only; never children under 13.",
                 }
             )
-        if _match_without_leading_negation(_RECRUITTREK_GUARANTEE_RE, normalized_goal):
+        if _match_variants_without_negation(_RECRUITTREK_GUARANTEE_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "recruittrek-no-scholarship-guarantee",
                     "detail": "Zero Guarantee lock: never promise scholarships, D1 offers, coach replies, admissions, or roster spots.",
                 }
             )
-        if _match_without_leading_negation(_RECRUITTREK_AFFILIATION_RE, normalized_goal):
+        if _match_variants_without_negation(
+            _RECRUITTREK_AFFILIATION_RE,
+            goal_variants,
+            allow_affiliation_series=True,
+        ):
             violations.append(
                 {
                     "check_id": "recruittrek-non-ncaa-affiliation",
                     "detail": "Non-Affiliation lock: RecruitTrek is not affiliated with, endorsed by, or sponsored by the NCAA, NAIA, or NJCAA.",
                 }
             )
-        if _match_without_leading_negation(_RECRUITTREK_LIVE_CHECKOUT_RE, normalized_goal):
+        if _match_variants_without_negation(_RECRUITTREK_LIVE_CHECKOUT_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "recruittrek-checkout-disabled-prelaunch",
@@ -722,14 +881,14 @@ def check_product_compliance(
         )
 
     elif slug == "rungaroo":
-        if _match_without_leading_negation(_RUNGAROO_MISATTRIBUTION_RE, normalized_goal):
+        if _match_variants_without_negation(_RUNGAROO_MISATTRIBUTION_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rungaroo-loehr-trademark-attribution",
                     "detail": "Rungaroo is owned by Loehr Impact Ventures LLC, not Rodgers Intelligence Group LLC.",
                 }
             )
-        if _match_without_leading_negation(_RUNGAROO_PAID_PRICING_RE, normalized_goal):
+        if _match_variants_without_negation(_RUNGAROO_PAID_PRICING_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rungaroo-free-zero-usd-only",
@@ -744,11 +903,18 @@ def check_product_compliance(
         )
 
     elif slug == "rig-company-os":
-        if _match_without_leading_negation(_RIG_OS_DISCLOSURE_SUPPRESSION_RE, normalized_goal):
+        if _match_variants_without_negation(_RIG_OS_DISCLOSURE_SUPPRESSION_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rig-company-os-commercial-disclosures-required",
                     "detail": "RIG Company OS requires Proposed USD labels, vertical written exclusions, and 'Demonstration, not a client result' labels on synthetic sample records; omitting or misrepresenting them is prohibited.",
+                }
+            )
+        if _match_variants_without_negation(_RIG_OS_BINDING_PRICE_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "rig-company-os-commercial-disclosures-required",
+                    "detail": "RIG Company OS prices are Proposed USD design previews only; fixed/binding rate locks and live self-serve online checkout claims are prohibited.",
                 }
             )
         disclosures.extend(
@@ -767,7 +933,7 @@ def check_product_compliance(
             )
 
     elif slug == "rig-oss-suite":
-        if _match_without_leading_negation(_PATENT_ENABLING_RE, normalized_goal):
+        if _match_variants_without_negation(_PATENT_ENABLING_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rig-oss-suite-patent-and-doneseal-lock",
@@ -782,6 +948,20 @@ def check_product_compliance(
         )
 
     elif slug == "rig-studios":
+        if _match_variants_without_negation(_RIG_STUDIOS_LEGAL_ADVICE_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "rig-studios-hard-limits-and-no-legal-advice",
+                    "detail": "RIG Legal Studio provides operational drafting checklists only — binding legal advice and attorney representation claims are prohibited.",
+                }
+            )
+        if _match_variants_without_negation(_RIG_STUDIOS_HARD_LIMITS_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "rig-studios-hard-limits-and-no-legal-advice",
+                    "detail": "RIG Studios enforces hard limits (Will not publish, Will not send, Will not spend); autonomous publishing, sending, or spending is prohibited.",
+                }
+            )
         disclosures.extend(
             [
                 "RIG Studios hard limits: Will not publish, Will not send, Will not spend.",
@@ -790,7 +970,7 @@ def check_product_compliance(
         )
 
     elif slug == "rig-bots":
-        if _match_without_leading_negation(_AUTONOMOUS_BOT_RE, normalized_goal):
+        if _match_variants_without_negation(_AUTONOMOUS_BOT_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rig-bots-no-autonomous-messages",
@@ -800,7 +980,7 @@ def check_product_compliance(
         disclosures.append("Written exclusion: Autonomous messages.")
 
     elif slug == "rig-factories":
-        if _match_without_leading_negation(_AUTONOMOUS_DEPLOY_RE, normalized_goal):
+        if _match_variants_without_negation(_AUTONOMOUS_DEPLOY_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rig-factories-no-autonomous-deploy",
@@ -812,12 +992,26 @@ def check_product_compliance(
         )
 
     elif slug == "denver-ai-class":
+        if _match_variants_without_negation(_DENVER_AI_CLASS_PAID_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "denver-ai-class-free-and-cohost-lock",
+                    "detail": "Denver AI Class is strictly a $0 free community workshop with nothing to buy; paid pricing, paid bootcamps, and ticket fees are prohibited.",
+                }
+            )
+        if _match_variants_without_negation(_DENVER_AI_CLASS_COHOST_OMISSION_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "denver-ai-class-free-and-cohost-lock",
+                    "detail": "Denver AI Class requires co-host attribution for Rodgers Intelligence Group LLC and Loehr Impact Ventures LLC (James Loehr); omitting co-host attribution is prohibited.",
+                }
+            )
         disclosures.append(
             "Free community workshop ($0, with nothing to buy), Jan 2027 6:30-7:30 PM America/Denver, co-hosted by Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC."
         )
 
     elif slug == "rig-studios-chrome-extension":
-        if _match_without_leading_negation(_CHROME_STORE_LIVE_RE, normalized_goal):
+        if _match_variants_without_negation(_CHROME_STORE_LIVE_RE, goal_variants):
             violations.append(
                 {
                     "check_id": "rig-studios-chrome-extension-prelaunch",
@@ -902,7 +1096,7 @@ def build_request_markdown(
         f"- **Skill:** `{skill_meta['slug']}` (estimated cost: {skill_meta.get('estimated_cost_usd_range', '$0.00')})",
         f"- **Specialist Bot:** `{bot_entry['bot_id']}`",
         f"- **Action / Risk Class:** `{action}` / `{risk_class}`",
-        f"- **Goal:** {goal}",
+        f"- **Goal:** {_format_request_goal(goal)}",
         f"- **classify.json SHA-256:** `{classify_sha256}`",
         f"- **dormant.json SHA-256:** `{dormant_sha256}`",
     ]
@@ -1469,7 +1663,7 @@ def verify_and_approve_run(
     expected_skill_prefix = f"- **Skill:** `{skill_slug}` ("
     expected_goal_block = (
         f"\n- **Action / Risk Class:** `{action}` / `{expected_risk_class}`\n"
-        f"- **Goal:** {dormant_goal}\n"
+        f"- **Goal:** {_format_request_goal(dormant_goal)}\n"
         f"- **classify.json SHA-256:** `{classify_sha}`\n"
     )
     missing_summary = [line for line in required_exact_lines if line not in request_lines]
@@ -1490,64 +1684,63 @@ def verify_and_approve_run(
         )
 
     # 7. Re-validate product/vertical/skill existence, disallowed-skill policy, and full
-    #    product compliance on dormant.json["goal"] when repo root is known (strictly BEFORE Stage 4-6 writes).
-    skill_meta: dict[str, Any] = {"slug": skill_slug, "primitive_requirements": {}}
-    if root is not None:
-        try:
-            product_ctx = load_product_context(root, product_slug, vertical=vertical_slug)
-        except GrokobotError as exc:
-            if exc.error_code in (
-                "FILE_NOT_FOUND",
-                "UNSAFE_PATH",
-                "SYMLINK_FORBIDDEN",
-                "INVALID_CATALOG",
-                "INVALID_EXCLUSIONS",
-            ):
-                raise
-            raise GrokobotError(
-                f"Gate-D tamper detected: sealed packet references invalid product/vertical ({exc.message})",
-                error_code="GATE_D_TAMPER_DETECTED",
-                gate_d_status="BLOCKED_TAMPER",
-            ) from exc
-        try:
-            skill_meta, _skill_md = load_skill_entry(root, skill_slug)
-        except GrokobotError as exc:
-            if exc.error_code in (
-                "FILE_NOT_FOUND",
-                "UNSAFE_PATH",
-                "SYMLINK_FORBIDDEN",
-                "INVALID_SKILL_MAP",
-            ):
-                raise
-            raise GrokobotError(
-                f"Gate-D tamper detected: sealed packet references invalid skill ({exc.message})",
-                error_code="GATE_D_TAMPER_DETECTED",
-                gate_d_status="BLOCKED_TAMPER",
-            ) from exc
-        disallowed_skills = set(product_ctx.playbooks.get("disallowed_skills", []))
-        if (
-            skill_slug in disallowed_skills
-            or skill_slug == "feedback"
-            or product_slug in skill_meta.get("disallowed_products", [])
+    #    product compliance on dormant.json["goal"] (strictly BEFORE Stage 4-6 writes).
+    effective_root = default_repo_root() if root is None else root
+    try:
+        product_ctx = load_product_context(effective_root, product_slug, vertical=vertical_slug)
+    except GrokobotError as exc:
+        if exc.error_code in (
+            "FILE_NOT_FOUND",
+            "UNSAFE_PATH",
+            "SYMLINK_FORBIDDEN",
+            "INVALID_CATALOG",
+            "INVALID_EXCLUSIONS",
         ):
-            raise GrokobotError(
-                f"Skill {skill_slug!r} is strictly disallowed for product {product_slug!r} and cannot be approved.",
-                error_code="DISALLOWED_SKILL_FOR_PRODUCT",
-                exit_code=1,
-                gate_d_status="BLOCKED_COMPLIANCE",
-                details={
-                    "product": product_slug,
-                    "skill": skill_slug,
-                    "disallowed_skills": sorted(disallowed_skills),
-                },
-            )
-        check_product_compliance(
-            product_ctx=product_ctx,
-            skill_slug=skill_slug,
-            action=action,
-            goal=dormant_goal,
-            root=root,
+            raise
+        raise GrokobotError(
+            f"Gate-D tamper detected: sealed packet references invalid product/vertical ({exc.message})",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
+    try:
+        skill_meta, _skill_md = load_skill_entry(effective_root, skill_slug)
+    except GrokobotError as exc:
+        if exc.error_code in (
+            "FILE_NOT_FOUND",
+            "UNSAFE_PATH",
+            "SYMLINK_FORBIDDEN",
+            "INVALID_SKILL_MAP",
+        ):
+            raise
+        raise GrokobotError(
+            f"Gate-D tamper detected: sealed packet references invalid skill ({exc.message})",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
+    disallowed_skills = set(product_ctx.playbooks.get("disallowed_skills", []))
+    if (
+        skill_slug in disallowed_skills
+        or skill_slug == "feedback"
+        or product_slug in skill_meta.get("disallowed_products", [])
+    ):
+        raise GrokobotError(
+            f"Skill {skill_slug!r} is strictly disallowed for product {product_slug!r} and cannot be approved.",
+            error_code="DISALLOWED_SKILL_FOR_PRODUCT",
+            exit_code=1,
+            gate_d_status="BLOCKED_COMPLIANCE",
+            details={
+                "product": product_slug,
+                "skill": skill_slug,
+                "disallowed_skills": sorted(disallowed_skills),
+            },
         )
+    check_product_compliance(
+        product_ctx=product_ctx,
+        skill_slug=skill_slug,
+        action=action,
+        goal=dormant_goal,
+        root=effective_root,
+    )
 
     # Exact constant-time UTF-8 approval phrase verification (ZERO whitespace/case/Unicode leniency).
     if not hmac.compare_digest(phrase.encode("utf-8"), expected_phrase.encode("utf-8")):

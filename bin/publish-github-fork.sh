@@ -221,6 +221,8 @@ def _normalize_repo(raw: str, *, strip_query_fragment: bool = False, for_remote:
 
     if for_remote:
         authority = _unquote_remote_part(authority, raw).lower()
+        if "@" in authority:
+            authority = authority.rsplit("@", 1)[1]
         rest = _unquote_remote_part(rest, raw).lower()
         s = authority + sep + rest
         if FORBIDDEN_CHARS_RE.search(s) or any(ch.isspace() for ch in s):
@@ -284,27 +286,68 @@ def _collision_canonical(norm: str) -> str:
     return "/".join(part for seg in c.split("/") if (part := seg.rstrip(".")))
 
 
+def _git_clean_env() -> dict[str, str]:
+    """Return environment stripped of GIT_DIR / GIT_WORK_TREE / GIT_COMMON_DIR so -C <dir> cannot be masked."""
+    env = os.environ.copy()
+    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+        env.pop(var, None)
+    return env
+
+
 def _collect_git_repo_dirs(repo_root: Path) -> list[Path]:
-    """Return distinct git repository directories to inspect: repo_root plus Path.cwd() if in a git repo."""
+    """Return distinct git repository directories to inspect: repo_root, caller CWD git repo (incl. bare/.git), and GIT_DIR if set."""
     dirs: list[Path] = [repo_root]
+    clean_env = _git_clean_env()
+    cwd: Path | None = None
     try:
         cwd = Path.cwd().resolve()
     except OSError:
-        return dirs
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            cwd_top = Path(proc.stdout.strip()).resolve()
-            if cwd_top not in dirs:
-                dirs.append(cwd_top)
-    except (OSError, subprocess.SubprocessError):
-        pass
+        cwd = None
+
+    if cwd is not None:
+        found_cwd_git: Path | None = None
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+                env=clean_env,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                found_cwd_git = Path(proc.stdout.strip()).resolve()
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if found_cwd_git is None:
+            try:
+                proc = subprocess.run(
+                    ["git", "-C", str(cwd), "rev-parse", "--absolute-git-dir"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                    env=clean_env,
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    found_cwd_git = Path(proc.stdout.strip()).resolve()
+            except (OSError, subprocess.SubprocessError):
+                pass
+        if found_cwd_git is not None and found_cwd_git not in dirs:
+            dirs.append(found_cwd_git)
+
+    env_git_dir = os.environ.get("GIT_DIR", "").strip()
+    if env_git_dir:
+        try:
+            gd_path = Path(env_git_dir)
+            if not gd_path.is_absolute() and cwd is not None:
+                gd_path = cwd / gd_path
+            gd_resolved = gd_path.resolve()
+            if gd_resolved not in dirs:
+                dirs.append(gd_resolved)
+        except OSError:
+            pass
+
     return dirs
 
 
@@ -312,6 +355,7 @@ def _collect_remote_urls(git_dir: Path, remote_name: str) -> list[str]:
     """Collect both fetch (--all) and push (--push --all) URLs for remote_name in git_dir."""
     urls: list[str] = []
     seen: set[str] = set()
+    clean_env = _git_clean_env()
     for cmd in (
         ["git", "-C", str(git_dir), "remote", "get-url", "--all", remote_name],
         ["git", "-C", str(git_dir), "remote", "get-url", "--push", "--all", remote_name],
@@ -323,6 +367,7 @@ def _collect_remote_urls(git_dir: Path, remote_name: str) -> list[str]:
                 text=True,
                 timeout=5,
                 check=False,
+                env=clean_env,
             )
             if proc.returncode == 0 and proc.stdout:
                 for line in proc.stdout.splitlines():

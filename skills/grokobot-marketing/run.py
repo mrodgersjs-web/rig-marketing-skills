@@ -37,11 +37,19 @@ FORBIDDEN_BYPASS_JSON_KEYS: frozenset[str] = frozenset(
         "force",
         "bypass",
         "bypass_gate_d",
+        "gate_d_bypass",
+        "disable_gate_d",
+        "gate_d_disable",
         "skip_gate_d",
         "no_gate_d",
         "skip_approval",
         "auto_approve",
         "auto_send",
+        "allow_auto_send",
+        "actuator_live",
+        "grokobot_live",
+        "pauser_live",
+        "seo_refresh_apply",
         "live",
         "unsafe_live",
     }
@@ -75,6 +83,18 @@ def _check_json_bypass(payload: dict[str, Any]) -> None:
                         rejected.append(key_path)
                     elif norm_key == "send_executed" and val not in (False, None, 0, ""):
                         rejected.append(f"{key_path}={val!r}")
+                    elif norm_key == "rig_gate_d":
+                        is_strict = (
+                            val is None
+                            or val is True
+                            or (type(val) is int and val == 1)
+                            or (
+                                isinstance(val, str)
+                                and val.strip().lower() in ("1", "true", "on", "strict", "enabled")
+                            )
+                        )
+                        if not is_strict:
+                            rejected.append(f"{key_path}={val!r}")
                 _walk(val, key_path)
         elif isinstance(node, list):
             for idx, item in enumerate(node):

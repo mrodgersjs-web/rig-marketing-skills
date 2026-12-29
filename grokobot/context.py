@@ -161,8 +161,18 @@ def load_product_context(
         )
 
     product = read_strict_json_file(root, f"products/{product_slug}/product.json")
+    if not isinstance(product, dict):
+        raise GrokobotError(
+            f"Invalid products/{product_slug}/product.json structure (expected JSON object)",
+            error_code="INVALID_PRODUCT",
+        )
     brief_md = read_safe_text_file(root, f"products/{product_slug}/BRIEF.md")
     playbooks = read_strict_json_file(root, f"products/{product_slug}/playbooks.json")
+    if not isinstance(playbooks, dict):
+        raise GrokobotError(
+            f"Invalid products/{product_slug}/playbooks.json structure (expected JSON object)",
+            error_code="INVALID_PLAYBOOKS",
+        )
 
     vertical_entry: dict[str, Any] | None = None
     verticals_meta: dict[str, Any] | None = None

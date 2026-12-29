@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, Sequence
 
 from grokobot import CANONICAL_PRIMITIVES
-from grokobot.common import GrokobotError, reject_nul, resolve_safe_child
+from grokobot.common import (
+    GrokobotError,
+    reject_nul,
+    resolve_safe_child,
+    validate_safe_external_dir,
+)
 
 PreflightStatus = Literal["AVAILABLE", "UNAVAILABLE", "SKIP"]
 InvokeStatus = Literal["AVAILABLE", "EXECUTED_FAKE", "UNAVAILABLE", "SKIP"]
@@ -45,12 +50,48 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "LOAD_EXTENSION",
         "SET",
         "DO",
+        "PG_WRITE_FILE",
+        "PG_READ_FILE",
+        "PG_READ_BINARY_FILE",
+        "PG_LS_DIR",
+        "LO_EXPORT",
+        "LO_IMPORT",
+        "LO_FROM_BYTEA",
+        "LO_UNLINK",
+        "DBLINK",
+        "DBLINK_EXEC",
+        "PG_TERMINATE_BACKEND",
+        "PG_CANCEL_BACKEND",
+        "PG_RELOAD_CONF",
+        "SET_CONFIG",
+        "LOAD_FILE",
     }
 )
 _DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
 _SQL_WORD_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
 _SQL_LINE_BREAKS: frozenset[str] = frozenset({"\n", "\r", "\u0085", "\u2028", "\u2029"})
-_FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset({"LOAD_EXTENSION", "EXEC", "EXECUTE"})
+_FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset(
+    {
+        "LOAD_EXTENSION",
+        "EXEC",
+        "EXECUTE",
+        "PG_WRITE_FILE",
+        "PG_READ_FILE",
+        "PG_READ_BINARY_FILE",
+        "PG_LS_DIR",
+        "LO_EXPORT",
+        "LO_IMPORT",
+        "LO_FROM_BYTEA",
+        "LO_UNLINK",
+        "DBLINK",
+        "DBLINK_EXEC",
+        "PG_TERMINATE_BACKEND",
+        "PG_CANCEL_BACKEND",
+        "PG_RELOAD_CONF",
+        "SET_CONFIG",
+        "LOAD_FILE",
+    }
+)
 
 
 def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
@@ -134,6 +175,19 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
         if ch in ("'", '"') and sql[i : i + 3] in ("'''", '"""'):
             raise GrokobotError(
                 f"Triple-quoted SQL string literal ({sql[i : i + 3]}) forbidden in read-only warehouse adapter",
+                error_code="SQL_READ_ONLY_VIOLATION",
+            )
+
+        # Reject PostgreSQL Unicode escape strings/identifiers (U&'...' / U&"..." / u&'...' / u&"...").
+        if (
+            ch in ("'", '"')
+            and i >= 2
+            and sql[i - 1] == "&"
+            and sql[i - 2] in ("u", "U")
+            and (i == 2 or not (sql[i - 3].isalnum() or sql[i - 3] == "_"))
+        ):
+            raise GrokobotError(
+                f"PostgreSQL Unicode escape SQL token ({sql[i - 2 : i + 1]}) forbidden in read-only warehouse adapter",
                 error_code="SQL_READ_ONLY_VIOLATION",
             )
 
@@ -643,8 +697,18 @@ class BaseAdapter(ABC):
                 reason="Executed via injected storage fake.",
             )
         if not remote and self.backend_name == "grokobot" and self._local_storage_dir is not None:
-            self._local_storage_dir.mkdir(parents=True, exist_ok=True)
-            target = resolve_safe_child(self._local_storage_dir, key, field_name="storage_key")
+            base_dir = validate_safe_external_dir(
+                self._local_storage_dir,
+                field_name="local_storage_dir",
+                must_exist=False,
+            )
+            base_dir.mkdir(parents=True, exist_ok=True)
+            target = resolve_safe_child(base_dir, key, field_name="storage_key")
+            if target.exists() and target.is_dir():
+                raise GrokobotError(
+                    f"Storage target exists and is a directory: {key!r}",
+                    error_code="UNSAFE_PATH",
+                )
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
             return PrimitiveResult(

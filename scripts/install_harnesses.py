@@ -155,6 +155,14 @@ def _validate_rel_path(rel: str) -> Path:
     return p
 
 
+def _validate_ledger_file_rel(rel: str) -> Path:
+    """Validate a ledger['files'] relative path and forbid self-referencing the ledger file itself."""
+    rel_p = _validate_rel_path(rel)
+    if rel == LEDGER_FILENAME or rel_p.parts == (LEDGER_FILENAME,):
+        raise InstallerError(f"Self-referencing ledger file entry forbidden in ledger files: {rel!r}")
+    return rel_p
+
+
 def _assert_no_symlink_components(path: Path, stop_at: Path) -> None:
     """Assert neither path nor any intermediate component below stop_at is a symlink.
 
@@ -617,11 +625,15 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
             override_path.relative_to(home)
             stop_at = home
         except ValueError:
+            check_path = override_path if override_path.is_absolute() else (Path.cwd() / override_path)
+            cur = Path(check_path.anchor) if check_path.anchor else Path("/")
+            for part in (check_path.parts[1:] if check_path.anchor else check_path.parts):
+                cur = cur / part
+                if cur not in _OS_SYSTEM_ANCESTOR_DIRS and os.path.islink(cur):
+                    raise InstallerError(
+                        f"aside: ASIDE_SKILLS_DIR ancestor component is a symlink: {cur}"
+                    )
             stop_at = override_path.parent
-            if override_path.parent not in _OS_SYSTEM_ANCESTOR_DIRS and os.path.islink(override_path.parent):
-                raise InstallerError(
-                    f"aside: ASIDE_SKILLS_DIR parent directory is a symlink: {override_path.parent}"
-                )
         _assert_no_symlink_components(override_path, stop_at)
         return [override_path], stop_at
 
@@ -690,9 +702,9 @@ def _plan_stale_ledger_cleanup(
     for rel in sorted(old_files.keys(), key=str):
         if not isinstance(rel, str):
             raise InstallerError(f"{target}: invalid non-string file path in ledger: {rel!r}")
+        rel_p = _validate_ledger_file_rel(rel)
         if rel in new_files:
             continue
-        rel_p = _validate_rel_path(rel)
         target_f = install_root / rel_p
         _assert_safe_confined_path(target_f, install_root, stop_at)
         if target_f.is_file():
@@ -845,6 +857,7 @@ def _apply_or_dry_run_target(
         planned_slugs = _expected_skills_for_mode(meta, mode)
         planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         for d in dirs:
+            _assert_no_symlink_components(d, home)
             stale_files, stale_extra = (
                 _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
                 if not dry_run
@@ -908,6 +921,9 @@ def _apply_or_dry_run_target(
 
     if target == "claude-code":
         skills_dir = home / ".claude" / "skills"
+        cmds_dst_dir = home / ".claude" / "commands"
+        _assert_no_symlink_components(skills_dir, home)
+        _assert_no_symlink_components(cmds_dst_dir, home)
         cmds_src_dir = repo_root / "adapters/claude-code/commands"
         cmd_files = sorted(p for p in cmds_src_dir.glob("*.md") if p.is_file())
         if not cmd_files:
@@ -940,6 +956,8 @@ def _apply_or_dry_run_target(
 
     if target == "agentsroom":
         lib_dir = home / ".agentsroom" / "libraries"
+        _assert_no_symlink_components(lib_dir, home)
+        _assert_no_symlink_components(lib_dir / "rig-marketing-skills.json", home)
         src_lib = repo_root / "adapters/agentsroom/agentsroom-library.json"
         lib_data = _load_json_strict(src_lib)
         hydrated = dict(lib_data)
@@ -964,6 +982,12 @@ def _apply_or_dry_run_target(
     if target == "codex":
         codex_skills_dir = home / ".codex" / "skills"
         agents_skills_dir = home / ".agents" / "skills"
+        codex_agents_dst = home / ".codex" / "agents"
+        codex_cmds_dst = home / ".codex" / "commands"
+        _assert_no_symlink_components(codex_skills_dir, home)
+        _assert_no_symlink_components(agents_skills_dir, home)
+        _assert_no_symlink_components(codex_agents_dst, home)
+        _assert_no_symlink_components(codex_cmds_dst, home)
         codex_agents_dir = repo_root / "adapters/codex/agents"
         cmds_src_dir = repo_root / "adapters/claude-code/commands"
 
@@ -983,6 +1007,8 @@ def _apply_or_dry_run_target(
         # Validate AGENTS.md & stale ledger BEFORE mutating disk
         agents_md_path = home / ".codex" / "AGENTS.md"
         _assert_safe_confined_path(agents_md_path, home, home)
+        if agents_md_path.exists() and not agents_md_path.is_file():
+            raise InstallerError(f"codex: {agents_md_path} exists and is not a regular file")
         if agents_md_path.is_file():
             try:
                 existing_text: str | None = agents_md_path.read_text(encoding="utf-8")
@@ -1008,8 +1034,6 @@ def _apply_or_dry_run_target(
 
         # Preserve original created_file flag across repeated --apply runs (never follow symlinked .codex/skills)
         created_file = created_now
-        _assert_no_symlink_components(codex_skills_dir, home)
-        _assert_no_symlink_components(agents_skills_dir, home)
         prev_ledger_path = codex_skills_dir / LEDGER_FILENAME
         if prev_ledger_path.is_file() and not os.path.islink(prev_ledger_path):
             try:
@@ -1083,6 +1107,7 @@ def _apply_or_dry_run_target(
 
 def _verify_ledger_common(
     install_root: Path,
+    repo_root: Path,
     home: Path,
     stop_at: Path,
     expected_target: str,
@@ -1113,6 +1138,13 @@ def _verify_ledger_common(
         errors.append(f"{expected_target}: unexpected ledger pack {ledger.get('pack')!r}")
     if ledger.get("target") != expected_target:
         errors.append(f"{expected_target}: ledger target {ledger.get('target')!r} != {expected_target!r}")
+    if ledger.get("symlinks_allowed") is not False:
+        errors.append(f"{expected_target}: ledger symlinks_allowed must be strictly false")
+    expected_skill_count = len(meta["all_slugs"])
+    if type(ledger.get("skill_count")) is not int or ledger.get("skill_count") != expected_skill_count:
+        errors.append(
+            f"{expected_target}: ledger skill_count must be {expected_skill_count} (got {ledger.get('skill_count')!r})"
+        )
 
     ledger_mode = ledger.get("mode")
     if ledger_mode not in MODE_CHOICES:
@@ -1136,7 +1168,7 @@ def _verify_ledger_common(
                 errors.append(f"{expected_target}: ledger files entry must map str -> str: {rel!r}")
                 continue
             try:
-                rel_p = _validate_rel_path(rel)
+                rel_p = _validate_ledger_file_rel(rel)
             except InstallerError as exc:
                 errors.append(f"{expected_target}: {exc}")
                 continue
@@ -1253,6 +1285,17 @@ def _verify_ledger_common(
             errors.append(f"{expected_target}: ledger files missing required entry '{ROUTING_META_REL}'")
         if GROKOBOT_RUN_REL not in files_map_recorded:
             errors.append(f"{expected_target}: ledger files missing required entry '{GROKOBOT_RUN_REL}'")
+        if ledger_mode == "full":
+            try:
+                expected_full_files = _collect_source_skill_files(repo_root, expected_skills, mode="full")
+            except InstallerError as exc:
+                errors.append(f"{expected_target}: {exc}")
+            else:
+                for rel, _ in expected_full_files:
+                    if rel not in files_map_recorded:
+                        errors.append(
+                            f"{expected_target}: full-mode ledger files missing required entry '{rel}'"
+                        )
         run_py_path = install_root / _validate_rel_path(GROKOBOT_RUN_REL)
         try:
             _assert_safe_confined_path(run_py_path, install_root, stop_at)
@@ -1297,6 +1340,7 @@ def _verify_ledger_common(
 
 def _verify_target(
     target: str,
+    repo_root: Path,
     home: Path,
     meta: dict[str, Any],
     explicit_mode: str | None,
@@ -1308,7 +1352,9 @@ def _verify_target(
     if target == "antigravity":
         for d in _resolve_antigravity_dirs(home):
             verified_roots.append(str(d))
-            ledger, errs = _verify_ledger_common(d, home, home, "antigravity", explicit_mode, meta, verify_skills=True)
+            ledger, errs = _verify_ledger_common(
+                d, repo_root, home, home, "antigravity", explicit_mode, meta, verify_skills=True
+            )
             if ledger and detected_mode is None:
                 detected_mode = ledger.get("mode")
             errors.extend(errs)
@@ -1333,10 +1379,18 @@ def _verify_target(
             except InstallerError as exc:
                 errors.append(f"aside: {exc}")
             errors.extend(_scan_tree_for_symlinks(d, "aside"))
-            ledger, errs = _verify_ledger_common(d, home, stop_at, "aside", explicit_mode, meta, verify_skills=True)
+            ledger, errs = _verify_ledger_common(
+                d, repo_root, home, stop_at, "aside", explicit_mode, meta, verify_skills=True
+            )
             if ledger and detected_mode is None:
                 detected_mode = ledger.get("mode")
             errors.extend(errs)
+            if ledger:
+                aside_files = ledger.get("files") if isinstance(ledger.get("files"), dict) else {}
+                if ASIDE_ROUTINE_REL not in aside_files:
+                    errors.append(f"aside: ledger files missing required entry '{ASIDE_ROUTINE_REL}'")
+                if ASIDE_MANIFEST_REL not in aside_files:
+                    errors.append(f"aside: ledger files missing required entry '{ASIDE_MANIFEST_REL}'")
             # Also verify installed ROUTINE.md frontmatter & manifest.json
             routine_p = d / _validate_rel_path(ASIDE_ROUTINE_REL)
             try:
@@ -1373,7 +1427,7 @@ def _verify_target(
         skills_dir = home / ".claude" / "skills"
         verified_roots.append(str(skills_dir))
         ledger, errs = _verify_ledger_common(
-            skills_dir, home, home, "claude-code", explicit_mode, meta, verify_skills=True
+            skills_dir, repo_root, home, home, "claude-code", explicit_mode, meta, verify_skills=True
         )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
@@ -1384,7 +1438,9 @@ def _verify_target(
                 errors.append("claude-code: ledger extra_files missing or not an object")
             else:
                 cmd_entries = [
-                    k for k in extra_files if isinstance(k, str) and k.startswith(".claude/commands/")
+                    k
+                    for k in extra_files
+                    if isinstance(k, str) and k.startswith(".claude/commands/") and k.endswith(".md")
                 ]
                 if not cmd_entries:
                     errors.append("claude-code: no slash commands recorded in ledger extra_files")
@@ -1393,11 +1449,15 @@ def _verify_target(
         lib_dir = home / ".agentsroom" / "libraries"
         verified_roots.append(str(lib_dir))
         ledger, errs = _verify_ledger_common(
-            lib_dir, home, home, "agentsroom", explicit_mode, meta, verify_skills=False
+            lib_dir, repo_root, home, home, "agentsroom", explicit_mode, meta, verify_skills=False
         )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
         errors.extend(errs)
+        if ledger:
+            ar_files = ledger.get("files") if isinstance(ledger.get("files"), dict) else {}
+            if "rig-marketing-skills.json" not in ar_files:
+                errors.append("agentsroom: ledger files missing required entry 'rig-marketing-skills.json'")
         lib_file = lib_dir / "rig-marketing-skills.json"
         try:
             _assert_safe_confined_path(lib_file, lib_dir, home)
@@ -1438,7 +1498,7 @@ def _verify_target(
         agents_skills_dir = home / ".agents" / "skills"
         verified_roots.extend([str(skills_dir), str(agents_skills_dir)])
         ledger, errs = _verify_ledger_common(
-            skills_dir, home, home, "codex", explicit_mode, meta, verify_skills=True
+            skills_dir, repo_root, home, home, "codex", explicit_mode, meta, verify_skills=True
         )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
@@ -1589,7 +1649,7 @@ def _uninstall_from_root(
                 errors.append(f"{target}: invalid non-string file path in ledger: {rel!r}")
                 continue
             try:
-                rel_p = _validate_rel_path(rel)
+                rel_p = _validate_ledger_file_rel(rel)
                 fpath = install_root / rel_p
                 _assert_safe_confined_path(fpath, install_root, stop_at)
             except InstallerError as exc:
@@ -1873,12 +1933,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         home_raw = args.home if args.home is not None else os.environ.get("HOME", "")
-        if not home_raw:
-            raise InstallerError("Home directory not set (--home or $HOME required)")
+        if not home_raw or not home_raw.strip():
+            raise InstallerError("Home directory not set or whitespace-only (--home or $HOME required)")
         _reject_nul(home_raw, "--home")
         home = Path(home_raw)
+        if home.exists() and not home.is_dir():
+            raise InstallerError(f"Home path exists and is not a directory: {home}")
 
         root_raw = args.root if args.root is not None else str(Path(__file__).resolve().parent.parent)
+        if not root_raw or not root_raw.strip():
+            raise InstallerError("Repository root must not be empty or whitespace-only")
         _reject_nul(root_raw, "--root")
         repo_root = Path(root_raw).resolve()
         if not repo_root.is_dir():
@@ -1911,7 +1975,7 @@ def main(argv: list[str] | None = None) -> int:
                     tgt, repo_root, home, meta, effective_mode, dry_run=(action == "dry-run")
                 )
             elif action == "verify":
-                res = _verify_target(tgt, home, meta, explicit_mode)
+                res = _verify_target(tgt, repo_root, home, meta, explicit_mode)
             else:
                 res = _uninstall_target(tgt, home)
         except (InstallerError, OSError, UnicodeError, ValueError) as exc:

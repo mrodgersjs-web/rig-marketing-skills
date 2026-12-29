@@ -21,6 +21,7 @@ import tempfile
 path = sys.argv[1]
 if not os.path.isfile(path):
     sys.exit(f"generate.sh: image not found: {path}")
+path = os.path.abspath(path)
 
 
 def compute_crop(w, h):

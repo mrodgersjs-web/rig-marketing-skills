@@ -152,10 +152,11 @@ function parseImageDims(buf) {
 // all platforms, and falls back to `ffprobe` / Python `PIL`. Robust to naming
 // differences between common output layouts (all_sizes/<slug>_9x16_..png, 1080x1920/ad.png).
 function dims(file) {
+  const absFile = path.resolve(file);
   // 1. macOS sips when running on darwin
   if (process.platform === "darwin") {
     try {
-      const out = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", file], {
+      const out = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", absFile], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       });
@@ -170,7 +171,7 @@ function dims(file) {
   // 2. Pure-Node binary header parser (PNG, GIF, WebP, JPEG)
   let buf;
   try {
-    buf = fs.readFileSync(file);
+    buf = fs.readFileSync(absFile);
   } catch {
     return null;
   }
@@ -181,7 +182,7 @@ function dims(file) {
   try {
     const out = execFileSync(
       "ffprobe",
-      ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", file],
+      ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
     ).trim();
     const m = out.match(/^(\d+)x(\d+)$/);
@@ -198,7 +199,7 @@ function dims(file) {
   try {
     const out = execFileSync(
       "python3",
-      ["-c", "import sys; from PIL import Image; im = Image.open(sys.argv[1]); print(f'{im.width}x{im.height}')", file],
+      ["-c", "import sys; from PIL import Image; im = Image.open(sys.argv[1]); print(f'{im.width}x{im.height}')", absFile],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
     ).trim();
     const m = out.match(/^(\d+)x(\d+)$/);

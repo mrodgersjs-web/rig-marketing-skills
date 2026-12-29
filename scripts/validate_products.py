@@ -1689,6 +1689,27 @@ def validate_products(root: Path) -> dict[str, Any]:
             record("recruittrek_compliance", "recruittrek missing educational-only / not legal or representation disclosure text")
         if "auto-renew" not in rcg_text and "renews automatically" not in rcg_text:
             record("recruittrek_compliance", "recruittrek missing Football Camp Finder auto-renewal disclosure text")
+        for fpath, val in _iter_strings_skipping_keys(rt, frozenset({"prohibited_claims"})):
+            if _has_unnegated_match(val, _RECRUITTREK_POSITIVE_GUARANTEE_RE):
+                record(
+                    "recruittrek_compliance",
+                    f"products/recruittrek/product.json.{fpath}: unnegated scholarship/outcome guarantee claim",
+                )
+        rt_brief = loaded_briefs.get("recruittrek", "")
+        for lineno, line in enumerate(rt_brief.splitlines(), start=1):
+            if _has_unnegated_match(line, _RECRUITTREK_POSITIVE_GUARANTEE_RE):
+                record(
+                    "recruittrek_compliance",
+                    f"products/recruittrek/BRIEF.md:{lineno}: unnegated scholarship/outcome guarantee claim",
+                )
+        rt_pb = loaded_playbooks.get("recruittrek")
+        if isinstance(rt_pb, dict):
+            for fpath, val in _iter_strings_skipping_keys(rt_pb, frozenset({"forbidden_patterns"})):
+                if _has_unnegated_match(val, _RECRUITTREK_POSITIVE_GUARANTEE_RE):
+                    record(
+                        "recruittrek_compliance",
+                        f"products/recruittrek/playbooks.json.{fpath}: unnegated scholarship/outcome guarantee claim",
+                    )
 
     # ------------------------------------------------------------------
     # Check 10: rungaroo_ownership
@@ -1940,7 +1961,9 @@ def validate_products(root: Path) -> dict[str, Any]:
                 continue
             try:
                 content = file_path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
+            except (OSError, UnicodeDecodeError) as exc:
+                record("product_files_complete", f"{rel_str}: unreadable or invalid UTF-8 file ({exc})")
+                record("no_placeholders_or_fake_testimonials", f"{rel_str}: unreadable or invalid UTF-8 file ({exc})")
                 continue
 
             # Check 4 PII / third-party leak scan across catalog.json and all product packs (not exclusions.json itself)

@@ -294,7 +294,7 @@ def assert_dir_has_no_symlinks(directory: Path) -> None:
 def sanitize_single_line(value: str, *, field_name: str, max_len: int = 160) -> str:
     """Sanitize metadata strings (e.g., approver) into clean single-line text."""
     reject_nul(value, field_name)
-    cleaned = re.sub(r"[\r\n\t]+", " ", value).strip()
+    cleaned = re.sub(r"[\r\n\t\v\f\u0085\u2028\u2029]+", " ", value).strip()
     if not cleaned:
         raise GrokobotError(
             f"{field_name} cannot be blank",

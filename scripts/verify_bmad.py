@@ -125,7 +125,6 @@ def _parse_double_quoted(raw: str, start: int, line_no: int) -> tuple[str, int]:
         "t": "\t",
         "b": "\b",
         "f": "\f",
-        "0": "\x00",
     }
     while i < n:
         ch = raw[i]
@@ -136,6 +135,8 @@ def _parse_double_quoted(raw: str, start: int, line_no: int) -> tuple[str, int]:
             if i >= n:
                 raise YamlParseError(f"line {line_no}: unclosed escape in double-quoted string")
             esc = raw[i]
+            if esc == "0":
+                raise YamlParseError(f"line {line_no}: NUL escape '\\0' is forbidden in YAML")
             if esc in escapes:
                 out.append(escapes[esc])
                 i += 1
@@ -143,7 +144,12 @@ def _parse_double_quoted(raw: str, start: int, line_no: int) -> tuple[str, int]:
                 hex_part = raw[i + 1 : i + 5]
                 if len(hex_part) != 4 or not re.fullmatch(r"[0-9A-Fa-f]{4}", hex_part):
                     raise YamlParseError(f"line {line_no}: invalid \\u escape in double-quoted string")
-                out.append(chr(int(hex_part, 16)))
+                cp = int(hex_part, 16)
+                if cp == 0 or 0xD800 <= cp <= 0xDFFF:
+                    raise YamlParseError(
+                        f"line {line_no}: forbidden Unicode code point \\u{hex_part} in double-quoted string"
+                    )
+                out.append(chr(cp))
                 i += 5
             else:
                 raise YamlParseError(f"line {line_no}: unsupported escape '\\{esc}' in double-quoted string")
