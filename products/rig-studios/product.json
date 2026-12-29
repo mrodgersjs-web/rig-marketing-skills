@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-studios",
+  "name": "RIG Studios (21 Specialized AI Studios)",
+  "category": "flagship_platform",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_scoped_pilot",
+  "primary_url": "https://www.rodgersintelligence.com/studios",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/platform",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "agency-studio",
+      "communications-studio",
+      "design-studio",
+      "strategy-studio",
+      "jake-studio",
+      "mesh-studio"
+    ],
+    "private": [
+      "rig-studios",
+      "rig-studio-suite",
+      "rig-studios-ontology-hub",
+      "rig-gtm-studio",
+      "rig-social-media-studio",
+      "rig-website-studio",
+      "rig-strategy-studio",
+      "rig-deviate-studio"
+    ]
+  },
+  "positioning": "Twenty-one single-purpose AI studios across five business groups — each with one brief, one written done-test, and one named human approver.",
+  "value_proposition": "Organizes every department function into 21 single-responsibility AI studios across 5 groups (Revenue, Intelligence, Build, Brand & Content, Company), replacing uncontrolled agent sprawl with structured briefs, deterministic checks, and three hard operational limits: Will not publish, Will not send, and Will not spend.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Scoped per engagement under RIG Company OS pilot terms.",
+    "summary": "Scoped per engagement via RIG Company OS Pilot tiers ($29-$7,500 Proposed USD; custom multi-studio scope written into engagement).",
+    "tiers": [
+      {
+        "name": "Personal Studio Kit (Scoped via Company OS)",
+        "price_min_usd": 29,
+        "price_max_usd": 99,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Proposed USD via RIG Company OS Personal tier.",
+        "description": "Single-studio brief template, written done-test checklist, and named approver sign-off sheet."
+      },
+      {
+        "name": "Firm Studio Sprint (Scoped via Company OS)",
+        "price_min_usd": 450,
+        "price_max_usd": 1800,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "Proposed USD, 2 weeks. 100% credit toward Partner within 60 days.",
+        "description": "Department studio queue configured for one team with hard Will not publish / Will not send / Will not spend locks."
+      },
+      {
+        "name": "Partner Multi-Studio Pilot (Scoped via Company OS)",
+        "price_min_usd": 2500,
+        "price_max_usd": 7500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "Proposed USD, 30-day pilot. Custom multi-studio scope written into engagement.",
+        "description": "Governed department studio rollout with acceptance receipts, named human approvers, and handover plan."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Founder-led SMBs, agencies, and mid-market operating leaders wanting modular department-grade AI workflows without uncontrolled agent sprawl.",
+    "decision_makers": [
+      "Founder",
+      "COO",
+      "Agency principal",
+      "Head of Operations",
+      "Marketing director"
+    ],
+    "geography": "Denver, Colorado and United States SMB / agency teams",
+    "company_size": "5-150 staff",
+    "required_client_roles": [
+      "Named Approver per Studio",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "Point-tool AI stacks create fragmented prompts with no shared done-test or approval gate",
+      "Uncontrolled social, email, and ad agents risk brand-damaging publishes or unauthorized ad spend",
+      "Departments need specialized studios (GTM, Film, Finance, Legal checklists) rather than one generic chatbot"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Explore all 21 RIG Studios",
+      "url": "https://www.rodgersintelligence.com/studios",
+      "action_type": "guided_trial"
+    },
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Scope a Studio Pilot",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    }
+  ],
+  "competitors": [
+    "Fractional agencies",
+    "Clay + HubSpot + Jasper point-tool stacks",
+    "CrewAI DIY multi-agent setups",
+    "AutoGen DIY setups",
+    "Sintra AI",
+    "Motion",
+    "Lindy AI"
+  ],
+  "channels": [
+    "Interactive /studios directory and 21-studio hub-and-spoke SEO",
+    "LinkedIn and Instagram behind-the-scenes studio breakdowns (drafts-only)",
+    "Walkthrough videos and case structure demonstrations",
+    "Executive and agency referrals"
+  ],
+  "approved_claims": [
+    "Twenty-one single-purpose AI studios organized across five business groups: Revenue (4), Intelligence (4), Build (4), Brand & Content (5), and Company (4).",
+    "Each studio runs one kind of work with one written done-test and one named human approver.",
+    "Three hard studio limits enforced everywhere: Will not publish, Will not send, Will not spend.",
+    "Legal Studio produces structured review checklists only, never legal advice."
+  ],
+  "prohibited_claims": [
+    "Claiming Legal Studio provides legal advice or attorney representation.",
+    "Claiming any RIG Studio autonomously publishes posts, sends outbound messages, or spends advertising budgets.",
+    "Fabricating agency case studies, client logos, or testimonials."
+  ],
+  "written_exclusions": [
+    "Will not publish",
+    "Will not send",
+    "Will not spend",
+    "Legal Studio produces checklists, not legal advice"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "allow_publish": false,
+    "allow_send": false,
+    "allow_spend": false,
+    "hard_limits": [
+      "Will not publish",
+      "Will not send",
+      "Will not spend"
+    ],
+    "legal_studio_not_legal_advice": true,
+    "mandatory_disclosures": [
+      "Hard studio limits: Will not publish · Will not send · Will not spend.",
+      "Legal Studio generates structured checklists only, not legal advice.",
+      "Scoped via RIG Company OS Pilot tiers ($29-$7,500 Proposed USD)."
+    ],
+    "rules": [
+      "Always preserve the exact count of 21 studios across 5 groups (Revenue 4, Intelligence 4, Build 4, Brand & Content 5, Company 4).",
+      "Always include the 3 hard limits (Will not publish, Will not send, Will not spend).",
+      "Always include the Legal Studio non-legal-advice notice whenever Company or Legal Studio is referenced."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "post-to-video",
+    "ai-story-shorts",
+    "ai-video-editor",
+    "static-ads",
+    "ai-ad-studio",
+    "outbound",
+    "enrich-linkedin-engagers",
+    "ai-crm",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Hard studio limits prohibit publish, send, and spend without explicit external human execution and typed APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "studio_count": 21,
+    "group_count": 5,
+    "studios": {
+      "Revenue": [
+        "GTM Studio",
+        "Sales Studio",
+        "Partnerships Studio",
+        "Customer Success Studio"
+      ],
+      "Intelligence": [
+        "Strategy Studio",
+        "Research Studio",
+        "OS Intelligence Studio",
+        "Data Studio"
+      ],
+      "Build": [
+        "App Studio",
+        "AI Engineering Studio",
+        "Product Studio",
+        "Security Studio"
+      ],
+      "Brand & Content": [
+        "Design Studio",
+        "Content Studio",
+        "Film Studio",
+        "LinkedIn Studio",
+        "Instagram Studio"
+      ],
+      "Company": [
+        "Finance Studio",
+        "Legal Studio",
+        "Recruiting Studio",
+        "Operations Studio"
+      ]
+    },
+    "legal_studio_note": "Legal Studio produces structured checklists, not legal advice."
+  }
+}

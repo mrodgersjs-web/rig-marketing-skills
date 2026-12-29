@@ -1,0 +1,468 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-company-os",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "ai-seo-tool",
+    "seo",
+    "ai-search",
+    "tam-map",
+    "tam-database",
+    "outbound",
+    "ai-crm",
+    "ad-spy",
+    "google-ads",
+    "analytics-dashboard",
+    "post-to-video"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "written-exclusions-required",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Every vertical campaign draft must cite the exact written_exclusion from products/rig-company-os/verticals.json.",
+      "forbidden_patterns": [
+        "files your tax return automatically",
+        "autonomous legal advice",
+        "autonomous dispatch texting"
+      ],
+      "required_disclosures": [
+        "Written exclusions apply per vertical (see products/rig-company-os/verticals.json)."
+      ]
+    },
+    {
+      "id": "proposed-usd-label",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "All price references must include the label Proposed USD and must not imply live instant self-serve checkout.",
+      "forbidden_patterns": [
+        "instant online checkout now open",
+        "auto-billed immediately"
+      ],
+      "required_disclosures": [
+        "Proposed USD — design preview; nothing on rodgersintelligence.com sends, charges, or publishes."
+      ]
+    },
+    {
+      "id": "no-fabricated-testimonials",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never invent client names, customer quotes, reviews, or unverified ROI metrics. Label every synthetic sample record as Demonstration, not a client result.",
+      "forbidden_patterns": [
+        "verified client testimonial",
+        "5-star review"
+      ],
+      "required_disclosures": [
+        "Demonstration, not a client result"
+      ]
+    },
+    {
+      "id": "no-receipt-no-invoice-accurate",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "State the exact Partner guarantee (Guarantee: No receipt, no invoice.) and 60-day 100% Firm-to-Partner credit roll-forward accurately.",
+      "forbidden_patterns": [
+        "unconditional lifetime refund"
+      ],
+      "required_disclosures": [
+        "Guarantee: No receipt, no invoice.",
+        "100% of Firm fee credits toward Partner within 60 days."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Hold all outward sends, CMS publishes, ad mutations, and paid spend in DRAFT_ONLY_AWAITING_APPROVAL until exact typed APPROVE <run_id> is recorded.",
+      "forbidden_patterns": [
+        "auto-send enabled",
+        "bypass approval"
+      ],
+      "required_disclosures": [
+        "Nothing is sent until a person says so."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "vertical-seo-aeo-hub",
+      "name": "16-Vertical SEO & AI Search Authority Hub",
+      "objective": "Capture high-intent search and AI-assistant citations across all 16 record-heavy industry verticals, prioritizing Beachhead #1 (cpa-firms) and Beachhead #2 (construction).",
+      "goal_keywords": [
+        "seo",
+        "aeo",
+        "ai-search",
+        "vertical",
+        "cpa",
+        "construction",
+        "organic",
+        "content"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "Managing partners, project managers, and operations directors at 2-100 person record-driven firms",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "CMS publication is outward and requires typed APPROVE <run_id> after human review of vertical exclusions and Proposed USD labels."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "vertical-keyword-map.md",
+          "ai-search-citation-audit.md",
+          "vertical-landing-page-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Indexed vertical comparison pages with verified written exclusions",
+          "Qualified demo bookings from organic and AI-search landing pages",
+          "Zero compliance violations across published drafts"
+        ],
+        "steps": [
+          "Audit keyword demand and AI-search citations for target verticals via ai-seo-tool and ai-search (read-only).",
+          "Draft vertical landing copy citing exact Proposed USD tiers, Demonstration, not a client result sample record, and written exclusion.",
+          "Hold draft package in Gate-D queue and request typed APPROVE <run_id> before any CMS publish."
+        ]
+      },
+      "compliance_check_ids": [
+        "written-exclusions-required",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "no-receipt-no-invoice-accurate",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "beachhead-cpa-construction-outbound",
+      "name": "Beachhead #1 CPA & #2 Construction Drafts-Only Outbound",
+      "objective": "Identify CPA & tax firms and Construction contractors in Denver and regional markets, draft one-record pilot outreach citing K-1 Cedar LLC or CO-014 East stair demos, and hold every email for Mike's approval.",
+      "goal_keywords": [
+        "outbound",
+        "cold-email",
+        "cpa",
+        "tax",
+        "construction",
+        "beachhead",
+        "tam",
+        "leads"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "tam-map",
+        "tam-database",
+        "outbound",
+        "ai-crm"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "icp_segment": "Tax partners at CPA firms and project managers/owners at commercial construction firms (2-100 staff)",
+      "channels": [
+        "email-drafts-only",
+        "linkedin-drafts-only"
+      ],
+      "vertical_scope": [
+        "cpa-firms",
+        "construction"
+      ],
+      "gate_d": {
+        "risk_class": "send",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Outbound emails cannot be sent autonomously; every sequence stays in DRAFT_ONLY_AWAITING_APPROVAL until exact APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "daily-draft-queue",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "beachhead-tam-shortlist.json",
+          "cpa-and-construction-draft-emails.md",
+          "crm-follow-up-queue.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Verified decision-maker match rate (Tax partner / Project manager)",
+          "Positive reply rate to 15-minute live record check offers",
+          "Firm-to-Partner 60-day credit roll-forward conversions"
+        ],
+        "steps": [
+          "Build and rank CPA & Construction account shortlist with tam-map and tam-database (paid enrichment held until approved).",
+          "Draft tailored email openers citing the exact vertical sample record labeled Demonstration, not a client result and the written exclusion.",
+          "Stage follow-up queue in ai-crm (drafts only) and hold outbound send for typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "written-exclusions-required",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "no-receipt-no-invoice-accurate",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "high-intent-vertical-search-ads",
+      "name": "High-Intent Vertical Search Ads (Validate-Only & Held Spend)",
+      "objective": "Research competitor positioning and draft exact-match Google Ads campaigns for regulated record-workflow keywords across CPA, Construction, Legal, Dental, and Manufacturing.",
+      "goal_keywords": [
+        "google-ads",
+        "paid-search",
+        "ppc",
+        "ads",
+        "competitors",
+        "ad-spy"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ad-spy",
+        "google-ads"
+      ],
+      "recommended_bot": "grokobot-ads",
+      "themes": [
+        "Ads",
+        "Creative"
+      ],
+      "icp_segment": "Operations leaders searching for human-in-the-loop workflow automation and document intake queues",
+      "channels": [
+        "paid-search"
+      ],
+      "vertical_scope": [
+        "cpa-firms",
+        "construction",
+        "electrical-contractors",
+        "home-services",
+        "dental-medspa",
+        "law-firms",
+        "manufacturing",
+        "consultancies"
+      ],
+      "gate_d": {
+        "risk_class": "mutate",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Live Google Ads account mutations and ad spend require explicit human approval via APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Start Guided Trial — https://www.rodgersintelligence.com/contact?door=trial",
+        "deliverables": [
+          "competitor-ad-teardown.md",
+          "validate-only-search-campaign.json",
+          "negative-keyword-proposals.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Click-to-demo conversion rate on vertical landing pages",
+          "Zero disapproved ad copy or missing exclusion disclosures",
+          "Cost per qualified 15-minute record-check demo"
+        ],
+        "steps": [
+          "Analyze Karbon, Procore, ServiceTitan, and Zapier competitor ad messaging via ad-spy (read-only).",
+          "Draft validateOnly Google Ads structure highlighting Gate-D drafts-only safety and Guarantee: No receipt, no invoice.",
+          "Hold all campaign mutations and budget commitments for typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "written-exclusions-required",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "no-receipt-no-invoice-accurate",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "linkedin-record-walkthrough-videos",
+      "name": "Founder LinkedIn Walkthrough & Motion-Graphic Shorts",
+      "objective": "Turn Mike Rodgers' engineering posts on 4-state queues, Own Silo custody, and SHA-256 receipts into local beat-timed motion videos for LinkedIn and sandbox CRO.",
+      "goal_keywords": [
+        "video",
+        "linkedin",
+        "social",
+        "walkthrough",
+        "motion",
+        "demo"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video"
+      ],
+      "recommended_bot": "grokobot-social",
+      "themes": [
+        "Video",
+        "Social"
+      ],
+      "icp_segment": "Firm owners, managing partners, and operations leads following B2B AI governance on LinkedIn",
+      "channels": [
+        "linkedin-drafts-only",
+        "website-sandbox"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Local motion-graphic video rendering produces draft MP4 assets only; publishing to social remains a separate human step."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "walkthrough-script.md",
+          "local-motion-video-draft.mp4",
+          "linkedin-post-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Completed local video renders with clear Demonstration, not a client result captions",
+          "Inbound profile visits and demo link clicks from founder posts"
+        ],
+        "steps": [
+          "Draft a concise script walking through Needs review -> Drafting -> Held -> Recorded using one synthetic vertical sample.",
+          "Render local motion-graphic draft with post-to-video (zero outward posting).",
+          "Deliver draft video and post copy to review queue with Gate-D verification receipt."
+        ]
+      },
+      "compliance_check_ids": [
+        "written-exclusions-required",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "pilot-funnel-analytics-cro",
+      "name": "Personal-to-Firm-to-Partner Funnel & Credit Roll-Forward Analytics",
+      "objective": "Measure vertical landing page performance, interactive sandbox engagement, and 60-day Firm-to-Partner credit roll-forward velocity from warehouse data.",
+      "goal_keywords": [
+        "analytics",
+        "cro",
+        "funnel",
+        "dashboard",
+        "conversion",
+        "credit-rollover"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "analytics-dashboard"
+      ],
+      "recommended_bot": "grokobot-analytics",
+      "themes": [
+        "Analytics",
+        "Product"
+      ],
+      "icp_segment": "Internal RIG GTM leadership optimizing 16-vertical conversion doors (book, trial, buy)",
+      "channels": [
+        "website-sandbox",
+        "analytics-warehouse"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "read",
+        "default_execution_mode": "read",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Read-only warehouse analytics and CRO diagnostic draft generation executes no external mutations."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Buy Kit or Reserve Pilot — https://www.rodgersintelligence.com/contact?door=buy",
+        "deliverables": [
+          "vertical-funnel-scorecard.md",
+          "door-conversion-diagnostics.json",
+          "cro-experiment-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Conversion rate across book, trial, and buy contact doors by vertical",
+          "Percentage of Firm engagements rolling 100% credit into Partner within 60 days"
+        ],
+        "steps": [
+          "Query read-only warehouse metrics per vertical slug and CTA door via analytics-dashboard.",
+          "Identify drop-off friction between Personal kits, Firm sprints, and 30-Day Partner pilots.",
+          "Write CRO copy and layout recommendations as drafts only for human review."
+        ]
+      },
+      "compliance_check_ids": [
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "no-receipt-no-invoice-accurate",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

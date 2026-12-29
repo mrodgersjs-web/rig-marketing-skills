@@ -1,0 +1,893 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-company-os",
+  "organization": "Rodgers Intelligence Group LLC",
+  "currency": "USD",
+  "pricing_status": "proposed",
+  "pricing_label": "Proposed USD",
+  "pricing_disclaimer": "Design preview. Prices are proposed. Nothing on this site sends, charges, or publishes.",
+  "demonstration_label": "Demonstration, not a client result",
+  "guarantee": "Guarantee: No receipt, no invoice.",
+  "firm_to_partner_credit": {
+    "credit_percent": 100,
+    "roll_forward_days": 60,
+    "summary": "100% of Firm fee credits toward Partner within 60 days."
+  },
+  "gate_d": {
+    "send_executed": false,
+    "status": "DRAFT_ONLY_AWAITING_APPROVAL",
+    "requires_named_reviewer": true
+  },
+  "vertical_count": 16,
+  "package_count": 48,
+  "beachheads": [
+    "cpa-firms",
+    "construction"
+  ],
+  "verticals": [
+    {
+      "slug": "cpa-firms",
+      "name": "CPA & tax",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=cpa-firms",
+      "is_beachhead": true,
+      "beachhead_rank": 1,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Tax partner",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "K-1 · Cedar LLC",
+        "exception_caught": "2025 form in 2026 folder",
+        "resolved_state": "2026 form received",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Filing or tax advice",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Client file review kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Filing or tax advice"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Reviewer queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Filing or tax advice"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Tax season pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Filing or tax advice"
+        }
+      }
+    },
+    {
+      "slug": "construction",
+      "name": "Construction",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=construction",
+      "is_beachhead": true,
+      "beachhead_rank": 2,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Project manager",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "CO-014 · East stair",
+        "exception_caught": "Field note B / drawing C",
+        "resolved_state": "Note C / drawing C",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Design or owner approval",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Change orders kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Design or owner approval"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Cost review queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Design or owner approval"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Change order pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Design or owner approval"
+        }
+      }
+    },
+    {
+      "slug": "electrical-contractors",
+      "name": "Electrical contractors",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=electrical-contractors",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Lead estimator",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Bid 08 · West wing",
+        "exception_caught": "Photo received / site notes absent",
+        "resolved_state": "Site notes attached",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Engineering or permit approval",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Site estimates kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Engineering or permit approval"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Permit review queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Engineering or permit approval"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Estimate pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Engineering or permit approval"
+        }
+      }
+    },
+    {
+      "slug": "home-services",
+      "name": "Home services",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=home-services",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Dispatch lead",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Callback 04 · Leak",
+        "exception_caught": "ZIP missing",
+        "resolved_state": "ZIP confirmed",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Automatic texting or dispatch",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "After-hours calls kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Automatic texting or dispatch"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Dispatch queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Automatic texting or dispatch"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Service call pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Automatic texting or dispatch"
+        }
+      }
+    },
+    {
+      "slug": "dental-medspa",
+      "name": "Dental & med spa",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=dental-medspa",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Office manager",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Recall 06 · Tuesday",
+        "exception_caught": "2 pm no longer available",
+        "resolved_state": "2 alternate times supplied",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Medical records or clinical advice",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Patient callbacks kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Medical records or clinical advice"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Front desk queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Medical records or clinical advice"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Appointment pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Medical records or clinical advice"
+        }
+      }
+    },
+    {
+      "slug": "law-firms",
+      "name": "Legal intake",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=law-firms",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Attorney",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Intake 18 · New matter",
+        "exception_caught": "Two trading names",
+        "resolved_state": "Both names recorded",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Legal advice or conflict clearance",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "New inquiries kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Legal advice or conflict clearance"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Conflict review queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Legal advice or conflict clearance"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "New matter pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Legal advice or conflict clearance"
+        }
+      }
+    },
+    {
+      "slug": "manufacturing",
+      "name": "Manufacturing",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=manufacturing",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Engineering lead",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "RFQ-28 · Bracket",
+        "exception_caught": "BOM B / drawing C",
+        "resolved_state": "BOM C / drawing C",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Engineering sign-off or final prices",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Quote review kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Engineering sign-off or final prices"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "RFQ exception queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Engineering sign-off or final prices"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Quote pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Engineering sign-off or final prices"
+        }
+      }
+    },
+    {
+      "slug": "consultancies",
+      "name": "Consulting firms",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=consultancies",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Engagement partner",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "SOW-05 · Workshop",
+        "exception_caught": "Workshop added outside scope",
+        "resolved_state": "Separate scope attached",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Delivery of the client engagement",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Proposals kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Delivery of the client engagement"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Proposal review queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Delivery of the client engagement"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Proposal pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Delivery of the client engagement"
+        }
+      }
+    },
+    {
+      "slug": "software",
+      "name": "Software factories",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=software",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-factories",
+      "named_reviewer_role": "Engineering lead",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Build 582 · Release",
+        "exception_caught": "Tested a19 / staged b42",
+        "resolved_state": "Tested a19 / staged a19",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Production deployment or hosted infra",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Release review kit",
+          "price_usd": 99,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Production deployment or hosted infra"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Release control panel",
+          "price_usd": 1500,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Production deployment or hosted infra"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Software factory pilot",
+          "price_usd": 7500,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Production deployment or hosted infra"
+        }
+      }
+    },
+    {
+      "slug": "career-services",
+      "name": "Career services",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=career-services",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-career-services",
+      "named_reviewer_role": "Career coach",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Interview · Operations",
+        "exception_caught": "Missing example",
+        "resolved_state": "Example attached",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Application submission or job guarantee",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Job search kit",
+          "price_usd": 29,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Application submission or job guarantee"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Interview practice group",
+          "price_usd": 450,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Application submission or job guarantee"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Career growth pilot",
+          "price_usd": 2500,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Application submission or job guarantee"
+        }
+      }
+    },
+    {
+      "slug": "rig-bots",
+      "name": "RIG Bots",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=rig-bots",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-bots",
+      "named_reviewer_role": "Operations lead",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Callback bot · Front office",
+        "exception_caught": "No callback window",
+        "resolved_state": "Window added",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Autonomous messages",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Office bots kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Autonomous messages"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Assignment board",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Autonomous messages"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Office automation pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Autonomous messages"
+        }
+      }
+    },
+    {
+      "slug": "hire-mike",
+      "name": "Strategy with Mike",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=hire-mike",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "strategy-with-mike",
+      "named_reviewer_role": "Executive sponsor",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Pilot 02 · Decision",
+        "exception_caught": "No decision owner",
+        "resolved_state": "Sponsor assigned",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Staff placement or open-ended support",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Strategy & ops kit",
+          "price_usd": 99,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Staff placement or open-ended support"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Decision register",
+          "price_usd": 1500,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Staff placement or open-ended support"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Strategy pilot",
+          "price_usd": 7500,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Staff placement or open-ended support"
+        }
+      }
+    },
+    {
+      "slug": "free-website",
+      "name": "Website inquiries",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=free-website",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-web-design",
+      "named_reviewer_role": "Site owner",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Homepage · Mobile",
+        "exception_caught": "Contact link absent",
+        "resolved_state": "Preview action visible",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "A site build, domain or hosting",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Website inquiries kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "A site build, domain or hosting"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Inquiry queue",
+          "price_usd": 950,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "A site build, domain or hosting"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Website pilot",
+          "price_usd": 4950,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "A site build, domain or hosting"
+        }
+      }
+    },
+    {
+      "slug": "local-businesses",
+      "name": "Local businesses",
+      "track": "industry",
+      "url": "https://www.rodgersintelligence.com/industry?i=local-businesses",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-company-os",
+      "named_reviewer_role": "Store manager",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Visit 29 · Route",
+        "exception_caught": "Outside service area",
+        "resolved_state": "Owner review attached",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Advertising, SMS or booking fees",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Local inquiry desk kit",
+          "price_usd": 49,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Advertising, SMS or booking fees"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Callback board",
+          "price_usd": 750,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Advertising, SMS or booking fees"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Local customer intake pilot",
+          "price_usd": 3500,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Advertising, SMS or booking fees"
+        }
+      }
+    },
+    {
+      "slug": "web-design",
+      "name": "Web design",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=web-design",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-web-design",
+      "named_reviewer_role": "Site owner",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Quote page · Mobile",
+        "exception_caught": "Estimate path untested",
+        "resolved_state": "Test receipt present",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Domain, hosting, paid media & care",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Website design desk kit",
+          "price_usd": 79,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Domain, hosting, paid media & care"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Working website: 3 pages",
+          "price_usd": 1800,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Domain, hosting, paid media & care"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Website handoff pilot: 5 pages + CRM",
+          "price_usd": 5400,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Domain, hosting, paid media & care"
+        }
+      }
+    },
+    {
+      "slug": "local-developers",
+      "name": "Local developers",
+      "track": "service",
+      "url": "https://www.rodgersintelligence.com/industry?i=local-developers",
+      "is_beachhead": false,
+      "beachhead_rank": null,
+      "related_product_slug": "rig-local-developers",
+      "named_reviewer_role": "Project lead",
+      "queue_owner_role": "Queue owner",
+      "sample_record": {
+        "id": "Ticket 102 · Replay",
+        "exception_caught": "No reproducible test",
+        "resolved_state": "Replay steps attached",
+        "demonstration_label": "Demonstration, not a client result"
+      },
+      "written_exclusion": "Unattended releases or maintenance",
+      "pricing_label": "Proposed USD",
+      "guarantee": "Guarantee: No receipt, no invoice.",
+      "firm_to_partner_credit": {
+        "credit_percent": 100,
+        "roll_forward_days": 60,
+        "summary": "100% of Firm fee credits toward Partner within 60 days."
+      },
+      "packages": {
+        "personal": {
+          "tier": "Personal",
+          "name": "Client handoff studio kit",
+          "price_usd": 79,
+          "duration": "Self-guided, 1 person",
+          "pricing_label": "Proposed USD",
+          "written_exclusion": "Unattended releases or maintenance"
+        },
+        "firm": {
+          "tier": "Firm",
+          "name": "Client delivery board",
+          "price_usd": 1250,
+          "duration": "One team, 2 weeks",
+          "pricing_label": "Proposed USD",
+          "credit_roll_forward_percent": 100,
+          "credit_roll_forward_days": 60,
+          "written_exclusion": "Unattended releases or maintenance"
+        },
+        "partner": {
+          "tier": "Partner",
+          "name": "Client delivery pilot",
+          "price_usd": 5500,
+          "duration": "30-Day One-Record Pilot, custom scope",
+          "pricing_label": "Proposed USD",
+          "guarantee": "Guarantee: No receipt, no invoice.",
+          "written_exclusion": "Unattended releases or maintenance"
+        }
+      }
+    }
+  ]
+}

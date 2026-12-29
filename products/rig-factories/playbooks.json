@@ -1,0 +1,353 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-factories",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "ai-seo-tool",
+    "seo",
+    "ai-search",
+    "tam-database",
+    "outbound",
+    "post-to-video",
+    "analytics-dashboard"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "no-hosted-infra-or-prod-deploy-claims",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never claim RIG Factories manages hosted production infrastructure or performs autonomous production deployments. Cite the written exclusion Production deployment or hosted infrastructure.",
+      "forbidden_patterns": [
+        "auto-deploys straight to production",
+        "managed cloud hosting included"
+      ],
+      "required_disclosures": [
+        "Written exclusion: Production deployment or hosted infrastructure."
+      ]
+    },
+    {
+      "id": "proposed-usd-label",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Label $99 / $1,500 / $7,500 tiers as Proposed USD.",
+      "forbidden_patterns": [
+        "self-serve SaaS billing live today"
+      ],
+      "required_disclosures": [
+        "Proposed USD ($99 Personal / $1,500 Firm / $7,500 Partner)."
+      ]
+    },
+    {
+      "id": "no-fabricated-testimonials",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Zero invented enterprise logos, benchmarks, or testimonials; mark Build 582 · Release as Demonstration, not a client result.",
+      "forbidden_patterns": [
+        "verified enterprise testimonial"
+      ],
+      "required_disclosures": [
+        "Demonstration, not a client result"
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Hold all external sends and publications in DRAFT_ONLY_AWAITING_APPROVAL until exact APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "silent auto-publish"
+      ],
+      "required_disclosures": [
+        "No station signs its own work. Gate-D approval required before external action."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "software-factory-technical-seo-aeo",
+      "name": "Software Factory V2 Technical SEO & AI-Search Authority",
+      "objective": "Capture engineering leaders searching for AI coding verification gates, untrusted-diff verification, and independent SHA proof checks.",
+      "goal_keywords": [
+        "seo",
+        "aeo",
+        "ai-search",
+        "verification",
+        "software-factory",
+        "sha256",
+        "coding-agents"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "CTOs, VPs of Engineering, and Staff Engineers adopting Claude Code, Codex, and Cursor",
+      "channels": [
+        "organic-search",
+        "ai-search",
+        "technical-blog"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing technical deep-dives to the web CMS requires typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Inspect sample factory run — https://www.rodgersintelligence.com/factories",
+        "deliverables": [
+          "dev-verification-keyword-list.md",
+          "software-factory-v2-article-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "AI-search citation share for AI coding verification queries",
+          "Developer visits from technical posts to /factories and rigforge"
+        ],
+        "steps": [
+          "Audit engineering search demand and AI assistant answers via ai-seo-tool and ai-search.",
+          "Draft technical deep-dive explaining the 5 stations, planted-failure checks, and Build 582 · Release demo.",
+          "Hold CMS publication for human technical review and typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-hosted-infra-or-prod-deploy-claims",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "cto-dev-agency-outbound-drafts",
+      "name": "CTO & Dev Agency Release-Verification Outbound (Drafts-Only)",
+      "objective": "Identify software agencies and engineering teams adopting AI coding tools and draft concise outreach centered on independent SHA verification and ProofPacket receipts.",
+      "goal_keywords": [
+        "outbound",
+        "cto",
+        "agency",
+        "tam",
+        "engineering-lead",
+        "pilot"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "tam-database",
+        "outbound"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "icp_segment": "CTOs and Engineering Leads at 10-200 person software companies and dev agencies",
+      "channels": [
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "send",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Cold outbound sequences remain strictly dormant drafts until exact typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "engineering-tam-shortlist.json",
+          "cto-opener-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Engineering-lead positive reply rate on approved campaigns",
+          "Booked 15-minute architecture walkthroughs"
+        ],
+        "steps": [
+          "Assemble target engineering accounts in tam-database with paid enrichment disabled by default.",
+          "Draft technical outreach citing the three factory laws and Build 582 · Release (Demonstration, not a client result).",
+          "Hold sequence in Gate-D queue awaiting typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-hosted-infra-or-prod-deploy-claims",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "five-station-architecture-motion-video",
+      "name": "5-Station Software Factory V2 Architecture Motion Explainer",
+      "objective": "Turn technical posts explaining Spec & Intake through Gate-D ProofPacket Hold into crisp local motion-graphic videos for X and LinkedIn.",
+      "goal_keywords": [
+        "video",
+        "motion",
+        "diagram",
+        "social",
+        "dev-demos",
+        "linkedin"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "Video",
+        "Social"
+      ],
+      "icp_segment": "Engineering leaders and AI builders on LinkedIn and X",
+      "channels": [
+        "linkedin-drafts-only",
+        "x-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Local post-to-video rendering produces draft MP4 files without publishing externally."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Inspect sample factory run — https://www.rodgersintelligence.com/factories",
+        "deliverables": [
+          "five-station-script.md",
+          "factory-v2-explainer-draft.mp4",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Verified technical accuracy across all 5 station callouts",
+          "Inbound GitHub and /factories clicks from approved founder posts"
+        ],
+        "steps": [
+          "Script a 45-second visual walkthrough of Spec & Intake -> Plan & Stream -> Parallel Build -> Verify SHA -> Gate-D ProofPacket Hold.",
+          "Render local beat-timed motion video via post-to-video.",
+          "Package video and caption draft with ProofPacket verification metadata."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-hosted-infra-or-prod-deploy-claims",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "oss-to-factory-pilot-attribution",
+      "name": "GitHub OSS to Software Factory Pilot Funnel Analytics",
+      "objective": "Track developer progression from public rigforge / proof-studio / proof-gate-action repositories to /factories and Software Factory Pilot demo requests.",
+      "goal_keywords": [
+        "analytics",
+        "oss",
+        "github",
+        "attribution",
+        "funnel",
+        "dashboard"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "analytics-dashboard"
+      ],
+      "recommended_bot": "grokobot-analytics",
+      "themes": [
+        "Analytics",
+        "Product"
+      ],
+      "icp_segment": "RIG GTM and FDE leadership reviewing developer funnel performance",
+      "channels": [
+        "github",
+        "analytics-warehouse"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "read",
+        "default_execution_mode": "read",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Read-only warehouse analytics query with zero external side effects."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Reserve Software Factory Pilot — https://www.rodgersintelligence.com/contact?door=buy",
+        "deliverables": [
+          "oss-to-factory-funnel-report.md",
+          "demo-source-breakdown.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Referral traffic from rigforge and proof-studio to /factories",
+          "Conversion rate from technical visits to booked 15-minute demos"
+        ],
+        "steps": [
+          "Query read-only warehouse referral and CTA door tables via analytics-dashboard.",
+          "Summarize top converting developer topics and repository entry paths.",
+          "Output weekly funnel diagnostic draft for human review."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

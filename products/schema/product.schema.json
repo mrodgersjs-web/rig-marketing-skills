@@ -1,0 +1,652 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.rodgersintelligence.com/schemas/rig-marketing-skills/product.schema.json",
+  "title": "RIG Marketing Skills Product Profile",
+  "description": "Canonical Draft 2020-12 schema for all 14 Rodgers Intelligence Group (RIG) commercial, funnel, consumer, companion, and open-source product packs under Gate-D governance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "slug",
+    "name",
+    "category",
+    "owner_entity",
+    "commercial_status",
+    "primary_url",
+    "positioning",
+    "value_proposition",
+    "pricing",
+    "icp",
+    "ctas",
+    "competitors",
+    "channels",
+    "approved_claims",
+    "prohibited_claims",
+    "written_exclusions",
+    "compliance_guardrails",
+    "recommended_skills",
+    "gate_d_policy",
+    "metadata"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 140
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "flagship_platform",
+        "commercial_service",
+        "local_funnel_workshop",
+        "standalone_consumer_app",
+        "standalone_consumer_product",
+        "standalone_consumer_game",
+        "companion_extension",
+        "oss_authority_suite"
+      ]
+    },
+    "owner_entity": {
+      "type": "string",
+      "enum": [
+        "Rodgers Intelligence Group LLC",
+        "Loehr Impact Ventures LLC",
+        "Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC"
+      ]
+    },
+    "commercial_status": {
+      "type": "string",
+      "enum": [
+        "active_proposed_pricing",
+        "active_in_build_pilot",
+        "active_scoped_pilot",
+        "active_free_funnel",
+        "early_access_free_pro_prelaunch",
+        "pre_checkout_launch",
+        "live_free_pwa",
+        "private_pre_launch",
+        "live_mit_oss_plus_private_teaser"
+      ]
+    },
+    "primary_url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$",
+      "minLength": 10,
+      "maxLength": 300
+    },
+    "secondary_urls": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^https://[^\\s]+$"
+      },
+      "uniqueItems": true
+    },
+    "contacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5
+        },
+        "support_email": {
+          "type": "string",
+          "minLength": 5
+        },
+        "calendar_url": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$"
+        }
+      }
+    },
+    "repos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public",
+        "private"
+      ],
+      "properties": {
+        "public": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "private": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "positioning": {
+      "type": "string",
+      "minLength": 15,
+      "maxLength": 400
+    },
+    "value_proposition": {
+      "type": "string",
+      "minLength": 30,
+      "maxLength": 2000
+    },
+    "pricing": {
+      "$ref": "#/$defs/pricing"
+    },
+    "icp": {
+      "$ref": "#/$defs/icp"
+    },
+    "ctas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/cta"
+      }
+    },
+    "competitors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true
+    },
+    "approved_claims": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "uniqueItems": true
+    },
+    "prohibited_claims": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "uniqueItems": true
+    },
+    "written_exclusions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 3
+      },
+      "uniqueItems": true
+    },
+    "compliance_guardrails": {
+      "$ref": "#/$defs/compliance_guardrails"
+    },
+    "recommended_skills": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "gate_d_policy": {
+      "$ref": "#/$defs/gate_d_policy"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "pricing_status",
+        "checkoutEnabled",
+        "summary",
+        "tiers"
+      ],
+      "properties": {
+        "currency": {
+          "type": "string",
+          "const": "USD"
+        },
+        "pricing_status": {
+          "type": "string",
+          "enum": [
+            "proposed_usd",
+            "free",
+            "free_with_planned_pro",
+            "pre_checkout_fixed_usd",
+            "unpriced_companion",
+            "free_mit_oss"
+          ]
+        },
+        "checkoutEnabled": {
+          "type": "boolean"
+        },
+        "guarantee": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "credit_rollover": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refund_policy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pricing_tier"
+          }
+        }
+      }
+    },
+    "pricing_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "billing_model",
+        "status",
+        "description"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2
+        },
+        "price_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "price_min_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "price_max_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "billing_model": {
+          "type": "string",
+          "enum": [
+            "one_time",
+            "monthly",
+            "annual",
+            "annual_auto_renew",
+            "pilot_30d",
+            "sprint_2wk",
+            "free",
+            "custom_scoped"
+          ]
+        },
+        "auto_renews": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "live_free",
+            "planned_prelaunch",
+            "pre_checkout",
+            "unpriced_private",
+            "custom"
+          ]
+        },
+        "scope_notes": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "icp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary_audience",
+        "decision_makers",
+        "pain_points"
+      ],
+      "properties": {
+        "primary_audience": {
+          "type": "string",
+          "minLength": 10
+        },
+        "decision_makers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "geography": {
+          "type": "string",
+          "minLength": 2
+        },
+        "company_size": {
+          "type": "string"
+        },
+        "required_client_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "pain_points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "cta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "url",
+        "action_type"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 2
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^(https://|mailto:)[^\\s]+$"
+        },
+        "action_type": {
+          "type": "string",
+          "enum": [
+            "book_demo",
+            "guided_trial",
+            "reserve_pilot",
+            "waitlist",
+            "free_registration",
+            "free_download",
+            "launch_app",
+            "play_game",
+            "view_repo",
+            "contact"
+          ]
+        }
+      }
+    },
+    "compliance_guardrails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zero_fabricated_testimonials",
+        "mandatory_disclosures",
+        "rules"
+      ],
+      "properties": {
+        "zero_fabricated_testimonials": {
+          "type": "boolean",
+          "const": true
+        },
+        "mandatory_disclosures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        },
+        "allow_third_party_ad_pixels": {
+          "type": "boolean"
+        },
+        "zero_third_party_ad_trackers": {
+          "type": "boolean"
+        },
+        "non_medical_disclaimer_required": {
+          "type": "boolean"
+        },
+        "gpc_dnt_honored": {
+          "type": "boolean"
+        },
+        "no_camera_body_scans": {
+          "type": "boolean"
+        },
+        "prelaunch_pro_pricing_disclosure": {
+          "type": "boolean"
+        },
+        "coppa_under_13_adult_buyer_required": {
+          "type": "boolean"
+        },
+        "no_scholarship_or_admission_guarantee": {
+          "type": "boolean"
+        },
+        "non_ncaa_naia_njcaa_affiliation": {
+          "type": "boolean"
+        },
+        "educational_only_not_legal_or_representation": {
+          "type": "boolean"
+        },
+        "auto_renewal_disclosure_required": {
+          "type": "boolean"
+        },
+        "trademark_attribution_required": {
+          "type": "string",
+          "minLength": 2
+        },
+        "coppa_safe_kids_mode_promotion": {
+          "type": "boolean"
+        },
+        "price_is_free_usd_zero": {
+          "type": "boolean"
+        },
+        "allow_publish": {
+          "type": "boolean"
+        },
+        "allow_send": {
+          "type": "boolean"
+        },
+        "allow_spend": {
+          "type": "boolean"
+        },
+        "hard_limits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          },
+          "uniqueItems": true
+        },
+        "legal_studio_not_legal_advice": {
+          "type": "boolean"
+        },
+        "no_patent_enabling_claims": {
+          "type": "boolean"
+        },
+        "doneseal_private_teaser_only": {
+          "type": "boolean"
+        },
+        "mit_license_as_is_disclosure": {
+          "type": "boolean"
+        },
+        "proposed_pricing_disclosure_required": {
+          "type": "boolean"
+        },
+        "written_exclusions_required": {
+          "type": "boolean"
+        },
+        "synthetic_demo_label_required": {
+          "type": "boolean"
+        },
+        "own_silo_data_custody": {
+          "type": "boolean"
+        },
+        "no_autonomous_messaging_claim": {
+          "type": "boolean"
+        },
+        "no_autonomous_deploy_claim": {
+          "type": "boolean"
+        },
+        "nda_client_anonymity_required": {
+          "type": "boolean"
+        },
+        "free_no_pitch_trap_disclosure": {
+          "type": "boolean"
+        },
+        "co_host_attribution_required": {
+          "type": "string",
+          "minLength": 2
+        },
+        "exact_dates_timezone_required": {
+          "type": "string",
+          "minLength": 2
+        },
+        "gated_prospect_outreach_sha12": {
+          "type": "boolean"
+        },
+        "no_job_guarantee": {
+          "type": "boolean"
+        },
+        "no_auto_apply_claim": {
+          "type": "boolean"
+        },
+        "no_unattended_release_claim": {
+          "type": "boolean"
+        },
+        "private_prelaunch_disclosure_required": {
+          "type": "boolean"
+        },
+        "no_fake_store_listing_claim": {
+          "type": "boolean"
+        },
+        "aside_trademark_disambiguation": {
+          "type": "boolean"
+        }
+      }
+    },
+    "gate_d_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "send_executed",
+        "approval_phrase_format",
+        "allow_bypass",
+        "held_actions",
+        "draft_only_actions"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "const": "strict_drafts_only"
+        },
+        "send_executed": {
+          "type": "boolean",
+          "const": false
+        },
+        "approval_phrase_format": {
+          "type": "string",
+          "const": "APPROVE <run_id>"
+        },
+        "allow_bypass": {
+          "type": "boolean",
+          "const": false
+        },
+        "held_actions": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          },
+          "uniqueItems": true
+        },
+        "draft_only_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          },
+          "uniqueItems": true
+        },
+        "product_specific_holds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rungaroo",
+  "name": "Rungaroo™ (formerly RungWord)",
+  "category": "standalone_consumer_game",
+  "owner_entity": "Loehr Impact Ventures LLC",
+  "commercial_status": "live_free_pwa",
+  "primary_url": "https://www.rungaroo.com/",
+  "secondary_urls": [
+    "https://play.rungaroo.com/"
+  ],
+  "contacts": {
+    "support_email": "feedback@rungaroo.com"
+  },
+  "repos": {
+    "public": [
+      "word-ladder",
+      "rungword-redirect"
+    ],
+    "private": [
+      "rig-rungword"
+    ]
+  },
+  "positioning": "Change one letter, climb one rung — a free, no-download daily word ladder puzzle with Classic, Kids, and 2-player Pass the Ladder modes.",
+  "value_proposition": "Zero-friction browser word-ladder PWA ($0 USD) published by Loehr Impact Ventures LLC featuring daily 4-letter and 5-letter ladders, Classic mode, Kids mode, 2-player cooperative Pass the Ladder (one phone or two devices via invite link), 60-day Archive, unlimited Free Play practice, Streaks & Badges, and built-in viral sharing (WhatsApp share cards, salted ?ref= friend challenges, and multi-network share intents).",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "free",
+    "checkoutEnabled": false,
+    "guarantee": null,
+    "credit_rollover": null,
+    "refund_policy": null,
+    "summary": "100% Free ($0 USD) no-download browser PWA (Schema.org Offer price: 0 USD).",
+    "tiers": [
+      {
+        "name": "Free Daily Word Ladder PWA",
+        "price_usd": 0,
+        "billing_model": "free",
+        "status": "live_free",
+        "scope_notes": "Free ($0 USD) in any modern browser; no app-store download or subscription required.",
+        "description": "Full access to Classic daily 4- and 5-letter ladders, Kids mode, 2-player Pass the Ladder co-op, 60-day Archive, Free Play, and Streaks & Badges."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Daily word-puzzle fans (NYT Wordle, Connections, and Spelling Bee players), families and teachers seeking Kids mode word games, and couples or friend groups playing 2-player Pass the Ladder co-op.",
+    "decision_makers": [
+      "Daily word-puzzle player",
+      "Parent seeking family-friendly Kids word puzzles",
+      "Classroom teacher",
+      "Friends and couples sharing daily puzzle challenges"
+    ],
+    "geography": "United States and global English-speaking casual puzzle players",
+    "company_size": "Individual consumer / families / classrooms (B2C)",
+    "pain_points": [
+      "Popular daily word games lock archives or extra puzzles behind paywalls and app downloads",
+      "Most daily puzzles are strictly solo with no built-in 2-player cooperative mode",
+      "Parents and teachers struggle to find clean, kid-appropriate word ladders without ad clutter"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Play Today's Daily Ladder Free",
+      "url": "https://www.rungaroo.com/",
+      "action_type": "play_game"
+    },
+    {
+      "label": "Start Pass the Ladder 2-Player Co-Op",
+      "url": "https://play.rungaroo.com/",
+      "action_type": "play_game"
+    }
+  ],
+  "competitors": [
+    "NYT Wordle",
+    "NYT Connections",
+    "NYT Strands",
+    "Weaver",
+    "Quordle",
+    "Waffle",
+    "Puzzmo"
+  ],
+  "channels": [
+    "Built-in viral share loops (viral.js WhatsApp share cards, ?ref= friend challenges, Pass the Ladder invite links)",
+    "Consumer puzzle SEO (free daily word ladder game, word games for kids online, two player word puzzle)",
+    "Reddit puzzle communities (r/wordgames, r/puzzles)",
+    "Pinterest, parenting, and teacher blogs (Kids mode)",
+    "Product Hunt and puzzle newsletters"
+  ],
+  "approved_claims": [
+    "Rungaroo™ is a trademark of Loehr Impact Ventures LLC.",
+    "Free ($0 USD) no-download daily word ladder browser PWA with Classic, Kids, and 2-player Pass the Ladder modes.",
+    "Includes daily 4- and 5-letter ladders, 60-day Archive, unlimited Free Play, Streaks & Badges, and salted ?ref= friend challenges.",
+    "Legacy rungword.com redirects seamlessly to rungaroo.com via rungword-redirect while preserving saved stats."
+  ],
+  "prohibited_claims": [
+    "Attributing Rungaroo trademark or publisher ownership to Rodgers Intelligence Group LLC instead of Loehr Impact Ventures LLC.",
+    "Claiming Rungaroo costs money or requires a paid App Store or Google Play download.",
+    "Targeting direct paid ads to children under 13 or collecting PII from children when promoting Kids mode.",
+    "Fabricating daily active player numbers, app-store ratings, or player testimonials."
+  ],
+  "written_exclusions": [
+    "Rungaroo™ is a trademark and publication of Loehr Impact Ventures LLC — never attribute ownership to Rodgers Intelligence Group LLC",
+    "Free ($0 USD) browser PWA — no paid subscription or app-store download required"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "trademark_attribution_required": "Loehr Impact Ventures LLC",
+    "coppa_safe_kids_mode_promotion": true,
+    "price_is_free_usd_zero": true,
+    "mandatory_disclosures": [
+      "Rungaroo™ is a trademark of Loehr Impact Ventures LLC.",
+      "Free ($0 USD) no-download browser PWA.",
+      "Market Kids mode exclusively to adult parents, families, and teachers with zero child PII collection."
+    ],
+    "rules": [
+      "ALWAYS attribute trademark and publisher ownership to Loehr Impact Ventures LLC.",
+      "ALWAYS state $0 / Free browser PWA accurately.",
+      "Frame all Kids mode campaigns strictly toward parents, families, and classroom teachers (COPPA-safe)."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "post-to-video",
+    "tesseract-motion",
+    "ai-story-shorts",
+    "ugc-video",
+    "static-ads",
+    "ai-ad-studio",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Verify exact Loehr Impact Ventures LLC trademark attribution on every campaign draft before approval."
+    ]
+  },
+  "metadata": {
+    "publisher": "Loehr Impact Ventures LLC",
+    "trademark_notice": "Rungaroo™ is a trademark of Loehr Impact Ventures LLC.",
+    "engineering_jv_repos": [
+      "mrodgersjs-web/word-ladder",
+      "mrodgersjs-web/rungword-redirect",
+      "mrodgersjs-web/rig-rungword"
+    ],
+    "modes": [
+      {
+        "name": "Classic",
+        "description": "Daily 4-letter and 5-letter word ladders"
+      },
+      {
+        "name": "Kids",
+        "description": "Family-friendly and classroom-friendly word ladders"
+      },
+      {
+        "name": "Pass the Ladder",
+        "description": "2-player cooperative mode on 1 phone or 2 devices via invite link"
+      }
+    ],
+    "additional_features": [
+      "60-day Archive",
+      "Unlimited Free Play",
+      "Streaks & Badges",
+      "viral.js WhatsApp share cards and salted ?ref= friend challenges"
+    ],
+    "live_analytics_stack": [
+      "GA4",
+      "Microsoft Clarity",
+      "Cloudflare Insights"
+    ],
+    "legacy_redirect": "rungword.com -> rungaroo.com via rungword-redirect preserving saved stats"
+  }
+}

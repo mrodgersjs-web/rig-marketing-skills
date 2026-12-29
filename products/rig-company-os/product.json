@@ -1,0 +1,262 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-company-os",
+  "name": "RIG Company OS & 30-Day One-Record Pilot",
+  "category": "flagship_platform",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/platform",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/",
+    "https://www.rodgersintelligence.com/deployment",
+    "https://www.rodgersintelligence.com/how-it-works",
+    "https://www.rodgersintelligence.com/approach",
+    "https://www.rodgersintelligence.com/industries",
+    "https://www.rodgersintelligence.com/examples",
+    "https://www.rodgersintelligence.com/safety",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "rig-website",
+      "rig-company-os"
+    ]
+  },
+  "positioning": "Applied AI for firms that run on records — read the file, catch the missing or conflicting detail, draft the request, and hold it for a named human approver.",
+  "value_proposition": "Replaces manual chasing across 16 record-heavy business workflows with a deterministic 4-state queue (Needs review, Drafting, Held, Recorded). Starts on 3 starter modules (Intake, Approvals, Evidence) and expands optionally across 7 expansion modules (Command center, Reporting, Workstations, Assignment, Quoting, Billing, Deployment). Every closed case exports an immutable SHA-256 acceptance receipt while keeping client data inside the client's own environment.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment is invoiced only when the signed acceptance log confirms the first real record passed.",
+    "summary": "Proposed USD across 16 verticals (48 packages): Personal $29-$99, Firm $450-$1,800 (2 weeks), Partner $2,500-$7,500 (30-Day One-Record Pilot). Design preview — prices are proposed and nothing on rodgersintelligence.com sends, charges, or publishes.",
+    "tiers": [
+      {
+        "name": "Personal",
+        "price_min_usd": 29,
+        "price_max_usd": 99,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD varies by vertical ($29-$99).",
+        "description": "Industry record-check kit, missing-detail worksheet, draft template, and human review checklist."
+      },
+      {
+        "name": "Firm",
+        "price_min_usd": 450,
+        "price_max_usd": 1800,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One team, 2 weeks. 100% of Firm fee credits toward Partner within 60 days.",
+        "description": "Shared review queue, named reviewer hold rule, and live operational drill for one team."
+      },
+      {
+        "name": "Partner",
+        "price_min_usd": 2500,
+        "price_max_usd": 7500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot, custom scope. Guarantee: No receipt, no invoice.",
+        "description": "Includes Firm queue plus Personal kit, 1 live workflow handoff, 4-step handover plan, exportable approval history, and signed acceptance log."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Local-to-mid-market firms (2-100 staff) running on compliance-sensitive records, starting with Beachhead #1 CPA & tax firms and Beachhead #2 Construction.",
+    "decision_makers": [
+      "Tax partner",
+      "Managing partner",
+      "Project manager",
+      "Operations director",
+      "Firm owner",
+      "Engineering lead"
+    ],
+    "geography": "Denver, Colorado and United States SMB / mid-market firms",
+    "company_size": "2-100 staff",
+    "required_client_roles": [
+      "Named Reviewer",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "Senior staff lose hours every week chasing missing or mismatched client documents across email and folders",
+      "Autonomous AI tools risk sending unapproved emails, texts, or filings that violate professional liability rules",
+      "Multi-month AI software projects stall in pilot purgatory without a single verifiable production receipt"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Start Guided Trial",
+      "url": "https://www.rodgersintelligence.com/contact?door=trial",
+      "action_type": "guided_trial"
+    },
+    {
+      "label": "Buy Kit or Reserve Pilot",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    },
+    {
+      "label": "Book 30-min Google Meet with Mike",
+      "url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0",
+      "action_type": "book_demo"
+    }
+  ],
+  "competitors": [
+    "Zapier",
+    "Make",
+    "n8n",
+    "Lindy AI",
+    "Relevance AI",
+    "Salesforce Agentforce",
+    "Microsoft Copilot Studio",
+    "Karbon",
+    "Canopy",
+    "Procore",
+    "ServiceTitan"
+  ],
+  "channels": [
+    "Vertical SEO & AEO (16 industry pages)",
+    "LinkedIn thought leadership (mike-rodgers-ai)",
+    "Free Denver AI Classes local workshop funnel",
+    "Gated B2B outbound (Gate-D drafts-only)",
+    "Interactive web sandbox demos",
+    "CPA/construction association and Loehr Impact Ventures partnerships"
+  ],
+  "approved_claims": [
+    "Applied AI for firms that run on records.",
+    "Stop chasing. Start approving.",
+    "Bots prepare. People decide.",
+    "Nothing is sent until a person says so.",
+    "Guarantee: No receipt, no invoice.",
+    "100% of Firm fee credits toward Partner within 60 days.",
+    "Client data stays inside the client's own environment.",
+    "Led by Mike Rodgers: 20+ years operations, B.S. Industrial Engineering (Iowa State, with Distinction), Lean/Six Sigma Black Belt, 8 client AI deployments and 6 live client AI apps under NDA."
+  ],
+  "prohibited_claims": [
+    "Claiming autonomous outbound emails, SMS, filings, or dispatch without named human approval.",
+    "Fabricating client names, logos, testimonials, quotes, or unverified customer case studies.",
+    "Presenting synthetic sample records (such as K-1 Cedar LLC or CO-014 East stair) as real client results without the label Demonstration, not a client result.",
+    "Presenting Proposed USD ranges as live self-serve checkout prices or omitting written vertical exclusions.",
+    "Claiming RIG delivers licensed tax filing, legal advice, clinical advice, or structural engineering sign-off."
+  ],
+  "written_exclusions": [
+    "Filing or tax advice (cpa-firms)",
+    "Design or owner approval (construction)",
+    "Engineering or permit approval (electrical-contractors)",
+    "Automatic texting or dispatch (home-services)",
+    "Medical records or clinical advice (dental-medspa)",
+    "Legal advice or conflict clearance (law-firms)",
+    "Engineering sign-off or final prices (manufacturing)",
+    "Delivery of the client engagement (consultancies)",
+    "Production deployment or hosted infra (software)",
+    "All 16 exact vertical written exclusions are enumerated in products/rig-company-os/verticals.json"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "synthetic_demo_label_required": true,
+    "own_silo_data_custody": true,
+    "mandatory_disclosures": [
+      "Proposed USD — design preview; nothing on rodgersintelligence.com sends, charges, or publishes.",
+      "Demonstration, not a client result — required on every synthetic sample record.",
+      "No client names, no unverified results, and no fabricated quotes.",
+      "Guarantee: No receipt, no invoice. 100% of Firm fee credits toward Partner within 60 days.",
+      "Every vertical tier must display its exact written exclusion from products/rig-company-os/verticals.json."
+    ],
+    "rules": [
+      "Always pair any price citation with Proposed USD and the vertical's written exclusion.",
+      "Always label sample records as Demonstration, not a client result.",
+      "Never claim autonomous sending, filing, texting, charging, or publishing.",
+      "Keep NDA client names confidential even when referencing Mike Rodgers' 8 deployments and 6 live apps."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "outbound",
+    "tam-map",
+    "tam-database",
+    "enrichment-tables",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "ai-crm",
+    "google-ads",
+    "ai-ad-manager",
+    "ad-spy",
+    "analytics-dashboard",
+    "post-to-video"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate",
+      "deploy",
+      "push"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Every outbound vertical sequence must pass written-exclusion and Proposed USD disclosure checks before approval."
+    ]
+  },
+  "metadata": {
+    "verticals_file": "products/rig-company-os/verticals.json",
+    "vertical_count": 16,
+    "package_count": 48,
+    "beachheads": [
+      "cpa-firms",
+      "construction"
+    ],
+    "pricing_label": "Proposed USD",
+    "demonstration_label": "Demonstration, not a client result",
+    "firm_to_partner_credit": {
+      "credit_percent": 100,
+      "roll_forward_days": 60,
+      "summary": "100% of Firm fee credits toward Partner within 60 days."
+    },
+    "queue_states": [
+      "Needs review",
+      "Drafting",
+      "Held",
+      "Recorded"
+    ],
+    "starter_modules": [
+      "Intake",
+      "Approvals",
+      "Evidence"
+    ],
+    "expansion_modules": [
+      "Command center",
+      "Reporting",
+      "Workstations",
+      "Assignment",
+      "Quoting",
+      "Billing",
+      "Deployment"
+    ],
+    "required_client_roles": [
+      "Named Reviewer",
+      "Queue Owner"
+    ]
+  }
+}

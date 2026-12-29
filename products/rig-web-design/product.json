@@ -1,0 +1,223 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-web-design",
+  "name": "RIG Web Design & Website Inquiries (Site Transform)",
+  "category": "commercial_service",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/industry?i=web-design",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/industry?i=free-website",
+    "https://www.rodgersintelligence.com/website-design",
+    "https://www.rodgersintelligence.com/denver-ai-class",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "rig-site-transform",
+      "rig-website-studio"
+    ]
+  },
+  "positioning": "Mobile-first, conversion-tested websites and inquiry paths for local businesses — audited for revenue leaks before a line is built.",
+  "value_proposition": "Combines RIG's site-measurement engine (rig-site-transform, gating outreach on an approved sha12 receipt) and rig-website-studio across two complementary productized tracks: Website Inquiries (free-website: audit mobile homepage contact path, deliver revised prototype, verify inquiry handoff) and Web Design (web-design: build mobile-tested responsive pages with verified quote/estimate forms and CRM handoff).",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms tested inquiry/CRM handoff passed.",
+    "summary": "Proposed USD across two tracks: Website Inquiries (free-website) $49 Personal / $950 Firm / $4,950 Partner; Web Design (web-design) $79 Personal / $1,800 Firm (3 pages) / $5,400 Partner (5 pages + CRM). Explicit written exclusions apply to each track.",
+    "tiers": [
+      {
+        "name": "Website Inquiries — Personal (Website inquiries kit)",
+        "price_usd": 49,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Track A (free-website). Self-guided, 1 person. Exclusion: A site build, domain or hosting.",
+        "description": "Mobile homepage contact-path audit worksheet, inquiry check template, and preview action review checklist."
+      },
+      {
+        "name": "Website Inquiries — Firm (Inquiry queue)",
+        "price_usd": 950,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "Track A (free-website). 2 weeks; 100% credit toward Partner within 60 days. Exclusion: A site build, domain or hosting.",
+        "description": "Inquiry review queue plus 1 revised mobile contact-path prototype with named site owner approval."
+      },
+      {
+        "name": "Website Inquiries — Partner (Website pilot)",
+        "price_usd": 4950,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "Track A (free-website). 30-day pilot; Guarantee: No receipt, no invoice. Exclusion: A site build, domain or hosting.",
+        "description": "30-day inquiry handoff pilot with tested lead routing and signed acceptance receipt."
+      },
+      {
+        "name": "Web Design — Personal (Website design desk kit)",
+        "price_usd": 79,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Track B (web-design). Self-guided, 1 person. Exclusion: Domain, hosting, paid media & care.",
+        "description": "Wireframe, mobile conversion copy kit, and quote-path verification checklist."
+      },
+      {
+        "name": "Web Design — Firm (Working website: 3 pages)",
+        "price_usd": 1800,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "Track B (web-design). 2 weeks; 100% credit toward Partner within 60 days. Exclusion: Domain, hosting, paid media & care.",
+        "description": "3 mobile-tested responsive pages plus 1 verified inquiry/quote form with test receipt."
+      },
+      {
+        "name": "Web Design — Partner (Website handoff pilot: 5 pages + CRM)",
+        "price_usd": 5400,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "Track B (web-design). 30-day pilot; Guarantee: No receipt, no invoice. Exclusion: Domain, hosting, paid media & care.",
+        "description": "5 responsive pages, 1 verified CRM handoff, accessibility and acceptance review, and signed test receipt."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Local Denver and US small-business owners (trades, clinics, professional services, local shops) losing mobile leads to broken or invisible quote forms.",
+    "decision_makers": [
+      "Site owner",
+      "Small-business owner",
+      "General manager",
+      "Practice manager"
+    ],
+    "geography": "Denver metro, Colorado and United States local SMBs",
+    "company_size": "1-50 staff",
+    "required_client_roles": [
+      "Site owner (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "Mobile visitors cannot find a working contact or quote button above the fold",
+      "Quote forms break silently with no test receipt confirming leads reach the owner",
+      "Traditional agencies lock local businesses into opaque hosting retainers and paid-media bundles"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Submit website for Free Denver AI Class live fix",
+      "url": "https://www.rodgersintelligence.com/denver-ai-class",
+      "action_type": "free_registration"
+    },
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Reserve Website Pilot",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    }
+  ],
+  "competitors": [
+    "Local web agencies",
+    "Wix and Squarespace DIY",
+    "Fiverr and Upwork freelancers",
+    "Scorpion",
+    "Thryv"
+  ],
+  "channels": [
+    "Free Denver AI Class live website teardown hook (Session 2)",
+    "Denver-100 local audit outbound (rig-site-transform, Gate-D sha12 drafts-only)",
+    "Local SEO (Denver small business web design)",
+    "Google Business Profile optimization",
+    "Local high-intent paid search (drafts-only)"
+  ],
+  "approved_claims": [
+    "Two transparent Proposed USD tracks: Website Inquiries ($49 / $950 / $4,950) and Web Design ($79 / $1,800 3-page working website / $5,400 5-page + CRM handoff pilot).",
+    "Mobile-first, conversion-tested quote and inquiry paths verified with a test receipt before handoff.",
+    "Clear written exclusions: no domain registration, hosting, paid media, or ongoing care bundled silently.",
+    "Prospect audit outreach via rig-site-transform is strictly gated on an approved sha12 / Gate-D approval."
+  ],
+  "prohibited_claims": [
+    "Claiming domain registration, hosting, paid media management, or ongoing maintenance care is included.",
+    "Fabricating before-and-after client traffic lifts, revenue numbers, or customer testimonials.",
+    "Sending unsolicited prospect audit reports without Gate-D sha12 / APPROVE <run_id> approval."
+  ],
+  "written_exclusions": [
+    "A site build, domain or hosting (Website Inquiries track)",
+    "Domain, hosting, paid media & care (Web Design track)"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "gated_prospect_outreach_sha12": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Website Inquiries written exclusion: A site build, domain or hosting.",
+      "Web Design written exclusion: Domain, hosting, paid media & care.",
+      "Proposed USD pricing; sample records Homepage · Mobile and Quote page · Mobile are Demonstration, not a client result."
+    ],
+    "rules": [
+      "Always distinguish Track A (Website Inquiries: $49/$950/$4,950) from Track B (Web Design: $79/$1,800/$5,400).",
+      "Always include the track-specific written exclusion in every quote, landing page, and email draft.",
+      "Hold every prospect audit report until explicit Gate-D sha12 / APPROVE <run_id> approval."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "outbound",
+    "enrichment-tables",
+    "tam-map",
+    "google-ads",
+    "static-ads",
+    "ai-ad-studio",
+    "ad-spy",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Denver-100 prospect teardown reports require verified sha12 approval and typed APPROVE <run_id> before any email send."
+    ]
+  },
+  "metadata": {
+    "tracks": [
+      {
+        "vertical_slug": "free-website",
+        "name": "Website Inquiries",
+        "personal_usd": 49,
+        "firm_usd": 950,
+        "partner_usd": 4950,
+        "written_exclusion": "A site build, domain or hosting"
+      },
+      {
+        "vertical_slug": "web-design",
+        "name": "Web Design",
+        "personal_usd": 79,
+        "firm_usd": 1800,
+        "partner_usd": 5400,
+        "written_exclusion": "Domain, hosting, paid media & care"
+      }
+    ],
+    "site_transform_gate": "approved_sha12"
+  }
+}

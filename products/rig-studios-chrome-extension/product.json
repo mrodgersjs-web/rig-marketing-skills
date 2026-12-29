@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-studios-chrome-extension",
+  "name": "RIG Studios Chrome Extension (Aside MV3 Companion)",
+  "category": "companion_extension",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "private_pre_launch",
+  "primary_url": "https://www.rodgersintelligence.com/studios",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/bots",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "rig-studios-chrome-extension",
+      "rig-bots-studio",
+      "rig-studio-suite",
+      "aside-work"
+    ]
+  },
+  "positioning": "Bring RIG Studios and Gate-D drafts-only workflows directly into Chrome and Aside via a unified Manifest V3 side-panel extension.",
+  "value_proposition": "Manifest V3 browser companion bridging live browser context into RIG Studios and RIG Bots Studio (40-screen Muse radial glass UI, BAMA macOS + CLI/MCP, BAIA iOS, Aside MV3, hardened Tauri 2) while enforcing Gate-D human approval locks so no browser action sends, submits, or spends without explicit approval.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "unpriced_companion",
+    "checkoutEnabled": false,
+    "guarantee": null,
+    "credit_rollover": null,
+    "refund_policy": null,
+    "summary": "Unpriced private pre-launch companion bundled or scoped with RIG Studios and RIG Bots Studio engagements; no standalone retail price or public Chrome Web Store listing published yet.",
+    "tiers": [
+      {
+        "name": "Private Beta Companion Access",
+        "price_usd": null,
+        "billing_model": "custom_scoped",
+        "status": "unpriced_private",
+        "scope_notes": "Private pre-launch companion; not yet listed on the Chrome Web Store. Contact RIG for demo or scoped Studio Pilot access.",
+        "description": "Manifest V3 Chrome and Aside side-panel companion scoped alongside RIG Studios or RIG Bots Studio deployments."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "AI power users, agencies, operators, and developers running browser-based workflows who want local-first, Gate-D governed RIG Studio tools inside Chrome and Aside.",
+    "decision_makers": [
+      "Agency operations lead",
+      "AI workflow engineer",
+      "Power-user founder",
+      "RIG Studios / RIG Bots pilot buyer"
+    ],
+    "geography": "United States and global Chrome / Aside power users",
+    "company_size": "Individual power users and 2-100 person agencies / SMBs",
+    "pain_points": [
+      "Generic browser AI sidebars leak tab context to opaque clouds or execute unsafe clicks without receipts",
+      "Operators copy-paste between browser tabs and local agent studios, breaking audit trails",
+      "Teams need Manifest V3 browser assistance that respects strict Gate-D drafts-only approval gates"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Request Private Beta / Demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Explore RIG Studios Ecosystem",
+      "url": "https://www.rodgersintelligence.com/studios",
+      "action_type": "guided_trial"
+    }
+  ],
+  "competitors": [
+    "Harpa AI",
+    "Monica",
+    "Sider",
+    "Perplexity Assistant",
+    "Claude for Chrome",
+    "Codex Chrome extension"
+  ],
+  "channels": [
+    "Chrome Web Store ASO (pre-launch prep)",
+    "Product Hunt launch prep",
+    "GitHub and Hacker News developer showcases",
+    "YouTube demo walkthroughs",
+    "Cross-sell to RIG Company OS, RIG Bots, and RIG Studios pilot buyers"
+  ],
+  "approved_claims": [
+    "Unified Manifest V3 Chrome and Aside side-panel companion built by Rodgers Intelligence Group LLC for RIG Studios and RIG Bots Studio.",
+    "Enforces Gate-D drafts-only human approval locks inside browser workflows.",
+    "Currently in private pre-launch companion access; not yet publicly listed on the Chrome Web Store."
+  ],
+  "prohibited_claims": [
+    "Claiming the extension is currently live or downloadable on the public Chrome Web Store.",
+    "Fabricating Chrome Web Store star ratings, install counts, or user reviews.",
+    "Claiming Rodgers Intelligence Group LLC owns the external aside.com browser product.",
+    "Inventing standalone USD subscription pricing before public release."
+  ],
+  "written_exclusions": [
+    "Not yet publicly listed on the Chrome Web Store",
+    "No standalone public pricing published",
+    "Does not execute autonomous browser sends, form submissions, or purchases without Gate-D approval",
+    "Distinct from the external aside.com browser product"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "private_prelaunch_disclosure_required": true,
+    "no_fake_store_listing_claim": true,
+    "aside_trademark_disambiguation": true,
+    "mandatory_disclosures": [
+      "Private pre-launch companion — not yet listed on the public Chrome Web Store and unpriced standalone.",
+      "Distinct from the external aside.com browser; built by Rodgers Intelligence Group LLC as a companion extension for RIG Studios and RIG Bots Studio.",
+      "Gate-D drafts-only lock: never executes autonomous sends, form submissions, or purchases."
+    ],
+    "rules": [
+      "NEVER claim live Chrome Web Store availability, ratings, or install counts while chrome_web_store_listed is false.",
+      "NEVER imply RIG owns external aside.com.",
+      "Keep all Chrome Web Store ASO and Product Hunt assets strictly in pre-launch draft status until release authorization."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "post-to-video",
+    "ai-video-editor",
+    "ai-story-shorts",
+    "static-ads",
+    "ai-ad-studio",
+    "ad-spy",
+    "tam-map",
+    "outbound"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Hold all public Chrome Web Store launch announcements until chrome_web_store_listed flips true and typed APPROVE <run_id> is recorded."
+    ]
+  },
+  "metadata": {
+    "private_repo": "mrodgersjs-web/rig-studios-chrome-extension",
+    "repo_visibility": "private",
+    "chrome_web_store_listed": false,
+    "manifest_version": 3,
+    "companion_surface": "Aside MV3 + Chrome Side Panel",
+    "ecosystem_siblings": [
+      "rig-bots-studio",
+      "rig-studio-suite"
+    ],
+    "aside_disambiguation": "Public aside.com is an external AI browser used as a target harness; rig-studios-chrome-extension is RIG's own Manifest V3 companion extension."
+  }
+}

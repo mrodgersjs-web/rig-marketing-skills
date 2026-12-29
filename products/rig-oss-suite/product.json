@@ -1,0 +1,264 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-oss-suite",
+  "name": "RIG Open-Source Governance & Developer Suite",
+  "category": "oss_authority_suite",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "live_mit_oss_plus_private_teaser",
+  "primary_url": "https://github.com/mrodgersjs-web",
+  "secondary_urls": [
+    "https://rig-os-agency-demo.vercel.app/",
+    "https://github.com/mrodgersjs-web/rigforge",
+    "https://github.com/mrodgersjs-web/proof-studio",
+    "https://github.com/mrodgersjs-web/proof-gate-action",
+    "https://github.com/mrodgersjs-web/rig-os-agency",
+    "https://github.com/mrodgersjs-web/rig-capabilities",
+    "https://github.com/mrodgersjs-web/rig-marketplace",
+    "https://github.com/mrodgersjs-web/rig-free-agent-kit"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "rigforge",
+      "proof-studio",
+      "proof-gate-action",
+      "rig-os-agency",
+      "rig-capabilities",
+      "rig-marketplace",
+      "rig-free-agent-kit",
+      "fde-portfolio",
+      "mrodgersjs-web-teammate",
+      "rig-agent-directory",
+      "patents"
+    ],
+    "private": [
+      "doneseal"
+    ]
+  },
+  "positioning": "Open-source cryptographic proof gates (rigforge, proof-studio, proof-gate-action), local multi-agent command center (rig-os-agency), capability hub (rig-capabilities), schema-checked packs (rig-marketplace), and free starter kits (rig-free-agent-kit) that prove RIG's governance engineering in public.",
+  "value_proposition": "Seven MIT-licensed public repositories demonstrating tamper-evident HMAC-SHA256 ProofPacket verification, CI release gates, a live Next.js 16 agency console demo (rig-os-agency-demo.vercel.app), a 29-tool stdio MCP capability hub, schema-validated agent packs, and a paste-ready free starter kit — serving as the technical authority and enterprise FDE funnel alongside the private flagship teaser doneseal (Not yet published) and status-only patent families RIG-DE-001, RIG-LAT-002, and RIG-PHR-003.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "free_mit_oss",
+    "checkoutEnabled": false,
+    "guarantee": null,
+    "credit_rollover": null,
+    "refund_policy": null,
+    "summary": "Free / MIT Open Source across all 7 public repositories (developer authority and B2B/FDE pipeline funnel). Private flagship build doneseal is Not yet published with commercial pricing unannounced.",
+    "tiers": [
+      {
+        "name": "MIT Open-Source Governance & Developer Suite (7 Public Repos)",
+        "price_usd": 0,
+        "billing_model": "free",
+        "status": "live_free",
+        "scope_notes": "MIT-licensed public GitHub repos provided as-is without commercial SLA.",
+        "description": "Free public access to rigforge, proof-studio, proof-gate-action, rig-os-agency, rig-capabilities, rig-marketplace, and rig-free-agent-kit."
+      },
+      {
+        "name": "doneseal (Private Flagship Teaser)",
+        "price_usd": null,
+        "billing_model": "custom_scoped",
+        "status": "unpriced_private",
+        "scope_notes": "Not yet published — private until name and README are approved; commercial pricing unannounced.",
+        "description": "Working private flagship build that blocks AI coding agents from claiming done without cryptographic proof."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "AI engineers, Forward Deployed Engineers, CTOs, Claude Code / Codex / Antigravity / MCP builders, and enterprise AI hiring or buying committees.",
+    "decision_makers": [
+      "CTO",
+      "Staff / Principal AI Engineer",
+      "Forward Deployed Engineer",
+      "VP Engineering",
+      "Enterprise AI governance buyer"
+    ],
+    "geography": "Global open-source developer community and United States enterprise buyers",
+    "company_size": "Individual builders to 1,000+ person enterprise engineering orgs",
+    "pain_points": [
+      "AI coding agents frequently claim work is done while fabricating checks or skipping verification",
+      "Multi-harness AI teams suffer duplicate skill definitions and broken MCP configs across Claude Code, Codex, Antigravity, and Aside",
+      "Enterprise buyers want public cryptographic proof of engineering rigor before engaging a Forward Deployed Engineer"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Inspect rigforge & proof-studio on GitHub",
+      "url": "https://github.com/mrodgersjs-web/rigforge",
+      "action_type": "view_repo"
+    },
+    {
+      "label": "Try rig-os-agency Live Demo",
+      "url": "https://rig-os-agency-demo.vercel.app/",
+      "action_type": "launch_app"
+    },
+    {
+      "label": "Download rig-free-agent-kit",
+      "url": "https://github.com/mrodgersjs-web/rig-free-agent-kit",
+      "action_type": "free_download"
+    },
+    {
+      "label": "Install proof-gate-action on GitHub Actions",
+      "url": "https://github.com/mrodgersjs-web/proof-gate-action",
+      "action_type": "view_repo"
+    },
+    {
+      "label": "Book Enterprise FDE Call with Mike",
+      "url": "mailto:mike@rodgersintelligence.com",
+      "action_type": "contact"
+    }
+  ],
+  "competitors": [
+    "CrewAI",
+    "AutoGen",
+    "LangGraph",
+    "LangSmith",
+    "Braintrust",
+    "CI wrappers lacking cryptographic ProofPacket verification"
+  ],
+  "channels": [
+    "GitHub Releases and GitHub Actions Marketplace (proof-gate-action)",
+    "Hacker News (Show HN) technical launches",
+    "Reddit engineering communities (r/LocalLLaMA, r/ClaudeAI)",
+    "Dev.to and technical engineering blog posts",
+    "X and LinkedIn engineering threads (drafts-only)",
+    "Lead capture via rig-free-agent-kit"
+  ],
+  "approved_claims": [
+    "Seven public MIT-licensed governance and agent-infrastructure repositories: rigforge, proof-studio, proof-gate-action, rig-os-agency, rig-capabilities, rig-marketplace, and rig-free-agent-kit.",
+    "HMAC-SHA256 ProofPacket tamper detection catching forged AI coding agent done claims via rigforge, proof-studio, and proof-gate-action.",
+    "Live Next.js 16 console demo at rig-os-agency-demo.vercel.app plus 29-tool stdio MCP capability hub in rig-capabilities.",
+    "Status-only teaser for three patent families in preparation: RIG-DE-001 (Deviation Engine), RIG-LAT-002 (3D Governance Lattice), and RIG-PHR-003 (PHRONEMA) — no enabling IP or patent claims disclosed.",
+    "Private flagship teaser doneseal is Not yet published (private until name and README are approved)."
+  ],
+  "prohibited_claims": [
+    "HARD PATENT LOCK: Disclosing enabling implementation details, technical algorithms, or patent claim language for patent families RIG-DE-001, RIG-LAT-002, or RIG-PHR-003.",
+    "Publishing private doneseal source details, launch dates, or pricing, or implying doneseal is already public.",
+    "Fabricating GitHub star counts, adoption numbers, enterprise logos, or developer testimonials."
+  ],
+  "written_exclusions": [
+    "MIT open-source repos provided as-is without commercial SLA",
+    "doneseal remains private (Not yet published) until name and README are approved",
+    "Patent families RIG-DE-001, RIG-LAT-002, and RIG-PHR-003 are status-teaser only — zero enabling IP or patent claims may be disclosed"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "no_patent_enabling_claims": true,
+    "doneseal_private_teaser_only": true,
+    "mit_license_as_is_disclosure": true,
+    "mandatory_disclosures": [
+      "HARD IP / PATENT LOCK: Patent families RIG-DE-001 (Deviation Engine), RIG-LAT-002 (3D Governance Lattice), and RIG-PHR-003 (PHRONEMA) are status-teaser only — never disclose enabling IP or patent claims.",
+      "Private flagship build doneseal is Not yet published (private until name and README are approved).",
+      "All 7 public repositories are MIT-licensed and provided as-is without commercial SLA."
+    ],
+    "rules": [
+      "NEVER draft or publish enabling technical claims or patent claim language for RIG-DE-001, RIG-LAT-002, or RIG-PHR-003.",
+      "ALWAYS keep doneseal marked strictly as private teaser / Not yet published.",
+      "NEVER invent GitHub star counts, benchmark citations, or enterprise endorsements."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "post-to-video",
+    "tesseract-motion",
+    "ai-story-shorts",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "outbound",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Every technical post, Show HN draft, or README update must pass the no_patent_enabling_claims IP guard before typed APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "mit_oss_repos": [
+      {
+        "name": "rigforge",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/rigforge",
+        "summary": "Catches AI coding agents when they say work is done but it is not (HMAC-SHA256 ProofPacket verification)."
+      },
+      {
+        "name": "proof-studio",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/proof-studio",
+        "summary": "Tamper scenarios and benchmarks that show rigforge catching forged agent results."
+      },
+      {
+        "name": "proof-gate-action",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/proof-gate-action",
+        "summary": "GitHub Action that verifies an AI agent's signed done claim before code ships."
+      },
+      {
+        "name": "rig-os-agency",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/rig-os-agency",
+        "summary": "RIG OS Agency Dashboard (Next.js 16 console; live demo at https://rig-os-agency-demo.vercel.app/)."
+      },
+      {
+        "name": "rig-capabilities",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/rig-capabilities",
+        "summary": "Canonical capability store plus 29-tool stdio MCP server across harnesses."
+      },
+      {
+        "name": "rig-marketplace",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/rig-marketplace",
+        "summary": "Agent plugin packs (rig.pack.v1) with schema-checked contracts and validator CLI."
+      },
+      {
+        "name": "rig-free-agent-kit",
+        "license": "MIT",
+        "url": "https://github.com/mrodgersjs-web/rig-free-agent-kit",
+        "summary": "Free AI-agent starter kit from Rodgers Intelligence Group: paste-ready prompts plus sample data."
+      }
+    ],
+    "private_flagship_teaser": {
+      "name": "doneseal",
+      "visibility": "private",
+      "release_status": "Not yet published",
+      "pricing_status": "unannounced_pre_release",
+      "summary": "Working build of the flagship tool blocking AI coding agents from claiming done without proof. Private until name and README are approved."
+    },
+    "patent_families_teaser": [
+      {
+        "id": "RIG-DE-001",
+        "name": "Deviation Engine",
+        "disclosure_policy": "status_only_no_enabling_claims"
+      },
+      {
+        "id": "RIG-LAT-002",
+        "name": "3D Governance Lattice",
+        "disclosure_policy": "status_only_no_enabling_claims"
+      },
+      {
+        "id": "RIG-PHR-003",
+        "name": "PHRONEMA",
+        "disclosure_policy": "status_only_no_enabling_claims"
+      }
+    ]
+  }
+}

@@ -1,0 +1,238 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "transformfit",
+  "name": "TransformFit (AI Strength Coach James)",
+  "category": "standalone_consumer_app",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "early_access_free_pro_prelaunch",
+  "primary_url": "https://transformfit.app/",
+  "secondary_urls": [
+    "https://app.transformfit.app/",
+    "https://transformfit.app/programs",
+    "https://transformfit.app/pricing",
+    "https://transformfit.app/signup",
+    "https://transformfit.app/android",
+    "https://transformfit.app/support",
+    "https://transformfit.app/privacy",
+    "https://transformfit.app/terms",
+    "https://play.google.com/store/apps/details?id=com.rigintelligence.transformfitai"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "support_email": "support@transformfitai.com"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "transformfit",
+      "transformfit-flutter",
+      "transformfit-landing"
+    ]
+  },
+  "positioning": "Meet Coach James — the adaptive, privacy-first AI strength coach that adjusts today's workout to your time and readiness, and explains every change.",
+  "value_proposition": "Built in Flutter (iOS + Android + Web) on Supabase PostgreSQL and Edge Functions (coach-chat, generate-plan) with Sign in with Apple ES256 JWT. Features Coach James across 4 selectable voices (Spark, Iron, Pulse, Edge), 20 free strength programs (Bodyweight, Dumbbells, Full gym; 15-45 min), instant zero-signup browser workout preview, and radical privacy: zero third-party ad trackers, no camera or body scans, honors GPC/DNT, JSON/CSV data export, and HeyCatch privacy-first analytics.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "free_with_planned_pro",
+    "checkoutEnabled": false,
+    "guarantee": null,
+    "credit_rollover": null,
+    "refund_policy": "No purchases are available on transformfit.app/pricing today; Early Access web app and Google Play Android build are free.",
+    "summary": "Early Access Launch Plan is Free ($0; 20 free programs, browser sample needs no card or account). Planned Pro pricing (pre-launch waitlist, checkoutEnabled: false): $12.99/month, $79.99/year, or Founding 500 Waitlist offer at $49.99 for the first year.",
+    "tiers": [
+      {
+        "name": "Launch Plan / Early Access",
+        "price_usd": 0,
+        "billing_model": "free",
+        "status": "live_free",
+        "scope_notes": "Live free on web (app.transformfit.app) and Google Play Android (com.rigintelligence.transformfitai).",
+        "description": "20 free strength programs (Bodyweight, Dumbbells, Full gym; 15-45 min) plus zero-signup browser workout preview."
+      },
+      {
+        "name": "Founding 500 Waitlist Offer (Planned)",
+        "price_usd": 49.99,
+        "billing_model": "annual",
+        "status": "planned_prelaunch",
+        "scope_notes": "First 500 waitlist members: $49.99 for the first year when Pro opens. No live purchases available today.",
+        "description": "Planned Founding 500 annual Pro access locked at $49.99 for the first year once Pro launches."
+      },
+      {
+        "name": "Pro Monthly (Planned)",
+        "price_usd": 12.99,
+        "billing_model": "monthly",
+        "status": "planned_prelaunch",
+        "scope_notes": "Planned pre-launch monthly rate. No purchases are available on transformfit.app/pricing today.",
+        "description": "Planned monthly Pro subscription for expanded adaptive strength coaching features."
+      },
+      {
+        "name": "Pro Annual (Planned)",
+        "price_usd": 79.99,
+        "billing_model": "annual",
+        "status": "planned_prelaunch",
+        "scope_notes": "Planned pre-launch annual rate. No purchases are available on transformfit.app/pricing today.",
+        "description": "Planned annual Pro subscription for expanded adaptive strength coaching features."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Busy working adults (25-50), parents, shift workers, travelers, and returning lifters wanting intelligent 15-45 minute strength coaching without influencer hype, intrusive body scans, or $200/month human trainers.",
+    "decision_makers": [
+      "Busy working adult (25-50)",
+      "Parent / shift worker lifter",
+      "Business traveler wanting hotel-gym workouts",
+      "Privacy-conscious returning lifter"
+    ],
+    "geography": "United States and global English-speaking consumer fitness market",
+    "company_size": "Individual consumer (B2C)",
+    "pain_points": [
+      "Generic workout apps ignore real-life schedule crunches when a 45-minute gym block shrinks to 20 minutes",
+      "Mainstream fitness apps demand intrusive camera body scans and embed third-party ad tracking pixels",
+      "Human online strength coaches cost $200+/month while static PDFs never explain why sets or weights change"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Begin a workout (no sign-up needed)",
+      "url": "https://transformfit.app/",
+      "action_type": "launch_app"
+    },
+    {
+      "label": "Open TransformFit Web App",
+      "url": "https://app.transformfit.app/",
+      "action_type": "launch_app"
+    },
+    {
+      "label": "Get TransformFit on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.rigintelligence.transformfitai",
+      "action_type": "free_download"
+    },
+    {
+      "label": "Join Founding 500 Waitlist ($49.99 first year planned)",
+      "url": "https://transformfit.app/pricing",
+      "action_type": "waitlist"
+    }
+  ],
+  "competitors": [
+    "Fitbod",
+    "Strong",
+    "Hevy",
+    "Zing Coach",
+    "Future",
+    "Ladder",
+    "Nike Training Club",
+    "ChatGPT workout prompts"
+  ],
+  "channels": [
+    "Google Play ASO (com.rigintelligence.transformfitai)",
+    "Programmatic fitness SEO across 20 free strength program pages",
+    "Organic Reddit, YouTube, Instagram, and TikTok demos of Coach James's 4 voices",
+    "Founding 500 waitlist referral loop",
+    "Product Hunt launch and privacy-respecting podcast sponsorships"
+  ],
+  "approved_claims": [
+    "TransformFit is published by Rodgers Intelligence Group in Denver, Colorado.",
+    "Meet Coach James across 4 selectable coaching voices: Spark (encourages), Iron (looks at numbers), Pulse (challenges), and Edge (keeps it calm).",
+    "20 free strength programs covering Bodyweight, Dumbbells, and Full gym in 15-45 minute sessions, plus zero-signup browser preview.",
+    "Privacy-first architecture: zero third-party ad trackers, no camera or body scans, honors GPC/DNT, JSON/CSV data export, and HeyCatch privacy-first analytics.",
+    "Free early access live on Web and Google Play Android; Pro planned at $12.99/mo or $79.99/yr with Founding 500 waitlist at $49.99 for the first year (no purchases available today)."
+  ],
+  "prohibited_claims": [
+    "Providing medical advice, medical diagnosis, injury rehabilitation prescriptions, or promising guaranteed physique or weight-loss results.",
+    "Proposing or installing any third-party ad tracker or retargeting pixel on transformfit.app (direct privacy policy violation).",
+    "Claiming Pro paid checkout is live today or fabricating an unverified iOS App Store download URL.",
+    "Fabricating user testimonials, app ratings, or before-and-after transformation photos."
+  ],
+  "written_exclusions": [
+    "Not medical advice, not a diagnosis, and not a promise of results",
+    "Zero third-party ad trackers or retargeting pixels on transformfit.app",
+    "No camera or body scans",
+    "No live Pro purchases currently available on transformfit.app/pricing"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "allow_third_party_ad_pixels": false,
+    "zero_third_party_ad_trackers": true,
+    "non_medical_disclaimer_required": true,
+    "gpc_dnt_honored": true,
+    "no_camera_body_scans": true,
+    "prelaunch_pro_pricing_disclosure": true,
+    "mandatory_disclosures": [
+      "TransformFit is not medical advice, not a diagnosis, and not a promise of results.",
+      "Privacy lock: zero third-party ad trackers, no third-party ad pixels on transformfit.app, honors GPC/DNT, and no camera or body scans.",
+      "Pre-launch pricing notice: Early Access web and Android are free; Pro ($12.99/mo, $79.99/yr, Founding 500 $49.99 first year) is planned and no purchases are available on transformfit.app/pricing today."
+    ],
+    "rules": [
+      "NEVER propose or embed third-party ad pixels, retargeting scripts, or cross-site ad trackers on transformfit.app.",
+      "ALWAYS include the non-medical disclaimer (not medical advice, not a diagnosis, and not a promise of results).",
+      "NEVER imply Pro billing is currently live or invent an unverified Apple App Store URL.",
+      "Keep all marketing analytics aligned with GPC/DNT and HeyCatch privacy-first standards."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "ugc-video",
+    "ugc-studio",
+    "ai-story-shorts",
+    "post-to-video",
+    "static-ads",
+    "ai-ad-studio",
+    "ad-spy",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Hard block on any third-party ad pixel or tracker proposal for transformfit.app.",
+      "Hold any paid UGC or image-render spend until typed APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "coach_persona": "Coach James",
+    "voices": [
+      {
+        "name": "Spark",
+        "style": "encourages"
+      },
+      {
+        "name": "Iron",
+        "style": "looks at numbers"
+      },
+      {
+        "name": "Pulse",
+        "style": "challenges"
+      },
+      {
+        "name": "Edge",
+        "style": "keeps it calm"
+      }
+    ],
+    "free_program_count": 20,
+    "program_equipment": [
+      "Bodyweight",
+      "Dumbbells",
+      "Full gym"
+    ],
+    "session_duration_minutes": "15-45",
+    "platforms": {
+      "web": "https://app.transformfit.app/",
+      "android_play_id": "com.rigintelligence.transformfitai",
+      "ios_app_store_live": false
+    },
+    "privacy_analytics": "HeyCatch privacy-first analytics (honors GPC/DNT; zero third-party ad trackers; JSON/CSV export)"
+  }
+}

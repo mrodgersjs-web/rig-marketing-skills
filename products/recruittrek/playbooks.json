@@ -1,0 +1,406 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "recruittrek",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "ai-seo-tool",
+    "seo",
+    "ai-search",
+    "ad-spy",
+    "static-ads",
+    "ai-ad-studio",
+    "google-ads",
+    "ai-ad-manager",
+    "ugc-video",
+    "outbound"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "recruittrek-coppa-parents-only-no-under-13",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "COPPA hard lock: Target adult parents/guardians (18+) and coaches only; never target minors under 13 or collect personal data from children under 13.",
+      "forbidden_patterns": [
+        "kids under 13 sign up now",
+        "middle schoolers create your own account"
+      ],
+      "required_disclosures": [
+        "Adults (parents/guardians 18+) manage accounts and purchases; RecruitTrek does not collect private data from children under 13 (COPPA)."
+      ]
+    },
+    {
+      "id": "recruittrek-non-ncaa-affiliation",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Explicitly disclose non-affiliation with the NCAA, NAIA, NJCAA, or any college or university.",
+      "forbidden_patterns": [
+        "official ncaa partner",
+        "endorsed by the ncaa"
+      ],
+      "required_disclosures": [
+        "Not affiliated with, endorsed by, or sponsored by the NCAA, NAIA, NJCAA, or any college or university."
+      ]
+    },
+    {
+      "id": "recruittrek-zero-scholarship-or-roster-guarantee",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never promise scholarships, D1 offers, coach replies, admissions, roster spots, playing time, or NIL income; state educational-only status (not legal advice or agent representation).",
+      "forbidden_patterns": [
+        "guaranteed d1 scholarship",
+        "guaranteed coach replies"
+      ],
+      "required_disclosures": [
+        "No coach reply, admission, roster place, playing time, income, or scholarship is guaranteed. Educational information only — not legal advice or athletic representation."
+      ]
+    },
+    {
+      "id": "recruittrek-checkout-disabled-prelaunch",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Store checkoutEnabled is currently false pending buyer PDF release authorization; prioritize free PDF lead magnets and hold live Buy Now checkout spend until checkoutEnabled flips true.",
+      "forbidden_patterns": [
+        "instant checkout open right now"
+      ],
+      "required_disclosures": [
+        "Pre-checkout catalog preview (checkoutEnabled: false pending buyer PDF release authorization); free guides available now."
+      ]
+    },
+    {
+      "id": "recruittrek-camp-finder-autorenew-disclosure",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Whenever promoting the standalone $39/year Football Camp Finder, explicitly disclose annual auto-renewal and no free trial (and distinguish it from non-renewing 12-month bundled access).",
+      "forbidden_patterns": [
+        "free trial for camp finder"
+      ],
+      "required_disclosures": [
+        "Standalone Football Camp Finder ($39/year) renews automatically each year until canceled with no free trial."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Keep send_executed: false and hold all CMS publishing, coach emails, and ad mutations for typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "bypass coppa review"
+      ],
+      "required_disclosures": [
+        "Drafts only until human approval."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "seasonal-9-sport-bylaw-seo-clusters",
+      "name": "Seasonal 8-Core-Sport + College Flag Football Bylaw SEO Clusters",
+      "objective": "Capture high-intent parent search queries around NCAA recruiting calendars, girls' college flag football, transfer portal rules, and NIL education, funneling readers to free PDF lead magnets.",
+      "goal_keywords": [
+        "seo",
+        "ai-search",
+        "ncaa-calendar",
+        "flag-football",
+        "nil",
+        "transfer-portal",
+        "seasonal"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "Parents/guardians (18+) and high school coaches searching seasonal recruiting rules and calendars",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing seasonal recruiting SEO guides requires compliance review of all 5 RecruitTrek disclosures and typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "seasonal",
+        "primary_cta": "Read Free Protect College Sports Act of 2026 PDF — https://www.recruittrek.com/guides",
+        "deliverables": [
+          "nine-sport-seasonal-keyword-map.md",
+          "flag-football-and-calendar-article-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic parent downloads of Protect College Sports Act of 2026 PDF and Free NCAA D1 Other Sports Calendar PDF",
+          "Zero compliance omissions across published sport pages"
+        ],
+        "steps": [
+          "Map seasonal recruiting calendar and girls' flag football search demand via ai-seo-tool and ai-search.",
+          "Draft bylaw-cited parent guides embedding non-NCAA affiliation, zero-guarantee, educational-only, and COPPA adult-buyer disclosures.",
+          "Hold CMS publication for human legal/editorial review and typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "recruittrek-coppa-parents-only-no-under-13",
+        "recruittrek-non-ncaa-affiliation",
+        "recruittrek-zero-scholarship-or-roster-guarantee",
+        "recruittrek-checkout-disabled-prelaunch",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "recruittrek-vs-ncsa-bundle-cro",
+      "name": "RecruitTrek $49/$59 Bundles vs High-Ticket Agencies CRO & Ad Teardown",
+      "objective": "Audit NCSA and SportsRecruits messaging via read-only ad-spy and draft transparent parent comparison pages and pre-launch static creatives highlighting bylaw-cited education without $2,000+ agency upsells.",
+      "goal_keywords": [
+        "cro",
+        "ncsa",
+        "bundles",
+        "comparison",
+        "ad-spy",
+        "static-ads",
+        "parents"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ad-spy",
+        "static-ads",
+        "ai-ad-studio"
+      ],
+      "recommended_bot": "grokobot-cro",
+      "themes": [
+        "Ads",
+        "Creative"
+      ],
+      "icp_segment": "Sports parents comparing $49/$59 transparent playbooks against $1,000-$4,000+ recruiting services",
+      "channels": [
+        "website-landing-pages",
+        "paid-social-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Generates competitor teardowns and dry-run static creative drafts only; live ad launches stay blocked while checkoutEnabled is false."
+      },
+      "campaign_template": {
+        "cadence": "on-demand",
+        "primary_cta": "Preview Sport Playbooks & Bundles (Pre-Checkout) — https://www.recruittrek.com/store",
+        "deliverables": [
+          "agency-comparison-teardown.md",
+          "parent-focused-static-ad-drafts.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Comparison-page engagement and free guide download conversion",
+          "100% compliance pass on auto-renewal and non-affiliation disclosures"
+        ],
+        "steps": [
+          "Audit competitor recruiting-service ad claims and landing pages via ad-spy (read-only).",
+          "Draft honest comparison copy and dry-run layered static creatives strictly targeting adult parents (18+).",
+          "Include standalone $39/year Camp Finder auto-renewal disclosure and pre-checkout status."
+        ]
+      },
+      "compliance_check_ids": [
+        "recruittrek-coppa-parents-only-no-under-13",
+        "recruittrek-non-ncaa-affiliation",
+        "recruittrek-zero-scholarship-or-roster-guarantee",
+        "recruittrek-checkout-disabled-prelaunch",
+        "recruittrek-camp-finder-autorenew-disclosure",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "adult-parent-launch-ready-paid-search-social",
+      "name": "Adult Parent-Only Pre-Launch Paid Ads (Held Pending checkoutEnabled)",
+      "objective": "Prepare compliant Google Search and Meta ad structures strictly targeting 18+ parents and coaches, starting with free PDF lead magnets and holding direct-checkout spend until checkoutEnabled flips true.",
+      "goal_keywords": [
+        "ads",
+        "google-ads",
+        "meta",
+        "parents",
+        "lead-magnet",
+        "launch"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "google-ads",
+        "ai-ad-manager"
+      ],
+      "recommended_bot": "grokobot-ads",
+      "themes": [
+        "Ads",
+        "Analytics"
+      ],
+      "icp_segment": "Adult parents (18+) and high school/club coaches searching recruiting timelines",
+      "channels": [
+        "paid-search",
+        "paid-social-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "mutate",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Paid search/social account mutations require COPPA 18+ audience verification, checkoutEnabled check, and typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "seasonal",
+        "primary_cta": "Explore College Flag Football & Free Calendar PDF — https://www.recruittrek.com/emerging-sports/college-flag-football",
+        "deliverables": [
+          "parent-18plus-audience-spec.json",
+          "validate-only-search-ads.json",
+          "staged-meta-lead-magnet-draft.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Cost per parent PDF download once approved",
+          "Zero minor-targeting or guarantee-language policy flags"
+        ],
+        "steps": [
+          "Configure validateOnly search keywords and 18+ parent-only Meta audience parameters with write locks OFF.",
+          "Route pre-checkout traffic strictly to free PDF lead magnets until checkoutEnabled is verified true.",
+          "Hold all campaign mutations and spend for compliance review and typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "recruittrek-coppa-parents-only-no-under-13",
+        "recruittrek-non-ncaa-affiliation",
+        "recruittrek-zero-scholarship-or-roster-guarantee",
+        "recruittrek-checkout-disabled-prelaunch",
+        "recruittrek-camp-finder-autorenew-disclosure",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "high-school-club-coach-resource-outreach",
+      "name": "High School & Club Coach Family-Resource Partnership Outreach",
+      "objective": "Introduce high school and club coaches to the free Protect College Sports Act of 2026 PDF and Free NCAA D1 Other Sports Calendar PDF to share with parents.",
+      "goal_keywords": [
+        "outbound",
+        "coaches",
+        "partnerships",
+        "high-school",
+        "club",
+        "free-pdf"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "outbound"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound"
+      ],
+      "icp_segment": "High school athletic directors, head coaches, and club directors across 9 sports",
+      "channels": [
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "send",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Coach outreach emails remain dormant drafts until compliance check and typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "seasonal",
+        "primary_cta": "Read Free Protect College Sports Act of 2026 PDF — https://www.recruittrek.com/guides",
+        "deliverables": [
+          "coach-outreach-drafts.md",
+          "parent-handout-summary.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Coach replies requesting free parent calendar and rule-update PDFs",
+          "Zero scholarship-guarantee or NCAA-affiliation errors"
+        ],
+        "steps": [
+          "Draft coach-to-parent educational outreach sharing the free no-sign-in PDFs.",
+          "Embed all required non-affiliation, zero-guarantee, educational-only, and COPPA adult-account notices.",
+          "Hold outbound sends in Gate-D queue until typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "recruittrek-coppa-parents-only-no-under-13",
+        "recruittrek-non-ncaa-affiliation",
+        "recruittrek-zero-scholarship-or-roster-guarantee",
+        "recruittrek-checkout-disabled-prelaunch",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

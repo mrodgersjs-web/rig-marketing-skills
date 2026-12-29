@@ -1,0 +1,179 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-career-services",
+  "name": "RIG Career Services (Job Search OS)",
+  "category": "commercial_service",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/industry?i=career-services",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "james-job-launch-toolkit"
+    ],
+    "private": [
+      "job-search-os",
+      "rig-jobsearch-strategy"
+    ]
+  },
+  "positioning": "Turn real work history into verified role evidence, tailored resumes, and disciplined interview prep — without spam-applying.",
+  "value_proposition": "Applies RIG's record-and-evidence discipline to career transitions: maps verified accomplishments to target job requirements, flags missing role examples before submission, and structures focused interview drills for individual candidates, career coaches, and workforce training cohorts.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms cohort workflow passed.",
+    "summary": "Proposed USD (vertical slug career-services): Personal $29 (Job search kit), Firm $450 (Interview practice group, 2 weeks), Partner $2,500 (Career growth pilot / training cohort workflow, 30 days). Exclusion: Application submission or job guarantee.",
+    "tiers": [
+      {
+        "name": "Personal — Job search kit",
+        "price_usd": 29,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD. Exclusion: Application submission or job guarantee.",
+        "description": "Role-evidence inventory worksheet, missing-example checklist, tailored resume draft guide, and interview prep sheet."
+      },
+      {
+        "name": "Firm — Interview practice group",
+        "price_usd": 450,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One group, 2 weeks. 100% credit toward Partner within 60 days. Exclusion: Application submission or job guarantee.",
+        "description": "Structured 2-week interview practice queue with career coach review checkpoints and verified example drills."
+      },
+      {
+        "name": "Partner — Career growth pilot",
+        "price_usd": 2500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot. Guarantee: No receipt, no invoice. Exclusion: Application submission or job guarantee.",
+        "description": "30-day cohort career-prep workflow handoff for career coaches and workforce training programs with signed acceptance receipt."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Mid-to-senior operations, technology, and business professionals in career transition, plus career coaches and workforce training cohorts (Firm and Partner tiers).",
+    "decision_makers": [
+      "Mid-to-senior job seeker",
+      "Career coach",
+      "HR advisory partner",
+      "Workforce training program director"
+    ],
+    "geography": "Denver, Colorado and United States",
+    "company_size": "Individual candidates and 1-50 person coaching/training organizations",
+    "required_client_roles": [
+      "Career coach (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "AI auto-apply spam tools flood recruiters with generic resumes while candidates still fail structured interviews",
+      "Candidates enter interviews without concrete verified examples mapped to the hiring rubric",
+      "Career coaches struggle to keep cohort resume reviews and mock-interview feedback consistent"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Book a 15-minute intro",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Get Job Search Kit",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    },
+    {
+      "label": "Start Guided Trial",
+      "url": "https://www.rodgersintelligence.com/contact?door=trial",
+      "action_type": "guided_trial"
+    }
+  ],
+  "competitors": [
+    "Teal",
+    "Careerflow",
+    "Jobscan",
+    "Executive resume writers",
+    "Traditional career coaches"
+  ],
+  "channels": [
+    "LinkedIn organic content",
+    "SEO (evidence-based resume prep and operations interview prep)",
+    "Partnerships with career coaches and HR advisors (Loehr Impact Ventures)",
+    "Email lead magnets (drafts-only)"
+  ],
+  "approved_claims": [
+    "Evidence-backed resume tailoring and structured interview preparation grounded in real verified work history.",
+    "Flags missing role examples before submission so candidates prepare concrete stories instead of spam-applying.",
+    "Proposed USD tiers: $29 Personal, $450 Firm (2-week interview practice group), $2,500 Partner (30-day cohort workflow).",
+    "Explicit written exclusion: no automated application submission and no job guarantee."
+  ],
+  "prohibited_claims": [
+    "Guaranteeing job offers, interviews, placement rates, or salary increases.",
+    "Claiming bots automatically submit job applications on the candidate's behalf.",
+    "Fabricating candidate testimonials, offer screenshots, or placement statistics."
+  ],
+  "written_exclusions": [
+    "Application submission or job guarantee"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "no_job_guarantee": true,
+    "no_auto_apply_claim": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Written exclusion: Application submission or job guarantee.",
+      "Proposed USD ($29 Personal / $450 Firm / $2,500 Partner); design preview.",
+      "Sample record Interview · Operations (Missing example -> Example attached) is a Demonstration, not a client result."
+    ],
+    "rules": [
+      "Never guarantee employment outcomes, interview volume, or compensation.",
+      "Never promote automated mass job-application submission.",
+      "Keep all candidate coaching materials strictly distinct from private personal repositories."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "post-to-video",
+    "outbound",
+    "ai-crm",
+    "static-ads",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "All coach partnership outreach and candidate nurture drafts require compliance review for the Application submission or job guarantee exclusion."
+    ]
+  },
+  "metadata": {
+    "vertical_slug": "career-services",
+    "public_toolkit_repo": "james-job-launch-toolkit"
+  }
+}

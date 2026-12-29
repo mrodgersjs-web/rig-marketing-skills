@@ -1,0 +1,254 @@
+{
+  "schema_version": "1.0.0",
+  "organization": "Rodgers Intelligence Group LLC",
+  "exclusions": [
+    {
+      "slug": "craft-anything",
+      "repo": "mrodgersjs-web/craft-anything",
+      "category": "third_party_fork",
+      "severity": "third_party_ip",
+      "reason": "Upstream OSS fork of storytold/craft-anything (MIT/Apache-2.0); clean-room Rust reverse-engineering engine built by ArtCraft/storytold and installed internally as /craftanything in Aside and AgentsRoom. Not a RIG product for sale.",
+      "never_market": true
+    },
+    {
+      "slug": "bench-rig",
+      "repo": "mrodgersjs-web/bench-rig",
+      "category": "third_party_mirror",
+      "severity": "third_party_ip",
+      "reason": "Private mirror of third-party open-source peptide tracker (benchpep.vercel.app, owned by github.com/ArunNGun). Not a RIG product.",
+      "never_market": true
+    },
+    {
+      "slug": "marketing-skills",
+      "repo": "mrodgersjs-web/marketing-skills",
+      "category": "repo_collision_unrelated_fork",
+      "severity": "third_party_ip",
+      "reason": "Existing public fork of kostja94/marketing-skills (unrelated upstream). Hard collision guard — never overwrite or market as a RIG SKU.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-codex-teams",
+      "repo": "mrodgersjs-web/rig-codex-teams",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG Codex Teams and Grokobot execution runner — internal orchestration machinery, not an external commercial SKU.",
+      "never_market": true
+    },
+    {
+      "slug": "Autonomous-Company",
+      "repo": "mrodgersjs-web/Autonomous-Company",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Private RIG fork of MaxMiksa/Autonomous-Company (MIT) with internal harness adapters — internal orchestration infrastructure.",
+      "never_market": true
+    },
+    {
+      "slug": "bmad-estate",
+      "repo": "mrodgersjs-web/bmad-estate",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG BMAD Estate module and verification checks — engineering governance tooling, not a standalone marketed product.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-gtm-factory",
+      "repo": "mrodgersjs-web/rig-gtm-factory",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG GTM execution factory (researched brief in, gated draft held for approval) — internal marketing machinery.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-clients-factory",
+      "repo": "mrodgersjs-web/rig-clients-factory",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG client operations factory — internal delivery machinery, not a separately marketed SKU.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-instagram-factory",
+      "repo": "mrodgersjs-web/rig-instagram-factory",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG Instagram drafting factory — internal marketing machinery.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-intel-factory",
+      "repo": "mrodgersjs-web/rig-intel-factory",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG intelligence gathering factory — internal operations machinery.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-icm-factory",
+      "repo": "mrodgersjs-web/rig-icm-factory",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG ICM factory — internal operations machinery.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-memory-os",
+      "repo": "mrodgersjs-web/rig-memory-os",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG agent memory operating system — internal platform infrastructure.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-mcp-gateway",
+      "repo": "mrodgersjs-web/rig-mcp-gateway",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG MCP gateway — internal platform infrastructure.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-os-build",
+      "repo": "mrodgersjs-web/rig-os-build",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG OS build harness — internal engineering infrastructure.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-product-os",
+      "repo": "mrodgersjs-web/rig-product-os",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal RIG product management OS — internal workspace, not a standalone marketed SKU.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-skills",
+      "repo": "mrodgersjs-web/rig-skills",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Private internal skill catalog (33 specialized RIG agent skills) — internal harness workspace.",
+      "never_market": true
+    },
+    {
+      "slug": "autark-*",
+      "repo": "mrodgersjs-web/autark-*",
+      "category": "internal_infra",
+      "severity": "internal_infra",
+      "reason": "Internal Autark agent team workspaces — internal execution workspaces, not public commercial SKUs.",
+      "never_market": true
+    },
+    {
+      "slug": "jacob-film-studio",
+      "repo": "mrodgersjs-web/jacob-film-studio",
+      "category": "minor_athlete_family_pii",
+      "severity": "hard_privacy_pii",
+      "reason": "HARD PRIVACY / PII BOUNDARY: Private minor-athlete family repository. Strictly forbidden from any marketing reference, copy, prompt, or campaign.",
+      "never_market": true
+    },
+    {
+      "slug": "jacob-x-studio",
+      "repo": "mrodgersjs-web/jacob-x-studio",
+      "category": "minor_athlete_family_pii",
+      "severity": "hard_privacy_pii",
+      "reason": "HARD PRIVACY / PII BOUNDARY: Private minor-athlete family repository. Strictly forbidden from any marketing reference, copy, prompt, or campaign.",
+      "never_market": true
+    },
+    {
+      "slug": "jacob-x-weekly",
+      "repo": "mrodgersjs-web/jacob-x-weekly",
+      "category": "minor_athlete_family_pii",
+      "severity": "hard_privacy_pii",
+      "reason": "HARD PRIVACY / PII BOUNDARY: Private minor-athlete family repository. Strictly forbidden from any marketing reference, copy, prompt, or campaign.",
+      "never_market": true
+    },
+    {
+      "slug": "alex-recruiting-rebuilt",
+      "repo": "mrodgersjs-web/alex-recruiting-rebuilt",
+      "category": "minor_athlete_family_pii",
+      "severity": "hard_privacy_pii",
+      "reason": "HARD PRIVACY / PII BOUNDARY: Private minor-athlete family recruiting repository. Strictly forbidden from any marketing reference, copy, prompt, or campaign.",
+      "never_market": true
+    },
+    {
+      "slug": "traject-jen-rodgers",
+      "repo": "mrodgersjs-web/traject-jen-rodgers",
+      "category": "personal_family_partner",
+      "severity": "personal_partner",
+      "reason": "Private personal/family repository — strictly non-commercial and excluded from RIG marketing.",
+      "never_market": true
+    },
+    {
+      "slug": "james-job-launch",
+      "repo": "mrodgersjs-web/james-job-launch",
+      "category": "personal_family_partner",
+      "severity": "personal_partner",
+      "reason": "Private personal career repository — distinct from public james-job-launch-toolkit and commercial rig-career-services.",
+      "never_market": true
+    },
+    {
+      "slug": "loehr-hr-group",
+      "repo": "mrodgersjs-web/loehr-hr-group",
+      "category": "personal_family_partner",
+      "severity": "personal_partner",
+      "reason": "Separate partner-entity (Loehr Impact Ventures advisory) private repository — not sold by Rodgers Intelligence Group LLC.",
+      "never_market": true
+    },
+    {
+      "slug": "home-assistant-big-birch",
+      "repo": "mrodgersjs-web/home-assistant-big-birch",
+      "category": "personal_family_partner",
+      "severity": "personal_partner",
+      "reason": "Personal smart-home configuration repository — strictly non-commercial.",
+      "never_market": true
+    },
+    {
+      "slug": "zelda-blood",
+      "repo": "mrodgersjs-web/zelda-blood",
+      "category": "hobby_demo_unbuilt",
+      "severity": "hobby_unbuilt",
+      "reason": "Clean-room Blood/WASM technical game demo — non-commercial showcase.",
+      "never_market": true
+    },
+    {
+      "slug": "ocarina-blood",
+      "repo": "mrodgersjs-web/ocarina-blood",
+      "category": "hobby_demo_unbuilt",
+      "severity": "hobby_unbuilt",
+      "reason": "Clean-room Blood/WASM technical game demo — non-commercial showcase.",
+      "never_market": true
+    },
+    {
+      "slug": "birch-rig-boots",
+      "repo": "mrodgersjs-web/birch-rig-boots",
+      "category": "hobby_demo_unbuilt",
+      "severity": "hobby_unbuilt",
+      "reason": "Unimplemented concept repository — not a live or commercial product.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-academy",
+      "repo": "mrodgersjs-web/rig-academy",
+      "category": "unverified_empty_repo",
+      "severity": "unverified_empty",
+      "reason": "Private repository with empty description and no public web page on rodgersintelligence.com. Excluded until formally launched and priced.",
+      "never_market": true
+    },
+    {
+      "slug": "grokbot-academy",
+      "repo": "mrodgersjs-web/grokbot-academy",
+      "category": "unverified_empty_repo",
+      "severity": "unverified_empty",
+      "reason": "Private repository with empty description and no public web page on rodgersintelligence.com. Excluded until formally launched and priced.",
+      "never_market": true
+    },
+    {
+      "slug": "rig-community-skool",
+      "repo": "mrodgersjs-web/rig-community-skool",
+      "category": "unverified_empty_repo",
+      "severity": "unverified_empty",
+      "reason": "Private repository with empty description and no public web page on rodgersintelligence.com. Excluded until formally launched and priced.",
+      "never_market": true
+    }
+  ]
+}

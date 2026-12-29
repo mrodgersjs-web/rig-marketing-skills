@@ -1,0 +1,353 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rungaroo",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "ai-seo-tool",
+    "seo",
+    "ai-search",
+    "post-to-video",
+    "tesseract-motion",
+    "ai-story-shorts",
+    "analytics-dashboard"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "rungaroo-loehr-impact-ventures-trademark",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Always attribute Rungaroo™ trademark and publisher ownership exclusively to Loehr Impact Ventures LLC.",
+      "forbidden_patterns": [
+        "rungaroo is a trademark of rodgers intelligence"
+      ],
+      "required_disclosures": [
+        "Rungaroo™ is a trademark of Loehr Impact Ventures LLC."
+      ]
+    },
+    {
+      "id": "rungaroo-free-zero-usd-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Communicate accurately that Rungaroo is a 100% free ($0 USD) browser PWA with no app-store purchase or subscription required.",
+      "forbidden_patterns": [
+        "paid monthly word game subscription",
+        "download from the app store to play"
+      ],
+      "required_disclosures": [
+        "Free ($0 USD) browser PWA — no download required."
+      ]
+    },
+    {
+      "id": "rungaroo-kids-mode-safe-copy",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Promote Kids mode strictly to adult parents, families, and classroom teachers with zero child PII collection and zero fabricated player counts.",
+      "forbidden_patterns": [
+        "millions of daily players"
+      ],
+      "required_disclosures": [
+        "Kids mode copy is directed to parents, families, and teachers."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Keep send_executed: false and hold CMS publishing or paid animated-short renders until explicit typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "auto-post to reddit"
+      ],
+      "required_disclosures": [
+        "Drafts only until human approval."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "daily-word-ladder-and-kids-seo",
+      "name": "Daily Word Ladder, Kids Mode & 2-Player Co-Op Consumer SEO",
+      "objective": "Capture evergreen puzzle searches (free daily word ladder game, word games for kids online, two player word puzzle) and AI-search recommendations for alternatives to Wordle and Weaver.",
+      "goal_keywords": [
+        "seo",
+        "ai-search",
+        "word-ladder",
+        "wordle",
+        "kids-mode",
+        "two-player",
+        "puzzle"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "Daily word-puzzle fans, parents, and classroom teachers searching for free browser word games",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing consumer puzzle pages or classroom guides requires human review and typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Play Today's Daily Ladder Free — https://www.rungaroo.com/",
+        "deliverables": [
+          "puzzle-keyword-clusters.md",
+          "word-ladder-and-teacher-guide-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic daily game starts on rungaroo.com",
+          "Kids mode and Pass the Ladder entry sessions from search"
+        ],
+        "steps": [
+          "Audit puzzle search gaps and AI-assistant daily word game recommendations via ai-seo-tool and ai-search.",
+          "Draft SEO guides for Classic, Kids (parent/teacher framed), and Pass the Ladder modes with Loehr Impact Ventures LLC attribution.",
+          "Hold CMS publication for typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "rungaroo-loehr-impact-ventures-trademark",
+        "rungaroo-free-zero-usd-only",
+        "rungaroo-kids-mode-safe-copy",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "viral-share-card-motion-videos",
+      "name": "Pass the Ladder & Daily Rung Motion-Graphic Social Shorts",
+      "objective": "Create fast, shareable local motion-graphic videos demonstrating one-letter ladder climbs and Pass the Ladder co-op challenges for X, Threads, Instagram, and Reddit.",
+      "goal_keywords": [
+        "video",
+        "social",
+        "viral",
+        "pass-the-ladder",
+        "motion",
+        "share-card"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video",
+        "tesseract-motion"
+      ],
+      "recommended_bot": "grokobot-social",
+      "themes": [
+        "Video",
+        "Social",
+        "Creative"
+      ],
+      "icp_segment": "Daily Wordle/Connections sharers and friend groups on social platforms",
+      "channels": [
+        "x-drafts-only",
+        "instagram-drafts-only",
+        "reddit-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "100% local post-to-video and tesseract-motion renders create draft video files with zero external posting."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Start Pass the Ladder 2-Player Co-Op — https://play.rungaroo.com/",
+        "deliverables": [
+          "word-ladder-reveal-script.md",
+          "rungaroo-motion-draft.mp4",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Share-card click-through rate and ?ref= friend challenge starts",
+          "Pass the Ladder 2-player session launches"
+        ],
+        "steps": [
+          "Script a 20-second visual climb from start word to target word showcasing one-letter rung transitions.",
+          "Render local motion graphics via post-to-video and tesseract-motion with Loehr Impact Ventures LLC attribution.",
+          "Deliver draft MP4 and platform captions for human posting approval."
+        ]
+      },
+      "compliance_check_ids": [
+        "rungaroo-loehr-impact-ventures-trademark",
+        "rungaroo-free-zero-usd-only",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "word-etymology-animated-story-shorts",
+      "name": "Word-Ladder Story Shorts for Puzzle & Teacher Communities",
+      "objective": "Turn surprising English word-ladder paths and Lewis Carroll word-puzzle history into playful animated shorts driving organic discovery of Rungaroo.",
+      "goal_keywords": [
+        "content",
+        "shorts",
+        "animated",
+        "story",
+        "teachers",
+        "families"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-story-shorts"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "Video",
+        "Content"
+      ],
+      "icp_segment": "Word-game enthusiasts, families, and English teachers on YouTube Shorts and Pinterest",
+      "channels": [
+        "youtube-shorts-drafts-only",
+        "pinterest-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "spend",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Paid animated short rendering (~$9-$10 per 35s clip) requires cost disclosure and explicit typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "on-demand",
+        "primary_cta": "Play Today's Daily Ladder Free — https://www.rungaroo.com/",
+        "deliverables": [
+          "word-ladder-story-script.md",
+          "cost-disclosure-and-storyboard.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic video views and direct visits to rungaroo.com",
+          "Teacher and parent shares of Kids mode"
+        ],
+        "steps": [
+          "Write a fact-checked 35-second story script connecting classic word ladders to Rungaroo's free browser modes.",
+          "Run ai-story-shorts in dry-run storyboard mode with explicit render cost disclosure.",
+          "Hold paid generation and publishing until typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "rungaroo-loehr-impact-ventures-trademark",
+        "rungaroo-free-zero-usd-only",
+        "rungaroo-kids-mode-safe-copy",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "viral-loop-and-streak-retention-analytics",
+      "name": "Viral Share-Card (?ref=) & Streak Retention Analytics",
+      "objective": "Analyze GA4, Microsoft Clarity, and Cloudflare Insights funnel data to optimize viral K-factor from WhatsApp share cards, ?ref= links, and 60-day Archive streaks.",
+      "goal_keywords": [
+        "analytics",
+        "cro",
+        "viral-loop",
+        "retention",
+        "streaks",
+        "referral"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "analytics-dashboard"
+      ],
+      "recommended_bot": "grokobot-analytics",
+      "themes": [
+        "Analytics",
+        "Product"
+      ],
+      "icp_segment": "Loehr Impact Ventures LLC product team optimizing viral share conversion and daily streak retention",
+      "channels": [
+        "analytics-warehouse"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "read",
+        "default_execution_mode": "read",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Read-only warehouse analytics and CRO draft generation with zero external mutations."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Play Today's Daily Ladder Free — https://www.rungaroo.com/",
+        "deliverables": [
+          "viral-k-factor-scorecard.md",
+          "streak-and-mode-retention.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Share-card tap rate per completed ladder and ?ref= invite acceptance rate",
+          "Day-7 streak retention across Classic, Kids, and Pass the Ladder"
+        ],
+        "steps": [
+          "Query read-only GA4, Clarity, and referral metrics via analytics-dashboard.",
+          "Compare share conversion across WhatsApp, X, Reddit, and Pass the Ladder invite links.",
+          "Produce weekly CRO optimization drafts for human review."
+        ]
+      },
+      "compliance_check_ids": [
+        "rungaroo-loehr-impact-ventures-trademark",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

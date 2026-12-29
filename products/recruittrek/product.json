@@ -1,0 +1,291 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "recruittrek",
+  "name": "RecruitTrek",
+  "category": "standalone_consumer_product",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "pre_checkout_launch",
+  "primary_url": "https://www.recruittrek.com/",
+  "secondary_urls": [
+    "https://www.recruittrek.com/store",
+    "https://www.recruittrek.com/guides",
+    "https://www.recruittrek.com/emerging-sports/college-flag-football",
+    "https://www.recruittrek.com/transfer-portal",
+    "https://www.recruittrek.com/about",
+    "https://www.recruittrek.com/support",
+    "https://www.recruittrek.com/legal/terms",
+    "https://www.recruittrek.com/legal/privacy"
+  ],
+  "contacts": {
+    "support_email": "support@recruittrek.com",
+    "email": "mike@rodgersintelligence.com"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "RecruitTrek",
+      "james-ontology-kb"
+    ]
+  },
+  "positioning": "Rules-first, bylaw-cited college athletic recruiting playbooks, highlight-reel guides, and camp finder for student-athletes and families.",
+  "value_proposition": "Practical, hype-free athletic recruiting education owned and operated by Rodgers Intelligence Group LLC (content finalized with James Loehr). Covers 8 core sports plus College Flag Football (NCAA Emerging Sport) and all-sports NIL, Social Media, and Transfer Portal guides. Every date cites official NCAA bylaws, clarifies athlete vs. parent roles, and carries a 7-day full refund policy once checkout opens.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "pre_checkout_fixed_usd",
+    "checkoutEnabled": false,
+    "guarantee": null,
+    "credit_rollover": null,
+    "refund_policy": "7-day full refund policy once checkout is enabled.",
+    "summary": "Pre-checkout launch catalog (checkoutEnabled: false pending final buyer PDF release authorization): Guides $9-$39, Core Sport Bundles $49, Total Football Bundle $59 (saves $25, incl. 12 mo non-renewing Camp Finder), College Flag Football $19, Standalone Football Camp Finder $39/year (auto-renews annually, no free trial), plus free Protect College Sports Act of 2026 PDF and Free NCAA D1 Other Sports Calendar PDF.",
+    "tiers": [
+      {
+        "name": "Free Lead Magnets (Protect College Sports Act of 2026 PDF + NCAA D1 Other Sports Calendar PDF)",
+        "price_usd": 0,
+        "billing_model": "free",
+        "auto_renews": false,
+        "status": "live_free",
+        "scope_notes": "10-page PDF with no sign-in required plus free NCAA D1 Other Sports Calendar PDF.",
+        "description": "Free bylaw-cited educational PDFs introducing parents and coaches to current college recruiting rules."
+      },
+      {
+        "name": "Transfer Portal Playbook",
+        "price_usd": 9,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "10-page digital PDF. checkoutEnabled: false until release authorization.",
+        "description": "All-sports transfer portal rules, windows, and compliance checklist."
+      },
+      {
+        "name": "Highlight-Reel Playbook / NIL Guidebook / Social Media Playbook",
+        "price_usd": 15,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "Each standalone guide is $15 one-time. checkoutEnabled: false until release.",
+        "description": "Sport-specific Highlight-Reel Playbook ($15), All-Sports NIL Guidebook ($15), or Social Media Playbook ($15)."
+      },
+      {
+        "name": "College Flag Football Complete Package",
+        "price_usd": 19,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "NCAA Emerging Sport digital PDF. checkoutEnabled: false until release.",
+        "description": "Complete recruiting playbook for girls' college flag football plus Free NCAA D1 Other Sports Calendar PDF."
+      },
+      {
+        "name": "Core Sport Playbook (7 Non-Football Sports)",
+        "price_usd": 29,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "Women's Volleyball, Men's/Women's Basketball, Men's/Women's Soccer, Baseball, Fastpitch Softball.",
+        "description": "Bylaw-cited recruiting playbook for one of the 7 non-football core sports."
+      },
+      {
+        "name": "Football Playbook (incl. 12 mo Football Camp Finder, non-renewing)",
+        "price_usd": 39,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "One-time purchase; included 12-month Football Camp Finder has auto_renews: false.",
+        "description": "Complete Football recruiting playbook with 12 months of non-renewing Football Camp Finder access."
+      },
+      {
+        "name": "Standalone Football Camp Finder Subscription",
+        "price_usd": 39,
+        "billing_model": "annual_auto_renew",
+        "auto_renews": true,
+        "status": "pre_checkout",
+        "scope_notes": "$39/year auto-renewing annual subscription until canceled; NO FREE TRIAL.",
+        "description": "Standalone annual access to Football Camp Finder (renews automatically each year until canceled, with no free trial)."
+      },
+      {
+        "name": "Core Sport Recruiting Bundle (7 Non-Football Sports)",
+        "price_usd": 49,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "One-time bundle for any of the 7 non-football core sports.",
+        "description": "Includes Sport Playbook + Highlight-Reel Playbook + NIL Guidebook + Social Media Playbook."
+      },
+      {
+        "name": "Total Football Bundle",
+        "price_usd": 59,
+        "billing_model": "one_time",
+        "auto_renews": false,
+        "status": "pre_checkout",
+        "scope_notes": "One-time bundle (saves $25); included 12-month Camp Finder has auto_renews: false.",
+        "description": "Includes Football Playbook + Highlight-Reel Playbook + NIL Guidebook + Social Media Playbook + 12 months non-renewing Football Camp Finder."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Adult parents and guardians (18+ account holders and buyers) of high school student-athletes (grades 8-12, classes of 2027-2031) across 8 core sports plus girls' college flag football, along with high school and club coaches.",
+    "decision_makers": [
+      "Parent or legal guardian (18+ adult buyer)",
+      "High school athletic coach",
+      "Club/travel sports director"
+    ],
+    "geography": "United States high school and club athletics families",
+    "company_size": "Individual families (B2C) and high school / club programs",
+    "pain_points": [
+      "Families face $1,000-$4,000+ recruiting service upsells without knowing basic NCAA bylaw contact dates",
+      "Conflicting advice across social media creates confusion around NIL, transfer portal, and emerging flag football pathways",
+      "Parents want clear, honest separation of athlete vs. parent roles without empty scholarship promises"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Read Free Protect College Sports Act of 2026 PDF",
+      "url": "https://www.recruittrek.com/guides",
+      "action_type": "free_download"
+    },
+    {
+      "label": "Explore College Flag Football & Free Calendar PDF",
+      "url": "https://www.recruittrek.com/emerging-sports/college-flag-football",
+      "action_type": "free_download"
+    },
+    {
+      "label": "Preview Sport Playbooks & Bundles (Pre-Checkout)",
+      "url": "https://www.recruittrek.com/store",
+      "action_type": "contact"
+    }
+  ],
+  "competitors": [
+    "NCSA",
+    "SportsRecruits",
+    "FieldLevel",
+    "Honest Game",
+    "Private recruiting consultants",
+    "Generic free NCAA PDFs and YouTube advice"
+  ],
+  "channels": [
+    "Seasonal high-intent SEO (8 core sports, girls' flag football, NIL, transfer portal)",
+    "Free PDF lead magnets to parent email nurture (drafts-only)",
+    "Parent Facebook groups and recruiting communities",
+    "X, Instagram, and TikTok parent/coach explainers",
+    "High school and club coach partnerships",
+    "Adult parent-only Google and Meta ads (held until checkoutEnabled: true and COPPA verified)"
+  ],
+  "approved_claims": [
+    "RecruitTrek is a product of Rodgers Intelligence Group LLC.",
+    "Bylaw-cited recruiting timelines across 8 core sports plus College Flag Football (NCAA Emerging Sport) and all-sports NIL, Social Media, and Transfer Portal guides.",
+    "Transparent one-time guide and bundle pricing ($9-$59) plus $39/year standalone Football Camp Finder, backed by a 7-day full refund policy once checkout opens.",
+    "Free 10-page Protect College Sports Act of 2026 PDF available with no sign-in required."
+  ],
+  "prohibited_claims": [
+    "Guaranteeing athletic scholarships, D1 offers, coach replies, admissions, roster places, playing time, or NIL income.",
+    "Implying affiliation with, endorsement by, or sponsorship from the NCAA, NAIA, NJCAA, or any college or university.",
+    "Targeting ads to or collecting private personal data from children under 13 (COPPA violation).",
+    "Running live Buy Now direct-checkout ads while checkoutEnabled is false.",
+    "Omitting the auto-renewal and no-free-trial disclosure when promoting the standalone $39/year Football Camp Finder.",
+    "Presenting educational guides as legal advice, athletic representation, or agent services, or fabricating athlete commitment testimonials."
+  ],
+  "written_exclusions": [
+    "Not affiliated with, endorsed by, or sponsored by the NCAA, NAIA, NJCAA, or any college or university",
+    "No coach reply, admission, roster place, playing time, income, or scholarship is guaranteed",
+    "Educational information only — not legal advice, athletic representation, or agent services",
+    "Adults (parents/guardians 18+) manage accounts and purchases; no collection of private data from children under 13 (COPPA)",
+    "Standalone Football Camp Finder ($39/year) renews automatically each year until canceled with no free trial; live store checkout is currently disabled (checkoutEnabled: false)"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "coppa_under_13_adult_buyer_required": true,
+    "no_scholarship_or_admission_guarantee": true,
+    "non_ncaa_naia_njcaa_affiliation": true,
+    "educational_only_not_legal_or_representation": true,
+    "auto_renewal_disclosure_required": true,
+    "mandatory_disclosures": [
+      "COPPA / Under-13 Protection: Adult parents and guardians (18+) manage all RecruitTrek accounts and purchases; RecruitTrek never collects private data from children under 13.",
+      "Zero Guarantee: No coach reply, admission, roster place, playing time, income, or scholarship is guaranteed.",
+      "Non-Affiliation: RecruitTrek is not affiliated with, endorsed by, or sponsored by the NCAA, NAIA, NJCAA, or any college or university.",
+      "Educational Only: RecruitTrek provides educational information only — not legal advice, athletic representation, or agent services.",
+      "Auto-Renewal & Pre-Checkout Notice: Standalone Football Camp Finder ($39/year) is an auto-renewing annual subscription with no free trial (while 12-month Camp Finder access bundled with the Football Playbook or Total Football Bundle does not auto-renew). Store checkoutEnabled is currently false pending final buyer PDF release authorization."
+    ],
+    "rules": [
+      "Target all ads, landing copy, and email funnels exclusively to adult parents/guardians (18+) and high school/club coaches (strict COPPA enforcement).",
+      "Include non-NCAA/NAIA/NJCAA affiliation, zero scholarship guarantee, and educational-only disclosures on every marketing asset.",
+      "Hold direct-checkout Buy Now campaigns until pricing.checkoutEnabled is verified true.",
+      "Always distinguish standalone auto-renewing $39/year Football Camp Finder (no free trial) from the non-renewing 12-month access bundled with Football Playbook ($39) or Total Football Bundle ($59)."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "static-ads",
+    "ai-ad-studio",
+    "google-ads",
+    "ai-ad-manager",
+    "ad-spy",
+    "post-to-video",
+    "ai-story-shorts",
+    "ugc-video",
+    "outbound",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Direct-checkout purchase campaigns are held while pricing.checkoutEnabled is false.",
+      "All paid social/search targeting must pass adult parent/coach 18+ COPPA review prior to APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "content_status": "Complete per James; buyer PDF release not verified or authorized",
+    "content_collaborator": "James Loehr",
+    "core_sports": [
+      "Football",
+      "Women's Volleyball",
+      "Men's Basketball",
+      "Women's Basketball",
+      "Men's Soccer",
+      "Women's Soccer",
+      "Baseball",
+      "Fastpitch Softball"
+    ],
+    "emerging_sports": [
+      "College Flag Football"
+    ],
+    "all_sports_guides": [
+      {
+        "name": "NIL Guidebook",
+        "price_usd": 15
+      },
+      {
+        "name": "Social Media Playbook",
+        "price_usd": 15
+      },
+      {
+        "name": "Transfer Portal Playbook",
+        "price_usd": 9
+      },
+      {
+        "name": "The Protect College Sports Act of 2026",
+        "price_usd": 0
+      }
+    ],
+    "camp_finder_auto_renew_rules": {
+      "standalone_price_usd": 39,
+      "standalone_auto_renews": true,
+      "standalone_free_trial": false,
+      "included_in_football_playbook_or_bundle_months": 12,
+      "included_in_football_playbook_or_bundle_auto_renews": false
+    }
+  }
+}

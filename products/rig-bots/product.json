@@ -1,0 +1,344 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-bots",
+  "name": "RIG Bots (24 Canonical Desk & Company OS Bots)",
+  "category": "flagship_platform",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/bots",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/rig-desk",
+    "https://www.rodgersintelligence.com/industry?i=rig-bots",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "rig-bots-studio"
+    ]
+  },
+  "positioning": "Single-rule desk and Company OS bots that read your record, draft the request, and stop in Held until a named person approves.",
+  "value_proposition": "24 canonical built bots across 5 functional clusters: 4 Front-Office Desk Companions (Callback, Recall, Leak, Route) plus 20 Company OS Specialists across Records Pipeline, Offers & Proof, Finance & Legal, and Design & Growth. Every bot enforces one verifiable rule, produces zero noise on clean records, and reserves RIG Gold exclusively for the human approver.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms first real record passed.",
+    "summary": "Proposed USD (vertical slug rig-bots): Personal $49 (Office bots kit), Firm $950 (Assignment board, 2 weeks), Partner $4,950 (Office automation pilot, 30 days). Exclusion: Autonomous messages.",
+    "tiers": [
+      {
+        "name": "Personal — Office bots kit",
+        "price_usd": 49,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD. Exclusion: Autonomous messages.",
+        "description": "Single-rule bot worksheets, intake check templates, draft message formats, and human review checklist."
+      },
+      {
+        "name": "Firm — Assignment board",
+        "price_usd": 950,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One team, 2 weeks. 100% of Firm fee credits toward Partner within 60 days. Exclusion: Autonomous messages.",
+        "description": "Shared desk and Company OS assignment board with named reviewer hold rule and live team drill."
+      },
+      {
+        "name": "Partner — Office automation pilot",
+        "price_usd": 4950,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot. Guarantee: No receipt, no invoice. Exclusion: Autonomous messages.",
+        "description": "Full 30-day office bot workflow handoff with exportable approval history and signed acceptance log."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Operations leads, office managers, dispatch leads, and SMB owners overwhelmed by missed callbacks, scheduling conflicts, and incomplete customer requests.",
+    "decision_makers": [
+      "Operations lead",
+      "Office manager",
+      "Dispatch lead",
+      "SMB owner"
+    ],
+    "geography": "Denver, Colorado and United States SMBs",
+    "company_size": "2-75 staff",
+    "required_client_roles": [
+      "Operations lead (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "Missed after-hours callbacks and incomplete intake details lose warm local leads",
+      "Autonomous AI receptionists hallucinate promises or send embarrassing texts to customers",
+      "Teams drown in noisy alerts instead of seeing only the exact records missing a required detail"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Open Bot Workbench",
+      "url": "https://www.rodgersintelligence.com/bots",
+      "action_type": "guided_trial"
+    },
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Reserve Office Automation Pilot",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    }
+  ],
+  "competitors": [
+    "Smith.ai",
+    "Ruby Receptionists",
+    "GoHighLevel AI Employee",
+    "Intercom Fin",
+    "Drift",
+    "Lindy AI",
+    "Custom ChatGPT/Zapier bots"
+  ],
+  "channels": [
+    "Interactive web workbench (rodgersintelligence.com/bots)",
+    "Short-form demo videos and YouTube walkthroughs",
+    "LinkedIn and Instagram reels (drafts-only)",
+    "Free Denver AI Classes local workshops",
+    "Comparison SEO (human-in-the-loop office bots vs autonomous AI receptionists)"
+  ],
+  "approved_claims": [
+    "24 canonical built bots across 5 functional clusters: 4 Front-Office Desk Companions plus 20 Company OS Specialists.",
+    "Each bot enforces one verifiable rule and produces zero noise on clean records.",
+    "Every bot drafts the request and stops in Held until a named human approves — zero autonomous messages.",
+    "RIG Gold is reserved exclusively for the human approver.",
+    "Proposed USD tiers: $49 Personal, $950 Firm (2 weeks, 100% credit within 60 days), $4,950 Partner (30-day pilot, Guarantee: No receipt, no invoice.)."
+  ],
+  "prohibited_claims": [
+    "Claiming RIG Bots autonomously text, call, email, or message customers without human approval.",
+    "Claiming rig-bots-studio is already publicly downloadable on GitHub while the repository remains private.",
+    "Fabricating client rosters, call volume metrics, or customer testimonials."
+  ],
+  "written_exclusions": [
+    "Autonomous messages"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "no_autonomous_messaging_claim": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Written exclusion: Autonomous messages — bots prepare drafts and hold for a named human approver.",
+      "Proposed USD pricing ($49 / $950 / $4,950); design preview.",
+      "Sample record Callback bot · Front office (No callback window -> Window added) is a Demonstration, not a client result."
+    ],
+    "rules": [
+      "Always state the exact 24 canonical bots (4 Front-Office Desk Companions + 20 Company OS Specialists across 5 clusters).",
+      "Never promise autonomous texting, auto-dialing, or unattended customer replies.",
+      "Label all workbench examples as Demonstration, not a client result."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "static-ads",
+    "ai-ad-studio",
+    "post-to-video",
+    "ai-story-shorts",
+    "ugc-video",
+    "ad-spy",
+    "google-ads",
+    "outbound",
+    "tam-map",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Verify zero autonomous-messaging claims before approving any RIG Bots creative or ad copy."
+    ]
+  },
+  "metadata": {
+    "bot_count": 24,
+    "cluster_count": 5,
+    "front_office_count": 4,
+    "company_os_specialist_count": 20,
+    "bots": {
+      "front_office_desk_companions": [
+        {
+          "id": "callback",
+          "name": "Callback",
+          "cluster": "Front-Office Desk Companions",
+          "tier": "front_office"
+        },
+        {
+          "id": "recall",
+          "name": "Recall",
+          "cluster": "Front-Office Desk Companions",
+          "tier": "front_office"
+        },
+        {
+          "id": "leak",
+          "name": "Leak",
+          "cluster": "Front-Office Desk Companions",
+          "tier": "front_office"
+        },
+        {
+          "id": "route",
+          "name": "Route",
+          "cluster": "Front-Office Desk Companions",
+          "tier": "front_office"
+        }
+      ],
+      "records_pipeline": [
+        {
+          "id": "intake",
+          "name": "Intake",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "check",
+          "name": "Check",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "schedule",
+          "name": "Schedule",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "conflict",
+          "name": "Conflict",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "draft",
+          "name": "Draft",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "receipt",
+          "name": "Receipt",
+          "cluster": "Records Pipeline",
+          "tier": "company_os_specialist"
+        }
+      ],
+      "offers_and_proof": [
+        {
+          "id": "scope",
+          "name": "Scope",
+          "cluster": "Offers & Proof",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "quote",
+          "name": "Quote",
+          "cluster": "Offers & Proof",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "evidence",
+          "name": "Evidence",
+          "cluster": "Offers & Proof",
+          "tier": "company_os_specialist"
+        }
+      ],
+      "finance_and_legal": [
+        {
+          "id": "cost",
+          "name": "Cost",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "cashflow",
+          "name": "Cashflow",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "contract",
+          "name": "Contract",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "compliance",
+          "name": "Compliance",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "privacy",
+          "name": "Privacy",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "risk",
+          "name": "Risk",
+          "cluster": "Finance & Legal",
+          "tier": "company_os_specialist"
+        }
+      ],
+      "design_and_growth": [
+        {
+          "id": "design",
+          "name": "Design",
+          "cluster": "Design & Growth",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "content",
+          "name": "Content",
+          "cluster": "Design & Growth",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "film",
+          "name": "Film",
+          "cluster": "Design & Growth",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "conversion",
+          "name": "Conversion",
+          "cluster": "Design & Growth",
+          "tier": "company_os_specialist"
+        },
+        {
+          "id": "voice",
+          "name": "Voice",
+          "cluster": "Design & Growth",
+          "tier": "company_os_specialist"
+        }
+      ]
+    },
+    "control_plane_repo": "rig-bots-studio",
+    "control_plane_visibility": "private"
+  }
+}

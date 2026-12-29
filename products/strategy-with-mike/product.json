@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "strategy-with-mike",
+  "name": "Strategy with Mike (Executive AI Advisory & Fractional FDE)",
+  "category": "commercial_service",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/industry?i=hire-mike",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/meet",
+    "https://www.rodgersintelligence.com/contact",
+    "https://github.com/mrodgersjs-web"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "fde-portfolio"
+    ],
+    "private": [
+      "mike-personal-brand-1",
+      "resume"
+    ]
+  },
+  "positioning": "Turn AI pilots into board-defensible production systems — assign decision owners, sequence the first record, and establish governance before buying software.",
+  "value_proposition": "Direct executive scoping, decision registers, AI governance frameworks, vendor model-risk vetting, and Forward Deployed Engineering led by Mike Rodgers (20+ years operations from factory floors to emergency departments, B.S. Industrial Engineering Iowa State with Distinction, Lean/Six Sigma Black Belt, U.S. Army National Guard 1998-2004 MOS 35E, Chairman Milwaukee Tech Hub Coalition 2017-2020, 8 client AI deployments and 6 live client AI apps under NDA).",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms agreed milestone passed.",
+    "summary": "Proposed USD (vertical slug hire-mike): Personal $99 (Strategy & ops kit), Firm $1,500 (Decision register + facilitated session, 2 weeks), Partner $7,500 (Strategy pilot, 30 days), plus Custom Enterprise FDE/Head of AI scope via mike@rodgersintelligence.com. Exclusion: Staff placement or open-ended support.",
+    "tiers": [
+      {
+        "name": "Personal — Strategy & ops kit",
+        "price_usd": 99,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD. Exclusion: Staff placement or open-ended support.",
+        "description": "Executive AI governance worksheet, decision-owner register template, vendor vetting checklist, and first-record sequencing guide."
+      },
+      {
+        "name": "Firm — Decision register",
+        "price_usd": 1500,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One team, 2 weeks. 100% of Firm fee credits toward Partner within 60 days.",
+        "description": "Facilitated executive session plus shared decision register assigning named sponsors and governance gates."
+      },
+      {
+        "name": "Partner — Strategy pilot",
+        "price_usd": 7500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot. Guarantee: No receipt, no invoice.",
+        "description": "30-day executive advisory and reference-architecture handoff taking one high-value workflow from pilot purgatory to verified acceptance."
+      },
+      {
+        "name": "Enterprise FDE / Head of AI Advisory",
+        "price_usd": null,
+        "billing_model": "custom_scoped",
+        "status": "custom",
+        "scope_notes": "Custom scope via mike@rodgersintelligence.com.",
+        "description": "Fractional Forward Deployed Engineering and board-level AI governance tailored to enterprise compliance requirements."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Managing partners, founders, COOs, CIOs, and PE/mid-market executives stalled in AI pilot purgatory or requiring board-defensible governance before buying software.",
+    "decision_makers": [
+      "Managing partner",
+      "CEO / Founder",
+      "COO",
+      "CIO",
+      "Private equity operating partner"
+    ],
+    "geography": "Denver, Colorado and United States mid-market / PE portfolio companies",
+    "company_size": "20-1,000 employees",
+    "required_client_roles": [
+      "Executive sponsor (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "AI initiatives stall in pilot purgatory with no assigned decision owner or verifiable receipt",
+      "Big 4 and MBB slide decks cost hundreds of thousands without shipping one working production record",
+      "Hiring a full-time Head of AI costs $250K-$400K+ before the organization even has a governance framework"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Book 30-min Google Meet with Mike",
+      "url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Email Mike directly",
+      "url": "mailto:mike@rodgersintelligence.com",
+      "action_type": "contact"
+    },
+    {
+      "label": "Inspect FDE Proof Portfolio on GitHub",
+      "url": "https://github.com/mrodgersjs-web",
+      "action_type": "view_repo"
+    }
+  ],
+  "competitors": [
+    "Deloitte AI Advisory",
+    "Accenture AI Consulting",
+    "McKinsey QuantumBlack",
+    "Boutique AI consultancies",
+    "Full-time Head of AI hire"
+  ],
+  "channels": [
+    "Founder LinkedIn personal brand (mike-rodgers-ai)",
+    "Speaking and Free Denver AI Classes",
+    "GitHub FDE proof portfolio (mrodgersjs-web)",
+    "Executive referrals",
+    "Targeted executive ABM outbound (drafts-only)"
+  ],
+  "approved_claims": [
+    "Led directly by Mike Rodgers: 20+ years operations (factory floors to emergency departments), B.S. Industrial Engineering (Iowa State, with Distinction), Lean/Six Sigma Black Belt.",
+    "U.S. Army National Guard (1998-2004, MOS 35E); Chairman, Milwaukee Tech Hub Coalition (2017-2020).",
+    "Forward Deployed Engineer & Founder of RIG (01/2025-present): 8 client AI deployments, 6 live client AI apps under written reference architecture, up to 80% adoption, ~20% measured cut in AI run cost, manual handling, and review cycle time (client names stay under NDA).",
+    "Proposed USD tiers: $99 Personal, $1,500 Firm (2 weeks, 100% credit within 60 days), $7,500 Partner (30-day pilot, Guarantee: No receipt, no invoice.), plus Custom FDE."
+  ],
+  "prohibited_claims": [
+    "Naming NDA clients or publishing confidential client details.",
+    "Claiming staff placement, recruiting, or open-ended retainer support is included in fixed Pilot tiers.",
+    "Fabricating executive quotes, board testimonials, or unverified financial returns."
+  ],
+  "written_exclusions": [
+    "Staff placement or open-ended support"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "nda_client_anonymity_required": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Written exclusion: Staff placement or open-ended support.",
+      "Client names from Mike Rodgers' 8 deployments and 6 live apps remain strictly under NDA.",
+      "Proposed USD ($99 / $1,500 / $7,500); sample record Pilot 02 · Decision (No decision owner -> Sponsor assigned) is a Demonstration, not a client result."
+    ],
+    "rules": [
+      "Never disclose or fabricate NDA client names.",
+      "Always pair advisory pricing with Proposed USD and Staff placement or open-ended support exclusion.",
+      "Verify founder credentials verbatim (dates, degree, MOS 35E, Milwaukee Tech Hub Coalition 2017-2020)."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-search",
+    "outbound",
+    "tam-map",
+    "tam-database",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "ai-crm",
+    "post-to-video",
+    "ai-video-editor",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "All executive ABM messages and LinkedIn posts under Mike Rodgers' name require personal review and typed APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "vertical_slug": "hire-mike",
+    "founder_credentials": {
+      "name": "Mike Rodgers",
+      "operations_experience_years": 20,
+      "education": "B.S. Industrial Engineering, Iowa State University (with Distinction)",
+      "certifications": [
+        "Lean/Six Sigma Black Belt"
+      ],
+      "military_service": "U.S. Army National Guard (1998-2004, MOS 35E)",
+      "civic_leadership": "Chairman, Milwaukee Tech Hub Coalition (2017-2020)",
+      "rig_track_record": "8 client AI deployments, 6 live client AI apps under written reference architecture, up to 80% adoption, ~20% measured cut in AI run cost/manual handling/review cycle time (NDA clients)"
+    }
+  }
+}

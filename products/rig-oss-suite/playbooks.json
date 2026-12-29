@@ -1,0 +1,362 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-oss-suite",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "post-to-video",
+    "tesseract-motion",
+    "enrich-linkedin-engagers",
+    "analytics-dashboard"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "mit-oss-accurate-doneseal-private-teaser",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "State MIT license as-is for the 7 public repos and keep doneseal strictly marked as private / Not yet published without inventing launch dates or prices.",
+      "forbidden_patterns": [
+        "install doneseal publicly today",
+        "commercial sla included with mit repos"
+      ],
+      "required_disclosures": [
+        "MIT open-source repositories are provided as-is; doneseal remains private (Not yet published)."
+      ]
+    },
+    {
+      "id": "patents-teaser-only-no-enabling-claims",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "HARD PATENT LOCK: Never disclose enabling technical implementation details or patent claim language for RIG-DE-001, RIG-LAT-002, or RIG-PHR-003 (status-teaser only).",
+      "forbidden_patterns": [
+        "patent claim 1 comprises",
+        "enabling specification for rig-de-001"
+      ],
+      "required_disclosures": [
+        "Patent families RIG-DE-001, RIG-LAT-002, and RIG-PHR-003 are status-teaser only — no enabling IP or patent claims disclosed."
+      ]
+    },
+    {
+      "id": "no-fabricated-testimonials",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never fabricate GitHub star counts, adoption milestones, or enterprise developer endorsements.",
+      "forbidden_patterns": [
+        "10,000 github stars"
+      ],
+      "required_disclosures": [
+        "Zero fabricated star counts or developer testimonials."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Keep send_executed: false and hold Show HN launches, technical blog publishes, and LinkedIn enrichment spend until typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "auto-submit to hacker news"
+      ],
+      "required_disclosures": [
+        "Drafts only until human approval."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "proof-gate-technical-seo-and-show-hn",
+      "name": "Cryptographic ProofPacket Technical SEO & Show HN Launch Drafts",
+      "objective": "Publish deep, verifiable engineering write-ups on rigforge, proof-studio, and proof-gate-action catching forged AI coding agent done claims.",
+      "goal_keywords": [
+        "seo",
+        "ai-search",
+        "rigforge",
+        "proof-studio",
+        "show-hn",
+        "github-actions",
+        "devrel"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "AI engineers, Staff Engineers, and CTOs searching for AI coding verification gates and MCP capability hubs",
+      "channels": [
+        "organic-search",
+        "ai-search",
+        "hacker-news-drafts-only",
+        "dev-to-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing technical articles or Show HN launch posts requires IP patent-lock review and typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Inspect rigforge & proof-studio on GitHub — https://github.com/mrodgersjs-web/rigforge",
+        "deliverables": [
+          "dev-verification-seo-outline.md",
+          "show-hn-post-draft.md",
+          "ip-patent-safety-check.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "GitHub repository visits and proof-gate-action installs",
+          "Zero patent enabling-claim leaks across technical drafts"
+        ],
+        "steps": [
+          "Research developer queries around AI coding agent verification and GitHub Action proof gates via ai-seo-tool and ai-search.",
+          "Draft reproducible technical walkthroughs referencing only public MIT repos (rigforge, proof-studio, proof-gate-action).",
+          "Run strict patent-lock check and hold publication for typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "mit-oss-accurate-doneseal-private-teaser",
+        "patents-teaser-only-no-enabling-claims",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "tamper-scenario-motion-explainers",
+      "name": "Proof-Studio Tamper Scenario Motion-Graphic Demos",
+      "objective": "Turn real proof-studio tamper scenarios and rig-os-agency console screens into punchy local motion videos for X, LinkedIn, and GitHub READMEs.",
+      "goal_keywords": [
+        "video",
+        "motion",
+        "tamper",
+        "proof-studio",
+        "social",
+        "x",
+        "linkedin"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video",
+        "tesseract-motion"
+      ],
+      "recommended_bot": "grokobot-social",
+      "themes": [
+        "Video",
+        "Social",
+        "Creative"
+      ],
+      "icp_segment": "Claude Code, Codex, and MCP developers active on X and LinkedIn",
+      "channels": [
+        "x-drafts-only",
+        "linkedin-drafts-only",
+        "github-readme"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "100% local post-to-video and tesseract-motion renders produce draft MP4s without external publishing."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Try rig-os-agency Live Demo — https://rig-os-agency-demo.vercel.app/",
+        "deliverables": [
+          "tamper-catch-script.md",
+          "proofpacket-motion-draft.mp4",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Developer shares and rigforge/rig-os-agency demo clicks from approved posts",
+          "Zero enabling IP claims in visual diagrams"
+        ],
+        "steps": [
+          "Script a 30-second visual sequence showing proof-studio catching a forged agent completion claim.",
+          "Render local motion-graphic video via post-to-video and tesseract-motion.",
+          "Verify MIT as-is and patent status-only notices before human posting."
+        ]
+      },
+      "compliance_check_ids": [
+        "mit-oss-accurate-doneseal-private-teaser",
+        "patents-teaser-only-no-enabling-claims",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "oss-engineering-engager-to-fde-bridge",
+      "name": "OSS Engineering Engager to Enterprise FDE Pipeline (Gated)",
+      "objective": "Identify engineering leaders engaging with RIG OSS posts on LinkedIn and prepare technical FDE introduction drafts.",
+      "goal_keywords": [
+        "linkedin",
+        "engagers",
+        "fde",
+        "enterprise",
+        "cto",
+        "outbound"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "enrich-linkedin-engagers"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "Outbound",
+        "Social"
+      ],
+      "icp_segment": "CTOs, VPs of Engineering, and enterprise AI governance leaders engaging with RIG OSS demos",
+      "channels": [
+        "linkedin-drafts-only",
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "spend",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Optional paid Apollo/MillionVerifier email enrichment credits require typed APPROVE <run_id>; outreach remains draft-only."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book Enterprise FDE Call with Mike — mailto:mike@rodgersintelligence.com",
+        "deliverables": [
+          "oss-engager-shortlist.json",
+          "fde-bridge-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Engineering leaders downloading rig-free-agent-kit and requesting FDE scoping calls",
+          "Zero private doneseal or patent-claim disclosures"
+        ],
+        "steps": [
+          "Collect engineering-leader engagers from recent RIG OSS posts and hold paid enrichment spend until typed APPROVE <run_id>.",
+          "Draft peer-to-peer technical follow-ups offering rig-free-agent-kit or a 15-minute FDE architecture chat.",
+          "Hold all outward messages for Mike's explicit approval."
+        ]
+      },
+      "compliance_check_ids": [
+        "mit-oss-accurate-doneseal-private-teaser",
+        "patents-teaser-only-no-enabling-claims",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "oss-authority-to-pipeline-analytics",
+      "name": "OSS Starter Kit & Live Demo Funnel Analytics",
+      "objective": "Measure traffic and conversion from the 7 MIT repos and rig-os-agency-demo.vercel.app into rig-free-agent-kit downloads and FDE/Company OS inquiries.",
+      "goal_keywords": [
+        "analytics",
+        "github",
+        "demo",
+        "funnel",
+        "attribution",
+        "dashboard"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "analytics-dashboard"
+      ],
+      "recommended_bot": "grokobot-analytics",
+      "themes": [
+        "Analytics",
+        "Product"
+      ],
+      "icp_segment": "RIG leadership measuring developer authority to enterprise pipeline conversion",
+      "channels": [
+        "github",
+        "analytics-warehouse"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "read",
+        "default_execution_mode": "read",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Read-only warehouse analytics diagnostic with no external side effects."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Download rig-free-agent-kit — https://github.com/mrodgersjs-web/rig-free-agent-kit",
+        "deliverables": [
+          "oss-funnel-scorecard.md",
+          "repo-referral-breakdown.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Referrals from rigforge, proof-gate-action, and rig-os-agency demo to rodgersintelligence.com",
+          "Enterprise FDE discovery calls sourced from OSS repos"
+        ],
+        "steps": [
+          "Query read-only referral and starter-kit metrics via analytics-dashboard.",
+          "Rank top converting repositories and technical posts without fabricating vanity metrics.",
+          "Output weekly executive summary draft."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

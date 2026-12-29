@@ -1,0 +1,376 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-studios",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "seo",
+    "ai-search",
+    "post-to-video",
+    "ai-video-editor",
+    "enrich-linkedin-engagers",
+    "ai-crm"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "hard-studio-limits-no-publish-send-spend",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Every RIG Studios asset must honor and state the 3 hard limits: Will not publish, Will not send, Will not spend.",
+      "forbidden_patterns": [
+        "auto-publishes your social posts",
+        "automatically spends your ad budget"
+      ],
+      "required_disclosures": [
+        "Hard studio limits: Will not publish · Will not send · Will not spend."
+      ]
+    },
+    {
+      "id": "legal-studio-not-legal-advice",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Whenever Legal Studio or the Company group is mentioned, explicitly state that Legal Studio produces checklists, not legal advice.",
+      "forbidden_patterns": [
+        "AI legal counsel",
+        "replaces your attorney"
+      ],
+      "required_disclosures": [
+        "Legal Studio produces structured checklists, not legal advice."
+      ]
+    },
+    {
+      "id": "proposed-usd-label",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "State that RIG Studios is scoped via RIG Company OS Pilot tiers ($29-$7,500 Proposed USD).",
+      "forbidden_patterns": [
+        "instant monthly studio subscription"
+      ],
+      "required_disclosures": [
+        "Scoped per engagement via RIG Company OS Pilot tiers ($29-$7,500 Proposed USD)."
+      ]
+    },
+    {
+      "id": "no-fabricated-testimonials",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Zero invented client names, agency logos, or testimonials.",
+      "forbidden_patterns": [
+        "verified client testimonial"
+      ],
+      "required_disclosures": [
+        "No client names, no unverified results, and no fabricated quotes."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Keep send_executed: false by default and hold external publish/send/spend actions for typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "bypass approval"
+      ],
+      "required_disclosures": [
+        "One brief, one written done-test, one named human approver."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "21-studio-hub-and-spoke-seo",
+      "name": "21-Studio Hub-and-Spoke SEO & AI Search Directory",
+      "objective": "Create modular spoke pages and AI-search briefs for the 5 studio groups (Revenue, Intelligence, Build, Brand & Content, Company) highlighting single-purpose governance.",
+      "goal_keywords": [
+        "seo",
+        "ai-search",
+        "studios",
+        "hub-and-spoke",
+        "directory",
+        "content"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "seo",
+        "ai-search"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "Founders, COOs, and agency principals evaluating modular AI department workflows",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing studio spoke pages to CMS requires explicit typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Explore all 21 RIG Studios — https://www.rodgersintelligence.com/studios",
+        "deliverables": [
+          "studio-group-seo-map.md",
+          "studio-spoke-copy-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic entries to /studios interactive filter",
+          "Demo bookings sourced from department studio queries"
+        ],
+        "steps": [
+          "Track AI-search buyer prompts for modular AI studio stacks via ai-search (read-only).",
+          "Draft spoke copy for each group with exact studio counts and hard limits (Will not publish / Will not send / Will not spend).",
+          "Hold CMS publish for human review and typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "hard-studio-limits-no-publish-send-spend",
+        "legal-studio-not-legal-advice",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "behind-the-scenes-studio-video-breakdowns",
+      "name": "Behind-the-Scenes Studio Walkthroughs & Motion Breakdowns",
+      "objective": "Turn real studio architecture walkthroughs and posts into concise vertical motion videos and multi-cam edit drafts for LinkedIn and Instagram.",
+      "goal_keywords": [
+        "video",
+        "film",
+        "walkthrough",
+        "social",
+        "linkedin",
+        "instagram"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video",
+        "ai-video-editor"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "Video",
+        "Content",
+        "Social"
+      ],
+      "icp_segment": "Agency owners and marketing/operations leaders on LinkedIn and Instagram",
+      "channels": [
+        "linkedin-drafts-only",
+        "instagram-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Produces local motion drafts and private edit docs with share links OFF; no social publishing executed."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Explore all 21 RIG Studios — https://www.rodgersintelligence.com/studios",
+        "deliverables": [
+          "studio-breakdown-script.md",
+          "studio-motion-draft.mp4",
+          "edit-document-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Completed studio breakdown drafts with accurate 21-studio taxonomy",
+          "Profile clicks and /studios visits from founder-approved posts"
+        ],
+        "steps": [
+          "Select one of the 5 studio groups and script a concrete brief -> done-test -> approver walkthrough.",
+          "Produce local motion draft via post-to-video or edit doc via ai-video-editor (share links off).",
+          "Deliver draft assets to human approver queue with compliance checklist."
+        ]
+      },
+      "compliance_check_ids": [
+        "hard-studio-limits-no-publish-send-spend",
+        "legal-studio-not-legal-advice",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "linkedin-studio-engager-follow-up",
+      "name": "LinkedIn Studio Engager Qualification & CRM Follow-Up (Gated)",
+      "objective": "Identify operating leaders engaging with RIG Studios posts on LinkedIn and prepare personalized pilot scoping drafts in ai-crm.",
+      "goal_keywords": [
+        "linkedin",
+        "engagers",
+        "outbound",
+        "crm",
+        "follow-up",
+        "social"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "enrich-linkedin-engagers",
+        "ai-crm"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Social",
+        "Analytics"
+      ],
+      "icp_segment": "Founders, COOs, and agency directors engaging with RIG Studios LinkedIn breakdowns",
+      "channels": [
+        "linkedin-drafts-only",
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "spend",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Paid email enrichment credits (Apollo/MillionVerifier) require typed APPROVE <run_id> before spend; CRM follow-ups remain drafts only."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Scope a Studio Pilot — https://www.rodgersintelligence.com/contact?door=buy",
+        "deliverables": [
+          "engager-qualification-draft.json",
+          "crm-followup-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Qualified agency/SMB operating leaders added to CRM draft queue",
+          "Booked studio scoping calls"
+        ],
+        "steps": [
+          "Collect engaged post participants and hold paid enrichment credit usage until typed APPROVE <run_id>.",
+          "Draft tailored scoping follow-ups in ai-crm (drafts only, never auto-sends).",
+          "Verify Proposed USD and 3 hard limits disclosures before human sign-off."
+        ]
+      },
+      "compliance_check_ids": [
+        "hard-studio-limits-no-publish-send-spend",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "agency-stack-consolidation-cro",
+      "name": "Agency Point-Tool Consolidation & Interactive Filter CRO",
+      "objective": "Draft comparison briefs contrasting RIG's 21 governed studios against fragmented point-tool stacks and optimize the /studios interactive filter conversion path.",
+      "goal_keywords": [
+        "cro",
+        "agency",
+        "consolidation",
+        "landing-page",
+        "positioning"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "seo"
+      ],
+      "recommended_bot": "grokobot-cro",
+      "themes": [
+        "Content",
+        "Product"
+      ],
+      "icp_segment": "Agency principals and COOs tired of stitching together unverified point-tool AI stacks",
+      "channels": [
+        "website-directory",
+        "organic-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Drafts CRO hypotheses and comparison copy locally without publishing changes."
+      },
+      "campaign_template": {
+        "cadence": "on-demand",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "studios-cro-brief.md",
+          "point-tool-comparison-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Filter interaction to demo-door click rate on /studios",
+          "Qualified multi-studio pilot inquiries"
+        ],
+        "steps": [
+          "Review buyer objections around agent sprawl and autonomous brand risk.",
+          "Draft copy variants emphasizing one brief, one done-test, one named human approver.",
+          "Package CRO draft recommendations for human approval."
+        ]
+      },
+      "compliance_check_ids": [
+        "hard-studio-limits-no-publish-send-spend",
+        "legal-studio-not-legal-advice",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "rig-local-developers",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "seo",
+    "ai-seo-tool",
+    "post-to-video",
+    "tam-map",
+    "outbound",
+    "analytics-dashboard"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "no-unattended-releases-or-maintenance",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never promise unattended automated production releases or ongoing maintenance SLAs. Always include the written exclusion Unattended releases or maintenance.",
+      "forbidden_patterns": [
+        "hands-free continuous maintenance included",
+        "unattended production pushes"
+      ],
+      "required_disclosures": [
+        "Written exclusion: Unattended releases or maintenance."
+      ]
+    },
+    {
+      "id": "proposed-usd-label",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Label $79 / $1,250 / $5,500 tiers as Proposed USD.",
+      "forbidden_patterns": [
+        "instant online subscription billing"
+      ],
+      "required_disclosures": [
+        "Proposed USD ($79 Personal / $1,250 Firm / $5,500 Partner)."
+      ]
+    },
+    {
+      "id": "no-fabricated-testimonials",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Zero invented dev shop logos, client quotes, or bug-reduction numbers; label Ticket 102 · Replay as Demonstration, not a client result.",
+      "forbidden_patterns": [
+        "verified agency testimonial"
+      ],
+      "required_disclosures": [
+        "Demonstration, not a client result"
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Keep send_executed: false and hold external emails or CMS publications until typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "auto-send agency campaign"
+      ],
+      "required_disclosures": [
+        "Drafts only until human approval."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "client-handoff-checklist-technical-seo",
+      "name": "Reproducible Client Handoff & Rollback Checklist Technical SEO",
+      "objective": "Capture boutique dev shops and independent developers searching for reproducible client software handoff checklists and acceptance receipts.",
+      "goal_keywords": [
+        "seo",
+        "handoff",
+        "developers",
+        "reproducible-tests",
+        "rollback",
+        "checklist"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "ai-seo-tool",
+        "seo"
+      ],
+      "recommended_bot": "grokobot-seo",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "icp_segment": "Independent developers and boutique software agencies delivering client builds",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing technical handoff guides to CMS requires typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Get Client Handoff Studio Kit — https://www.rodgersintelligence.com/contact?door=buy",
+        "deliverables": [
+          "dev-handoff-keyword-list.md",
+          "reproducible-handoff-guide-draft.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic visits to /industry?i=local-developers",
+          "Kit inquiries and demo bookings from developer search traffic"
+        ],
+        "steps": [
+          "Audit keyword gaps around client software handoff checklists and replay steps via ai-seo-tool.",
+          "Draft technical guide referencing Ticket 102 · Replay (Demonstration, not a client result) and rigforge proof patterns.",
+          "Hold CMS publish for human review and typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-unattended-releases-or-maintenance",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "denver-boutique-dev-shop-outbound",
+      "name": "Denver & Regional Boutique Dev Shop Handoff Outbound (Drafts-Only)",
+      "objective": "Identify regional dev agencies and freelance collectives and draft crisp outreach around reproducible test replay receipts.",
+      "goal_keywords": [
+        "outbound",
+        "tam",
+        "dev-shops",
+        "denver",
+        "agencies",
+        "leads"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "tam-map",
+        "outbound"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "icp_segment": "Founders and technical project leads at 1-25 person dev shops",
+      "channels": [
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "send",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Outbound emails remain strictly dormant until exact typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "regional-dev-shop-tam.json",
+          "handoff-outreach-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Qualified dev-shop project leads in review queue",
+          "Booked 15-minute delivery-board walkthroughs"
+        ],
+        "steps": [
+          "Build regional boutique dev-shop target list in tam-map (paid enrichment off by default).",
+          "Draft peer-to-peer engineering outreach citing Ticket 102 · Replay and the Unattended releases or maintenance exclusion.",
+          "Hold sends in Gate-D queue for typed APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-unattended-releases-or-maintenance",
+        "proposed-usd-label",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "replay-step-handoff-motion-demo",
+      "name": "Ticket 102 Replay-Step Motion Explainer for Dev Communities",
+      "objective": "Create short local motion-graphic walkthroughs demonstrating why holding releases without replay steps prevents post-handoff fire drills.",
+      "goal_keywords": [
+        "video",
+        "social",
+        "replay",
+        "motion",
+        "meetup",
+        "developer"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "Video",
+        "Social"
+      ],
+      "icp_segment": "Independent developers and technical leads on LinkedIn, X, and local Denver meetups",
+      "channels": [
+        "linkedin-drafts-only",
+        "x-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Local post-to-video rendering generates draft MP4 files without external posting."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Start Guided Trial — https://www.rodgersintelligence.com/contact?door=trial",
+        "deliverables": [
+          "ticket-102-script.md",
+          "replay-handoff-draft.mp4",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Developer shares and GitHub/landing-page clicks from approved posts",
+          "Zero unverified claims in rendered captions"
+        ],
+        "steps": [
+          "Script a 30-second breakdown of Ticket 102 · Replay labeled Demonstration, not a client result.",
+          "Render local beat-timed motion video via post-to-video.",
+          "Package draft video and caption for human approval."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-unattended-releases-or-maintenance",
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "github-to-local-dev-funnel-analytics",
+      "name": "GitHub OSS to Local Developers Funnel Analytics",
+      "objective": "Measure how developer visits from rigforge and proof-gate-action convert into Client Handoff Studio Kit and Delivery Pilot inquiries.",
+      "goal_keywords": [
+        "analytics",
+        "funnel",
+        "github",
+        "attribution",
+        "dashboard"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "analytics-dashboard"
+      ],
+      "recommended_bot": "grokobot-analytics",
+      "themes": [
+        "Analytics",
+        "Product"
+      ],
+      "icp_segment": "RIG GTM team evaluating developer acquisition channels",
+      "channels": [
+        "github",
+        "analytics-warehouse"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "read",
+        "default_execution_mode": "read",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Read-only warehouse analytics diagnostic with zero external side effects."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book a 15-minute demo — https://www.rodgersintelligence.com/contact?door=book",
+        "deliverables": [
+          "dev-funnel-scorecard.md",
+          "channel-conversion-summary.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Conversion rate from OSS referrals to /industry?i=local-developers",
+          "Personal-to-Firm-to-Partner progression tracking"
+        ],
+        "steps": [
+          "Query read-only warehouse traffic and contact-door tables via analytics-dashboard.",
+          "Identify which developer topics generate the highest-intent handoff inquiries.",
+          "Write concise weekly diagnostic draft for human review."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-fabricated-testimonials",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

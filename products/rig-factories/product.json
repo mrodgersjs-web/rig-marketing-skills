@@ -1,0 +1,218 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-factories",
+  "name": "RIG Factories (incl. Software Factory V2)",
+  "category": "flagship_platform",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_in_build_pilot",
+  "primary_url": "https://www.rodgersintelligence.com/factories",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/industry?i=software",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "app-factory-studio",
+      "rigforge",
+      "proof-studio"
+    ],
+    "private": [
+      "rig-factory-suite-1000x"
+    ]
+  },
+  "positioning": "A five-station production line with written done-tests, planted-failure checks, and an independent verifier — no station signs its own work.",
+  "value_proposition": "Turns one class of operational or engineering request into cryptographically verified output across 5 gated stations. Software Factory V2 (Spec & Intake -> Plan & Stream -> Parallel Build -> Verify SHA -> Gate-D ProofPacket Hold) and Business Factory (Onboarding -> Catalog & Quote -> Billing -> Board & Clock -> Handoff) integrate Claude Code, Codex, Cursor, and Grok Build inside isolated per-job sandboxes with append-only Postgres logs and untrusted-diff verification.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms first real record passed.",
+    "summary": "Proposed USD (vertical slug software): Personal $99 (Release review kit), Firm $1,500 (Release control panel, 2 weeks), Partner $7,500 (Software factory pilot, 30 days). Exclusion: Production deployment or hosted infrastructure.",
+    "tiers": [
+      {
+        "name": "Personal — Release review kit",
+        "price_usd": 99,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD. Exclusion: Production deployment or hosted infrastructure.",
+        "description": "Written done-test templates, SHA verification checklist, planted-failure rubric, and human release review sheet."
+      },
+      {
+        "name": "Firm — Release control panel",
+        "price_usd": 1500,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One team, 2 weeks. 100% of Firm fee credits toward Partner within 60 days.",
+        "description": "Shared release verification control panel with named engineering lead hold rule and live verification drill."
+      },
+      {
+        "name": "Partner — Software factory pilot",
+        "price_usd": 7500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot. Guarantee: No receipt, no invoice.",
+        "description": "End-to-end 5-station factory pilot for one release class with independent SHA verifier, ProofPacket hold, and signed acceptance handoff."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Engineering leads, CTOs, VPs of Engineering, dev agencies, and software teams adopting AI coding agents who require cryptographic release accountability.",
+    "decision_makers": [
+      "Engineering lead",
+      "CTO",
+      "VP Engineering",
+      "Dev agency founder"
+    ],
+    "geography": "United States and Denver, Colorado software engineering teams",
+    "company_size": "5-250 engineers",
+    "required_client_roles": [
+      "Engineering lead (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "AI coding agents claim tasks are done while staging a different commit or skipping tests",
+      "Self-verifying agent loops rubber-stamp broken diffs without planted-failure tests",
+      "Engineering leaders lack tamper-evident SHA-256 receipts before approving AI-generated releases"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Inspect sample factory run",
+      "url": "https://www.rodgersintelligence.com/factories",
+      "action_type": "guided_trial"
+    },
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Reserve Software Factory Pilot",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    }
+  ],
+  "competitors": [
+    "Devin",
+    "Factory.ai",
+    "GitHub Copilot Workspace",
+    "LinearB",
+    "Harness CI/CD",
+    "Unverified Claude Code and Codex scripts"
+  ],
+  "channels": [
+    "GitHub OSS funnel (rigforge, proof-studio, proof-gate-action)",
+    "Hacker News and developer technical blogs",
+    "LinkedIn engineering leadership content",
+    "X developer verification demos",
+    "Gated B2B outbound to CTOs and dev agencies (drafts-only)"
+  ],
+  "approved_claims": [
+    "Five-station production line with written done-tests, planted-failure checks, and an independent verifier — no station signs its own work.",
+    "Core factory laws: No done-test, no run. No verifier pass, no ship. No receipt, no done.",
+    "Integrates Claude Code, Codex, Cursor, and Grok Build inside isolated per-job sandboxes with append-only Postgres logs and untrusted-diff verification.",
+    "Hard factory stops: no outward sends, no live charges, no silent retries, and no station signing its own work.",
+    "Proposed USD tiers: $99 Personal, $1,500 Firm (2 weeks, 100% credit within 60 days), $7,500 Partner (30-day pilot, Guarantee: No receipt, no invoice.)."
+  ],
+  "prohibited_claims": [
+    "Claiming autonomous production deployment or managed hosted cloud infrastructure is included.",
+    "Claiming live unattended billing or charges without human approval.",
+    "Fabricating enterprise logos, speed multipliers, or customer testimonials."
+  ],
+  "written_exclusions": [
+    "Production deployment or hosted infrastructure",
+    "Anything outward",
+    "Live charges",
+    "Silent retries",
+    "Signing its own work"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "no_autonomous_deploy_claim": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Written exclusion: Production deployment or hosted infrastructure.",
+      "Hard factory prohibitions: Anything outward, Live charges, Silent retries, Signing its own work.",
+      "Proposed USD pricing ($99 / $1,500 / $7,500); sample record Build 582 · Release (Tested a19 / staged b42 -> Tested a19 / staged a19) is a Demonstration, not a client result."
+    ],
+    "rules": [
+      "Always pair Software Factory V2 copy with the written exclusion Production deployment or hosted infrastructure.",
+      "Never claim zero-touch autonomous production pushes.",
+      "Label Build 582 · Release and all factory run walkthroughs as Demonstration, not a client result."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "outbound",
+    "tam-map",
+    "tam-database",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "post-to-video",
+    "ad-spy",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate",
+      "deploy"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "Hold any technical launch post or outbound CTO sequence for accuracy check on 5-station laws and exclusions."
+    ]
+  },
+  "metadata": {
+    "software_factory_v2_stations": [
+      "Spec & Intake",
+      "Plan & Stream",
+      "Parallel Build",
+      "Verify SHA",
+      "Gate-D ProofPacket Hold"
+    ],
+    "business_factory_stations": [
+      "Onboarding",
+      "Catalog & Quote",
+      "Billing",
+      "Board & Clock",
+      "Handoff"
+    ],
+    "hard_prohibitions": [
+      "Anything outward",
+      "Live charges",
+      "Silent retries",
+      "Signing its own work"
+    ],
+    "core_laws": [
+      "No done-test, no run.",
+      "No verifier pass, no ship.",
+      "No receipt, no done."
+    ],
+    "supported_coding_agents": [
+      "Claude Code",
+      "Codex",
+      "Cursor",
+      "Grok Build"
+    ]
+  }
+}

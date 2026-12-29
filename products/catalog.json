@@ -1,0 +1,133 @@
+{
+  "schema_version": "1.0.0",
+  "organization": "Rodgers Intelligence Group LLC",
+  "products": [
+    {
+      "slug": "rig-company-os",
+      "name": "RIG Company OS & 30-Day One-Record Pilot",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/platform",
+      "path": "products/rig-company-os"
+    },
+    {
+      "slug": "rig-bots",
+      "name": "RIG Bots (24 Canonical Desk & Company OS Bots)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/bots",
+      "path": "products/rig-bots"
+    },
+    {
+      "slug": "rig-factories",
+      "name": "RIG Factories (incl. Software Factory V2)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_in_build_pilot",
+      "primary_url": "https://www.rodgersintelligence.com/factories",
+      "path": "products/rig-factories"
+    },
+    {
+      "slug": "rig-studios",
+      "name": "RIG Studios (21 Specialized AI Studios)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_scoped_pilot",
+      "primary_url": "https://www.rodgersintelligence.com/studios",
+      "path": "products/rig-studios"
+    },
+    {
+      "slug": "strategy-with-mike",
+      "name": "Strategy with Mike (Executive AI Advisory & Fractional FDE)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=hire-mike",
+      "path": "products/strategy-with-mike"
+    },
+    {
+      "slug": "rig-web-design",
+      "name": "RIG Web Design & Website Inquiries (Site Transform)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=web-design",
+      "path": "products/rig-web-design"
+    },
+    {
+      "slug": "rig-career-services",
+      "name": "RIG Career Services (Job Search OS)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=career-services",
+      "path": "products/rig-career-services"
+    },
+    {
+      "slug": "rig-local-developers",
+      "name": "RIG Local Developers (Client Delivery & Handoff Studio)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=local-developers",
+      "path": "products/rig-local-developers"
+    },
+    {
+      "slug": "denver-ai-class",
+      "name": "Free Denver AI Classes",
+      "category": "local_funnel_workshop",
+      "owner_entity": "Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC",
+      "commercial_status": "active_free_funnel",
+      "primary_url": "https://www.rodgersintelligence.com/denver-ai-class",
+      "path": "products/denver-ai-class"
+    },
+    {
+      "slug": "transformfit",
+      "name": "TransformFit (AI Strength Coach James)",
+      "category": "standalone_consumer_app",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "early_access_free_pro_prelaunch",
+      "primary_url": "https://transformfit.app/",
+      "path": "products/transformfit"
+    },
+    {
+      "slug": "recruittrek",
+      "name": "RecruitTrek",
+      "category": "standalone_consumer_product",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "pre_checkout_launch",
+      "primary_url": "https://www.recruittrek.com/",
+      "path": "products/recruittrek"
+    },
+    {
+      "slug": "rungaroo",
+      "name": "Rungaroo™ (formerly RungWord)",
+      "category": "standalone_consumer_game",
+      "owner_entity": "Loehr Impact Ventures LLC",
+      "commercial_status": "live_free_pwa",
+      "primary_url": "https://www.rungaroo.com/",
+      "path": "products/rungaroo"
+    },
+    {
+      "slug": "rig-studios-chrome-extension",
+      "name": "RIG Studios Chrome Extension (Aside MV3 Companion)",
+      "category": "companion_extension",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "private_pre_launch",
+      "primary_url": "https://www.rodgersintelligence.com/studios",
+      "path": "products/rig-studios-chrome-extension"
+    },
+    {
+      "slug": "rig-oss-suite",
+      "name": "RIG Open-Source Governance & Developer Suite",
+      "category": "oss_authority_suite",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "live_mit_oss_plus_private_teaser",
+      "primary_url": "https://github.com/mrodgersjs-web",
+      "path": "products/rig-oss-suite"
+    }
+  ],
+  "excluded_count": 31
+}

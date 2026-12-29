@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "rig-local-developers",
+  "name": "RIG Local Developers (Client Delivery & Handoff Studio)",
+  "category": "commercial_service",
+  "owner_entity": "Rodgers Intelligence Group LLC",
+  "commercial_status": "active_proposed_pricing",
+  "primary_url": "https://www.rodgersintelligence.com/industry?i=local-developers",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com",
+    "calendar_url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0"
+  },
+  "repos": {
+    "public": [
+      "rigforge",
+      "proof-studio",
+      "proof-gate-action"
+    ],
+    "private": []
+  },
+  "positioning": "Reproducible tests, issue checklists, and verified client handoffs so another developer can replay any change without guessing.",
+  "value_proposition": "Eliminates agency and freelance software handoff breakdowns by holding releases that lack reproducible replay steps, connecting issue trackers to written acceptance checklists, and rehearsing rollbacks before client sign-off.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "proposed_usd",
+    "checkoutEnabled": false,
+    "guarantee": "Guarantee: No receipt, no invoice.",
+    "credit_rollover": "100% of Firm fee credits toward Partner within 60 days.",
+    "refund_policy": "Final Partner payment invoiced only when signed acceptance log confirms first client delivery handoff passed.",
+    "summary": "Proposed USD (vertical slug local-developers): Personal $79 (Client handoff studio kit), Firm $1,250 (Client delivery board, 2 weeks), Partner $5,500 (Client delivery pilot, 30 days). Exclusion: Unattended releases or maintenance.",
+    "tiers": [
+      {
+        "name": "Personal — Client handoff studio kit",
+        "price_usd": 79,
+        "billing_model": "one_time",
+        "status": "proposed",
+        "scope_notes": "Self-guided, 1 person. Proposed USD. Exclusion: Unattended releases or maintenance.",
+        "description": "Reproducible replay-step template, issue acceptance checklist, rollback rehearsal sheet, and handoff receipt kit."
+      },
+      {
+        "name": "Firm — Client delivery board",
+        "price_usd": 1250,
+        "billing_model": "sprint_2wk",
+        "status": "proposed",
+        "scope_notes": "One team, 2 weeks. 100% credit toward Partner within 60 days. Exclusion: Unattended releases or maintenance.",
+        "description": "Shared client delivery review board linking tickets to reproducible test steps with named project lead hold rule."
+      },
+      {
+        "name": "Partner — Client delivery pilot",
+        "price_usd": 5500,
+        "billing_model": "pilot_30d",
+        "status": "proposed",
+        "scope_notes": "30-Day One-Record Pilot. Guarantee: No receipt, no invoice. Exclusion: Unattended releases or maintenance.",
+        "description": "30-day client delivery handoff workflow with rehearsed rollbacks, exportable approval logs, and signed acceptance receipt."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Independent developers, boutique dev shops, and technical project leads in Denver and US SMBs delivering client software.",
+    "decision_makers": [
+      "Project lead",
+      "Boutique dev shop founder",
+      "Independent software consultant",
+      "Technical delivery manager"
+    ],
+    "geography": "Denver, Colorado and United States independent dev teams",
+    "company_size": "1-25 developers",
+    "required_client_roles": [
+      "Project lead (Named Reviewer)",
+      "Queue Owner"
+    ],
+    "pain_points": [
+      "Client handoffs fail when changes ship without reproducible replay steps or rollback rehearsals",
+      "Another developer inherits a client codebase and spends days guessing what was tested",
+      "Clients dispute delivery completion because no signed acceptance receipt exists"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Book a 15-minute demo",
+      "url": "https://www.rodgersintelligence.com/contact?door=book",
+      "action_type": "book_demo"
+    },
+    {
+      "label": "Get Client Handoff Studio Kit",
+      "url": "https://www.rodgersintelligence.com/contact?door=buy",
+      "action_type": "reserve_pilot"
+    },
+    {
+      "label": "Start Guided Trial",
+      "url": "https://www.rodgersintelligence.com/contact?door=trial",
+      "action_type": "guided_trial"
+    }
+  ],
+  "competitors": [
+    "Generic Jira and Linear templates",
+    "Outsourced QA agencies",
+    "DIY DevOps consultants"
+  ],
+  "channels": [
+    "Local Denver developer meetups and communities",
+    "GitHub OSS tie-ins (rigforge, proof-studio, proof-gate-action)",
+    "LinkedIn and X developer delivery content",
+    "Technical SEO (verified client software handoffs)"
+  ],
+  "approved_claims": [
+    "Reproducible test replay steps required before any release handoff leaves the queue.",
+    "Connects issue tickets to written acceptance checklists and rehearsed rollbacks so another developer can replay any change without guessing.",
+    "Proposed USD tiers: $79 Personal, $1,250 Firm (2 weeks, 100% credit within 60 days), $5,500 Partner (30-day pilot, Guarantee: No receipt, no invoice.).",
+    "Explicit written exclusion: Unattended releases or maintenance."
+  ],
+  "prohibited_claims": [
+    "Claiming unattended automated production releases or ongoing 24/7 maintenance SLAs are included.",
+    "Fabricating agency logos, bug-reduction percentages, or client testimonials."
+  ],
+  "written_exclusions": [
+    "Unattended releases or maintenance"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "proposed_pricing_disclosure_required": true,
+    "written_exclusions_required": true,
+    "no_unattended_release_claim": true,
+    "synthetic_demo_label_required": true,
+    "mandatory_disclosures": [
+      "Written exclusion: Unattended releases or maintenance.",
+      "Proposed USD ($79 Personal / $1,250 Firm / $5,500 Partner); design preview.",
+      "Sample record Ticket 102 · Replay (No reproducible test -> Replay steps attached) is a Demonstration, not a client result."
+    ],
+    "rules": [
+      "Always pair offers with the written exclusion Unattended releases or maintenance.",
+      "Label Ticket 102 · Replay as Demonstration, not a client result.",
+      "Never imply managed DevOps or continuous maintenance is included in fixed handoff packages."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "ai-search",
+    "outbound",
+    "tam-map",
+    "enrich-linkedin-engagers",
+    "post-to-video",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "All agency outreach and published dev handoff guides require compliance review for Unattended releases or maintenance exclusion."
+    ]
+  },
+  "metadata": {
+    "vertical_slug": "local-developers",
+    "oss_companion_repos": [
+      "rigforge",
+      "proof-studio",
+      "proof-gate-action"
+    ]
+  }
+}

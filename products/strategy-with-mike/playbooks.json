@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0.0",
+  "product_slug": "strategy-with-mike",
+  "gate_d_policy": {
+    "default_execution_mode": "draft",
+    "send_executed_default": false,
+    "require_typed_approval_for": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "approval_phrase_template": "APPROVE <run_id>",
+    "allow_bypass_flags": false
+  },
+  "recommended_skills": [
+    "grokobot-marketing",
+    "enrich-linkedin-engagers",
+    "post-engagers",
+    "tam-map",
+    "tam-database",
+    "ai-crm",
+    "post-to-video",
+    "seo"
+  ],
+  "disallowed_skills": [
+    "feedback"
+  ],
+  "preflight_compliance_checks": [
+    {
+      "id": "no-staff-placement-or-open-ended-support",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Include the written exclusion Staff placement or open-ended support in all Strategy with Mike offers and proposals.",
+      "forbidden_patterns": [
+        "unlimited ongoing retainer included",
+        "executive recruiting placement included"
+      ],
+      "required_disclosures": [
+        "Written exclusion: Staff placement or open-ended support."
+      ]
+    },
+    {
+      "id": "nda-no-client-names",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Never name NDA clients or invent executive testimonials when citing Mike Rodgers' 8 deployments and 6 live apps.",
+      "forbidden_patterns": [
+        "verified executive testimonial"
+      ],
+      "required_disclosures": [
+        "Client names remain strictly under NDA; Pilot 02 · Decision is a Demonstration, not a client result."
+      ]
+    },
+    {
+      "id": "proposed-usd-label",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "draft",
+        "send",
+        "publish",
+        "spend"
+      ],
+      "rule": "Label $99 / $1,500 / $7,500 tiers as Proposed USD and note Custom scope for enterprise FDE.",
+      "forbidden_patterns": [
+        "fixed price self-serve checkout"
+      ],
+      "required_disclosures": [
+        "Proposed USD ($99 Personal / $1,500 Firm / $7,500 Partner; Custom Enterprise FDE)."
+      ]
+    },
+    {
+      "id": "gate-d-drafts-only",
+      "severity": "blocker",
+      "applies_to_risk_classes": [
+        "read",
+        "draft",
+        "send",
+        "publish",
+        "spend",
+        "mutate"
+      ],
+      "rule": "Hold all outbound emails, paid enrichment spend, and posts for Mike Rodgers' explicit typed APPROVE <run_id>.",
+      "forbidden_patterns": [
+        "auto-send as mike"
+      ],
+      "required_disclosures": [
+        "Nothing is sent until a person says so."
+      ]
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "executive-linkedin-engager-pipeline",
+      "name": "Executive LinkedIn Engager Qualification & Warm Follow-Up",
+      "objective": "Identify COOs, CIOs, and managing partners engaging with Mike Rodgers' AI governance posts and prepare personalized 30-minute call invites in ai-crm.",
+      "goal_keywords": [
+        "linkedin",
+        "engagers",
+        "executive",
+        "advisory",
+        "warm-outbound",
+        "crm"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "enrich-linkedin-engagers",
+        "post-engagers",
+        "ai-crm"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Social",
+        "Analytics"
+      ],
+      "icp_segment": "Managing partners, COOs, CIOs, and PE operating partners engaging on LinkedIn",
+      "channels": [
+        "linkedin-drafts-only",
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "spend",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Paid email waterfall enrichment credits require typed APPROVE <run_id>; CRM replies remain drafts only."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book 30-min Google Meet with Mike — https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0",
+        "deliverables": [
+          "executive-engager-shortlist.json",
+          "warm-followup-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Executive-title match rate among LinkedIn engagers",
+          "Booked 30-minute scoping calls from approved warm drafts"
+        ],
+        "steps": [
+          "Collect engaged executive profiles from recent founder posts and hold paid enrichment until typed APPROVE <run_id>.",
+          "Draft tailored decision-register follow-ups in ai-crm (drafts only).",
+          "Verify NDA anonymity and written exclusions before human send."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-staff-placement-or-open-ended-support",
+        "nda-no-client-names",
+        "proposed-usd-label",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "pe-midmarket-abm-decision-register",
+      "name": "PE & Mid-Market Executive ABM (Drafts-Only)",
+      "objective": "Map mid-market and PE-backed firms showing AI hiring or governance signals and draft concise FDE outreach citing verified operational credentials.",
+      "goal_keywords": [
+        "abm",
+        "tam",
+        "pe",
+        "mid-market",
+        "fde",
+        "outbound"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "tam-map",
+        "tam-database",
+        "ai-crm"
+      ],
+      "recommended_bot": "grokobot-outbound",
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "icp_segment": "COOs, CIOs, and PE operating partners at 20-1,000 person companies",
+      "channels": [
+        "email-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Generates account rankings and opener drafts only without sending emails or spending enrichment credits."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Email Mike directly — mailto:mike@rodgersintelligence.com",
+        "deliverables": [
+          "pe-midmarket-tam.json",
+          "executive-abm-drafts.md",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "High-fit mid-market accounts ranked with verified signals",
+          "Positive executive replies to approved drafts"
+        ],
+        "steps": [
+          "Rank target firms by AI governance and hiring signals in tam-map and tam-database.",
+          "Draft brief executive emails referencing Pilot 02 · Decision (Demonstration, not a client result) and Mike's verified operational track record.",
+          "Stage in ai-crm review queue for Mike's manual approval."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-staff-placement-or-open-ended-support",
+        "nda-no-client-names",
+        "proposed-usd-label",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "founder-thought-leadership-video-shorts",
+      "name": "Founder Governance & Pilot-Purgatory Motion Shorts",
+      "objective": "Repurpose Mike Rodgers' LinkedIn essays on decision registers, Lean/Six Sigma AI operations, and FDE proof into short motion videos.",
+      "goal_keywords": [
+        "video",
+        "personal-brand",
+        "linkedin",
+        "social",
+        "thought-leadership"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "post-to-video"
+      ],
+      "recommended_bot": "grokobot-social",
+      "themes": [
+        "Video",
+        "Social"
+      ],
+      "icp_segment": "Executive buyers evaluating fractional AI leadership on LinkedIn",
+      "channels": [
+        "linkedin-drafts-only"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "draft",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": false,
+        "approval_gate_reason": "Local post-to-video render creates draft MP4 artifacts without publishing externally."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Inspect FDE Proof Portfolio on GitHub — https://github.com/mrodgersjs-web",
+        "deliverables": [
+          "governance-essay-script.md",
+          "executive-short-draft.mp4",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Executive engagement rate on approved founder posts",
+          "Inbound calendar bookings from LinkedIn profile visits"
+        ],
+        "steps": [
+          "Distill one governance principle (e.g., why every AI pilot needs a Named Reviewer before buying software) into a 40-second script.",
+          "Render local beat-timed motion video via post-to-video.",
+          "Attach NDA and no-fabricated-testimonials check receipt for human review."
+        ]
+      },
+      "compliance_check_ids": [
+        "nda-no-client-names",
+        "gate-d-drafts-only"
+      ]
+    },
+    {
+      "id": "fractional-fde-thought-leadership-seo",
+      "name": "Executive AI Governance & Fractional FDE SEO Playbook",
+      "objective": "Capture C-suite search queries comparing fractional Forward Deployed Engineers against Big 4 AI consultancies and full-time Head of AI hires.",
+      "goal_keywords": [
+        "seo",
+        "content",
+        "fde",
+        "governance",
+        "decision-register",
+        "big-4"
+      ],
+      "skills": [
+        "grokobot-marketing",
+        "seo"
+      ],
+      "recommended_bot": "grokobot-content",
+      "themes": [
+        "SEO",
+        "Content"
+      ],
+      "icp_segment": "CEOs, COOs, and CIOs researching AI governance frameworks and fractional AI leadership",
+      "channels": [
+        "organic-search",
+        "ai-search"
+      ],
+      "vertical_scope": [
+        "all"
+      ],
+      "gate_d": {
+        "risk_class": "publish",
+        "default_execution_mode": "draft",
+        "send_executed_default": false,
+        "requires_approval": true,
+        "approval_gate_reason": "Publishing executive essays to CMS requires explicit typed APPROVE <run_id>."
+      },
+      "campaign_template": {
+        "cadence": "weekly",
+        "primary_cta": "Book 30-min Google Meet with Mike — https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qwP6pjHhKl2xtIQtPuNKC4sEP6Pbpz5FO5669D4_Orh1FB8pUFyh5xk4tIrrS9atja3G2tvQ0",
+        "deliverables": [
+          "fde-governance-article-draft.md",
+          "executive-faq-schema.json",
+          "proof.json"
+        ],
+        "success_metrics": [
+          "Organic executive landing page visits to /industry?i=hire-mike and /meet",
+          "Qualified advisory discovery calls booked"
+        ],
+        "steps": [
+          "Outline buyer questions comparing fractional FDE engagements against Big 4 consultancies.",
+          "Draft evidence-backed guide citing verified founder credentials and exact Proposed USD tiers.",
+          "Hold CMS publication for human approval via APPROVE <run_id>."
+        ]
+      },
+      "compliance_check_ids": [
+        "no-staff-placement-or-open-ended-support",
+        "nda-no-client-names",
+        "proposed-usd-label",
+        "gate-d-drafts-only"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "denver-ai-class",
+  "name": "Free Denver AI Classes",
+  "category": "local_funnel_workshop",
+  "owner_entity": "Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC",
+  "commercial_status": "active_free_funnel",
+  "primary_url": "https://www.rodgersintelligence.com/denver-ai-class",
+  "secondary_urls": [
+    "https://www.rodgersintelligence.com/denver-ai-class#seat",
+    "https://www.rodgersintelligence.com/contact"
+  ],
+  "contacts": {
+    "email": "mike@rodgersintelligence.com"
+  },
+  "repos": {
+    "public": [],
+    "private": [
+      "rig-website"
+    ]
+  },
+  "positioning": "Free live 1-hour online AI classes for Denver business owners — bring one real problem, watch a bot draft the fix, and keep the send button in your hands.",
+  "value_proposition": "Four standalone 1-hour live online sessions (Tuesdays and Thursdays, 6:30-7:30 PM Mountain Time / America/Denver, January 5-14, 2027 and repeating January 19-28, 2027), co-hosted by Mike Rodgers (Rodgers Intelligence Group LLC) and James Loehr (Loehr Impact Ventures LLC). Completely free ($0) with nothing to buy, serving as a high-trust local top-of-funnel bridge into RIG Web Design, RIG Bots, and RIG Company OS pilots.",
+  "pricing": {
+    "currency": "USD",
+    "pricing_status": "free",
+    "checkoutEnabled": false,
+    "guarantee": "Free, with nothing to buy — zero hidden pitch trap.",
+    "credit_rollover": null,
+    "refund_policy": null,
+    "summary": "$0 USD Free live 1-hour online workshops for Denver business owners (Jan 2027 cohort, 4 sessions plus 4 repeat dates in America/Denver).",
+    "tiers": [
+      {
+        "name": "Free Live Online Seat (Jan 2027 Cohort)",
+        "price_usd": 0,
+        "billing_model": "free",
+        "status": "live_free",
+        "scope_notes": "Free ($0 USD), Tue/Thu 6:30-7:30 PM America/Denver, Jan 5-14 & Jan 19-28, 2027. Nothing to buy.",
+        "description": "Access to any or all 4 standalone 1-hour live online workshops plus optional website submission for live Session 2 teardown."
+      }
+    ]
+  },
+  "icp": {
+    "primary_audience": "Non-technical Denver metro small-business owners across trades, retail, clinics, professional services, and solo founder shops.",
+    "decision_makers": [
+      "Small-business owner",
+      "Solo founder",
+      "Local shop owner",
+      "Office manager"
+    ],
+    "geography": "Denver metro area, Colorado (America/Denver timezone)",
+    "company_size": "1-35 staff",
+    "required_client_roles": [
+      "Business owner attendee"
+    ],
+    "pain_points": [
+      "Local owners feel pressured by AI hype but distrust paid bootcamps and aggressive sales pitches",
+      "Neighbors cannot find the business cleanly online or hit broken mobile contact links",
+      "Busywork quoting, reminders, and follow-up replies consume evenings after work"
+    ]
+  },
+  "ctas": [
+    {
+      "label": "Save my free seat",
+      "url": "https://www.rodgersintelligence.com/denver-ai-class#seat",
+      "action_type": "free_registration"
+    },
+    {
+      "label": "View all 4 January 2027 class dates",
+      "url": "https://www.rodgersintelligence.com/denver-ai-class",
+      "action_type": "free_registration"
+    }
+  ],
+  "competitors": [
+    "Local Chamber and SBDC workshops",
+    "Generic paid AI bootcamps",
+    "Meetup AI groups"
+  ],
+  "channels": [
+    "Geo-targeted Denver Meta, Instagram, Nextdoor, and LinkedIn ads (drafts-only)",
+    "Denver chambers, BNI chapters, and local networking groups",
+    "James Loehr / Loehr Impact Ventures local network",
+    "Denver local newsletters and press (Denverite, Axios Denver)",
+    "Email registration, reminders, and post-class follow-ups (drafts-only)"
+  ],
+  "approved_claims": [
+    "Free ($0) 1-hour live online AI classes for Denver business owners — Free, with nothing to buy.",
+    "Co-hosted by Mike Rodgers (Rodgers Intelligence Group LLC) and James Loehr (Loehr Impact Ventures LLC).",
+    "Four standalone sessions on Tuesdays and Thursdays, 6:30-7:30 PM America/Denver: Jan 5 (repeats Jan 19), Jan 7 (repeats Jan 21), Jan 12 (repeats Jan 26), and Jan 14 (repeats Jan 28), 2027.",
+    "Attendees can optionally include their website in the sign-up form for a chance at a live fix during Session 2 (Build your website live.)."
+  ],
+  "prohibited_claims": [
+    "Adding hidden ticket fees, fake scarcity, or artificial countdown timers.",
+    "Promising every submitted website will be completely rebuilt for free during the 1-hour class.",
+    "Fabricating past attendee counts, testimonials, or quotes.",
+    "Omitting co-host Loehr Impact Ventures LLC attribution or misstating the Jan 2027 America/Denver dates."
+  ],
+  "written_exclusions": [
+    "No hidden upsell pitch required to attend",
+    "Not custom software development during the 1-hour class"
+  ],
+  "compliance_guardrails": {
+    "zero_fabricated_testimonials": true,
+    "free_no_pitch_trap_disclosure": true,
+    "co_host_attribution_required": "Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC",
+    "exact_dates_timezone_required": "America/Denver",
+    "mandatory_disclosures": [
+      "Free ($0 USD), with nothing to buy — zero pitch trap.",
+      "Co-hosted by Mike Rodgers (Rodgers Intelligence Group LLC) and James Loehr (Loehr Impact Ventures LLC).",
+      "All dates are January 2027, 6:30-7:30 PM Mountain Time (America/Denver): Jan 5/19, Jan 7/21, Jan 12/26, Jan 14/28."
+    ],
+    "rules": [
+      "Always state $0 Free with nothing to buy honestly.",
+      "Always credit both Mike Rodgers (Rodgers Intelligence Group LLC) and James Loehr (Loehr Impact Ventures LLC).",
+      "Always cite exact January 2027 dates and America/Denver timezone."
+    ]
+  },
+  "recommended_skills": [
+    "seo",
+    "ai-seo-tool",
+    "static-ads",
+    "ai-ad-studio",
+    "google-ads",
+    "ai-ad-manager",
+    "post-to-video",
+    "ugc-video",
+    "enrichment-tables",
+    "outbound",
+    "analytics-dashboard"
+  ],
+  "gate_d_policy": {
+    "mode": "strict_drafts_only",
+    "send_executed": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate"
+    ],
+    "draft_only_actions": [
+      "read",
+      "draft"
+    ],
+    "product_specific_holds": [
+      "All geo-targeted Denver paid ad budgets and registration reminder emails require typed APPROVE <run_id>."
+    ]
+  },
+  "metadata": {
+    "timezone": "America/Denver",
+    "time_window": "18:30-19:30 America/Denver",
+    "days": [
+      "Tuesday",
+      "Thursday"
+    ],
+    "duration_minutes": 60,
+    "format": "Live online",
+    "co_hosts": [
+      "Mike Rodgers (Rodgers Intelligence Group LLC)",
+      "James Loehr (Loehr Impact Ventures LLC)"
+    ],
+    "sessions": [
+      {
+        "session_number": 1,
+        "initial_date": "2027-01-05",
+        "repeat_date": "2027-01-19",
+        "title": "Get found. Get the call.",
+        "description": "Fix what neighbors see when they search for you, and answer customers faster."
+      },
+      {
+        "session_number": 2,
+        "initial_date": "2027-01-07",
+        "repeat_date": "2027-01-21",
+        "title": "Build your website live.",
+        "description": "Start with an empty page and finish the hour with a working one."
+      },
+      {
+        "session_number": 3,
+        "initial_date": "2027-01-12",
+        "repeat_date": "2027-01-26",
+        "title": "Hand off the busywork.",
+        "description": "Set up helpers that draft quotes, reminders and replies for you to check."
+      },
+      {
+        "session_number": 4,
+        "initial_date": "2027-01-14",
+        "repeat_date": "2027-01-28",
+        "title": "Bring your hardest question.",
+        "description": "Real problems from Denver owners, worked out on screen."
+      }
+    ]
+  }
+}
