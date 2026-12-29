@@ -1132,6 +1132,43 @@ class TestUnifiedHarnessInstaller(unittest.TestCase):
             self.assertEqual(res_cl_u["status"], "FAIL")
             self.assertTrue(cl_ledger.is_file())
 
+    def test_ledger_stripped_grokobot_run_py_fails_verify(self) -> None:
+        # Stripping grokobot-marketing/run.py from ledger JSON AND deleting it on disk MUST fail --verify (exit 1).
+        for target, ledger_rel, run_rel in (
+            ("antigravity", ".gemini/config/skills", "grokobot-marketing/run.py"),
+            ("codex", ".codex/skills", "grokobot-marketing/run.py"),
+        ):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as td:
+                home = Path(td)
+                _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", target, "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                    expected_rc=0,
+                )
+                skills_root = home / ledger_rel
+                ledger_p = skills_root / LEDGER_FILENAME
+                data = json.loads(ledger_p.read_text(encoding="utf-8"))
+                self.assertIn(run_rel, data["files"])
+                del data["files"][run_rel]
+                if target == "codex" and isinstance(data.get("extra_files"), dict):
+                    data["extra_files"].pop(f".agents/skills/{run_rel}", None)
+                    mirror_run = home / ".agents/skills" / run_rel
+                    if mirror_run.is_file():
+                        mirror_run.unlink()
+                ledger_p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+                (skills_root / run_rel).unlink()
+
+                res = _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", target, "--verify", "--home", str(home), "--json"],
+                    expected_rc=1,
+                )
+                self.assertEqual(res["status"], "FAIL")
+                self.assertTrue(
+                    any("grokobot-marketing/run.py" in e for e in res["errors"]),
+                    f"expected grokobot-marketing/run.py error, got: {res['errors']}",
+                )
+
     def test_aside_skills_dir_dotdot_traversal_rejected_before_mkdir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)

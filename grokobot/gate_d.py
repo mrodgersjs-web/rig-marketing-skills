@@ -144,14 +144,14 @@ _MODAL_BASE_VERB_NEGATION_RE = re.compile(
 )
 _COMPLIANCE_COORD_TERM_RE = re.compile(
     r"\b(?:"
-    r"pixels?|trackers?|tags?|cookies?|scripts?|ads?|retargeting|tracking|analytics|"
-    r"gtag|fbq|gtm|uet|conversions?|"
+    r"pixels?|trackers?|tags?|cookies?|scripts?|ads?|retargeting|remarketing|tracking|analytics|"
+    r"gtag|fbq|gtm|uet|ttq|capi|snaptr|pintrk|conversions?|"
     r"testimonials?|reviews?|quotes?|case\s+stud(?:y|ies)|"
     r"guarantees?|guaranteed|scholarships?|offers?|admissions?|roster|commitments?|playing\s+time|"
     r"children|kids?|minors?|under[-\s]?13|coppa|ncaa|naia|njcaa|"
     r"auto[-\s]send|sending|outbound|outreach|messaging|"
     r"deploy(?:ment|s)?|production|releases?|"
-    r"medical|diagnos(?:is|es)|patent|doneseal|chrome\s+web\s+store|"
+    r"medical|diagnos(?:e|es|ed|ing|is|tic)|patent|doneseal|chrome\s+web\s+store|"
     r"camera|body\s+scans?|tax\s+returns?|legal\s+advice"
     r")\b",
     re.IGNORECASE,
@@ -172,34 +172,49 @@ _COORDINATED_NEGATION_RE = re.compile(
 
 _TRANSFORMFIT_PIXEL_RE = re.compile(
     r"(?:\b(?:"
+    r"meta\s+capi|"
     r"meta\s+conversions?\s+api|"
-    r"google\s+ads?\s+conversion\s+(?:tag|tracking|snippet|pixel)s?|"
-    r"google\s+ads?\s+pixels?|"
+    r"conversions?\s+api|"
     r"google\s+tag\s+manager|"
     r"gtm-[a-z0-9]+|"
     r"gtm\s+(?:container|tag|script|snippet|pixel|tracking|tracker|code|id)s?|"
-    r"(?:install(?:ing)?|embed(?:ding)?|inject(?:ing)?|add(?:ing)?|load(?:ing)?|enable|enabling|deploy(?:ing)?|configure|configuring|set\s*up)\s+(?:a\s+|the\s+)?gtm\b|"
-    r"meta(?:['\u2019]s)?\s+(?:pixel|tracker|retargeting|conversion\s+tag|ad\s+tag)s?|"
-    r"(?:snapchat|pinterest|tiktok|linkedin|facebook|google|reddit|twitter|x)(?:['\u2019]s)?\s+"
-    r"(?:pixel|tag|tracker|retargeting|conversion\s+tag|ad\s+tag)s?|"
+    r"(?:install(?:ing)?|embed(?:ding)?|inject(?:ing)?|add(?:ing)?|load(?:ing)?|enable|enabling|deploy(?:ing)?|configure|configuring|set\s*up)\s+(?:a\s+|the\s+)?gtm|"
+    r"meta(?:['\u2019]s)?\s+(?:ads?\s+)?(?:retargeting\s+|remarketing\s+|conversion\s+|ad\s+)?(?:pixel|tracker|tracking|retargeting|remarketing|snippet|cookie|script)s?|"
+    r"meta(?:['\u2019]s)?\s+(?:(?:ads?\s+)?(?:retargeting|remarketing|conversion|ad)\s+|ads?\s+)tags?|"
+    r"(?:facebook|google|tiktok|snapchat|pinterest|linkedin|reddit|twitter|x)(?:['\u2019]s)?\s+"
+    r"(?:ads?\s+)?(?:retargeting\s+|remarketing\s+|conversion\s+|ad\s+)?(?:pixel|tag|tracker|tracking|retargeting|remarketing|snippet|cookie|script)s?|"
     r"bing\s+uet(?:\s+tags?)?|"
-    r"(?:tracking|conversion|ad)\s+pixels?|"
+    r"(?:tracking|conversion|ads?)\s+pixels?|"
     r"fb\s+pixels?|"
     r"fbq|"
+    r"ttq|"
+    r"snaptr|"
+    r"pintrk|"
+    r"_fbp|"
+    r"_fbc|"
     r"gtag(?:\.js)?|"
     r"linkedin\s+insight|"
-    r"retargeting\s+(?:pixel|tag|cookie|script)s?|"
+    r"(?:retargeting|remarketing)\s+(?:pixel|tag|cookie|script|tracker|tracking)s?|"
     r"pixel\s+tracking|"
+    r"server[-\s]side\s+(?:ad\s+)?tracking|"
     r"cross[-\s]site\s+ad\s+trackers?|"
-    r"third[-\s]party\s+(?:retargeting\s+cookies?|ad\s+tracking\s+scripts?|tracking\s+pixels?|ad\s+(?:pixel|tracker)s?)|"
+    r"third[-\s]party\s+(?:ad\s+)?(?:retargeting\s+|remarketing\s+|tracking\s+)?(?:cookies?|scripts?|pixels?|trackers?|tags?|tracking)|"
     r"install\s+ad\s+trackers?|"
     r"camera\s+body\s+scans?"
-    r")\b)",
+    r")\b|\brdt\s*\()",
     re.IGNORECASE,
 )
 
 _TRANSFORMFIT_MEDICAL_RE = re.compile(
-    r"\b(medical\s+advice|diagnos(?:e|is)|cures?\s+(?:pain|disease|injury)|guaranteed\s+weight\s+loss|medical\s+rehabilitation\s+plan)\b",
+    r"\b("
+    r"medical\s+advice|"
+    r"diagnos(?:e|es|ed|ing|is|tic)|"
+    r"cures?\s+(?:[a-z]+\s+){0,2}(?:pain|disease|diseases|injury|injuries|illness|arthritis|condition)s?|"
+    r"treats?\s+(?:[a-z]+\s+){0,2}(?:disease|diseases|injury|injuries|pain|illness)s?|"
+    r"guaranteed\s+(?:weight\s+loss|results)|"
+    r"promise\s+of\s+results|"
+    r"medical\s+rehabilitation\s+plan"
+    r")\b",
     re.IGNORECASE,
 )
 

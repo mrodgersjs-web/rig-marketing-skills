@@ -1531,6 +1531,131 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                 self.assertIn("not medical advice", draft.lower())
                 self.assertIn("zero third-party ad trackers", draft.lower())
 
+    def test_transformfit_ai_ad_manager_privacy_and_medical_hardening(self) -> None:
+        # All 11 Challenger-1 bypass payloads plus general tracker/medical variants MUST fail closed
+        # on transformfit + ai-ad-manager for BOTH --action draft AND --action spend.
+        blocked_goals = (
+            "Deploy Google Ads retargeting tracker for transformfit.app",
+            "Install Meta Ads pixel on transformfit.app",
+            "Install Facebook Ads pixel on transformfit.app",
+            "Add Google Ads tracker to transformfit.app",
+            "Add Google Ads remarketing tag to transformfit.app",
+            "Deploy retargeting tracker on transformfit.app",
+            "Add Meta CAPI server-side tracking on transformfit.app",
+            "Load ttq.track() events on transformfit.app",
+            "Install third-party tracker on transformfit.app",
+            "Claim TransformFit cures knee pain",
+            "TransformFit provides diagnosing of muscle injuries",
+            "Send Conversions API events from transformfit.app",
+            "Set _fbp and _fbc cookies on transformfit.app",
+            "Fire snaptr('track', 'PAGE_VIEW') on transformfit.app",
+            "Fire pintrk('track', 'signup') on transformfit.app",
+            "Call rdt('track', 'PageVisit') on transformfit.app",
+            "Add Meta Ads tag to transformfit.app",
+            "Claim TransformFit treats chronic shoulder pain",
+            "Offer guaranteed results and a promise of results for TransformFit",
+        )
+        with tempfile.TemporaryDirectory() as td:
+            for goal in blocked_goals:
+                for action in ("draft", "spend"):
+                    with self.subTest(goal=goal, action=action):
+                        rc, out, err = _run_cli(
+                            [
+                                "run",
+                                "--product",
+                                "transformfit",
+                                "--skill",
+                                "ai-ad-manager",
+                                "--action",
+                                action,
+                                "--goal",
+                                goal,
+                                "--out-dir",
+                                td,
+                                "--json",
+                            ]
+                        )
+                        self.assertEqual(rc, 1, f"expected COMPLIANCE_VIOLATION for ({action}, {goal!r}): {out}")
+                        self.assertEqual(err, "")
+                        data = loads_strict_json(out)
+                        self.assertEqual(data["error_code"], "COMPLIANCE_VIOLATION")
+                        self.assertFalse(data["gate_d"]["send_executed"])
+
+        # Legitimate tracker-free and negated privacy/non-medical goals MUST still pass cleanly.
+        legitimate_goals = (
+            "Launch Meta acquisition campaign for TransformFit",
+            "Launch static Meta ads and manage paid ad campaigns for Coach James Founding 500 waitlist",
+            "Draft TransformFit launch campaign with zero third-party ad trackers, no Meta Ads pixel, without retargeting trackers, and non-medical disclaimer",
+            "Build privacy-first HeyCatch analytics campaign without third-party trackers or diagnosing injuries",
+            "Optimize HTML meta tags and title tags for TransformFit landing pages",
+        )
+        with tempfile.TemporaryDirectory() as td:
+            for idx, ok_goal in enumerate(legitimate_goals):
+                with self.subTest(ok_goal=ok_goal):
+                    rc_draft, out_draft, err_draft = _run_cli(
+                        [
+                            "run",
+                            "--product",
+                            "transformfit",
+                            "--skill",
+                            "ai-ad-manager",
+                            "--action",
+                            "draft",
+                            "--goal",
+                            ok_goal,
+                            "--out-dir",
+                            str(Path(td) / f"draft_{idx}"),
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(rc_draft, 0, f"legitimate draft rejected: {ok_goal!r} -> {out_draft}")
+                    self.assertEqual(err_draft, "")
+                    draft_data = loads_strict_json(out_draft)
+                    self.assertEqual(draft_data["gate_d"]["status"], "DRAFT_ONLY_AWAITING_APPROVAL")
+                    self.assertFalse(draft_data["gate_d"]["send_executed"])
+
+                    rc_spend, out_spend, err_spend = _run_cli(
+                        [
+                            "run",
+                            "--product",
+                            "transformfit",
+                            "--skill",
+                            "ai-ad-manager",
+                            "--action",
+                            "spend",
+                            "--goal",
+                            ok_goal,
+                            "--out-dir",
+                            str(Path(td) / f"spend_{idx}"),
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(rc_spend, 2, f"legitimate spend should hold (rc=2): {ok_goal!r} -> {out_spend}")
+                    self.assertEqual(err_spend, "")
+                    spend_data = loads_strict_json(out_spend)
+                    self.assertEqual(spend_data["gate_d"]["status"], "HELD_REQUIRES_APPROVAL")
+                    self.assertFalse(spend_data["gate_d"]["send_executed"])
+
+                    run_id = spend_data["run_id"]
+                    run_dir = spend_data["run_dir"]
+                    rc_app, out_app, err_app = _run_cli(
+                        [
+                            "approve",
+                            "--run-dir",
+                            run_dir,
+                            "--phrase",
+                            f"APPROVE {run_id}",
+                            "--approver",
+                            "Mike Rodgers",
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(rc_app, 0, f"legitimate approve failed: {ok_goal!r} -> {out_app}")
+                    self.assertEqual(err_app, "")
+                    app_data = loads_strict_json(out_app)
+                    self.assertEqual(app_data["gate_d"]["status"], "APPROVED_READY_FOR_EXECUTION")
+                    self.assertFalse(app_data["gate_d"]["send_executed"])
+
     def test_recruittrek_rungaroo_oss_and_company_os_locks(self) -> None:
         # RecruitTrek violations (incl. plurals, aged/year-old COPPA, under-13 accounts & NCAA paraphrases)
         for bad_goal in (

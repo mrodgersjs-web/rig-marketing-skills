@@ -1216,7 +1216,7 @@ def _validate_pack_json(root: Path) -> list[str]:
                             or "\\" in rel_str
                             or rel_path.is_absolute()
                             or ".." in rel_path.parts
-                            or not rel_path.stem
+                            or not rel_path.stem.strip()
                             or rel_path.name == ".py"
                         ):
                             errors.append(

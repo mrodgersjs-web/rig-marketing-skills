@@ -621,6 +621,8 @@ class TestPlantedFailures(unittest.TestCase):
             "curl_done_test": lambda p: p["done_tests"][0].update({"run": ["curl", "https://example.com"]}),
             "empty_run": lambda p: p["done_tests"][0].update({"run": []}),
             "inline_python_c": lambda p: p["done_tests"][0].update({"run": ["{python}", "-c", "print(1)"]}),
+            "whitespace_stem": lambda p: p["done_tests"][0].update({"run": ["{python}", "scripts/ .py"]}),
+            "tab_stem": lambda p: p["done_tests"][0].update({"run": ["{python}", "scripts/\t.py"]}),
         }
         for label, mutate in mutations.items():
             with self.subTest(case=label), self._with_repo() as td:

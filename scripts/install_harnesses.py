@@ -54,6 +54,7 @@ TARGET_CHOICES = ("antigravity", "aside", "claude-code", "agentsroom", "cloud-ro
 MODE_CHOICES = ("slim", "full")
 
 ROUTING_META_REL = "grokobot-marketing/routing-metadata.json"
+GROKOBOT_RUN_REL = "grokobot-marketing/run.py"
 ASIDE_ROUTINE_REL = "grokobot-marketing/ROUTINE.md"
 ASIDE_MANIFEST_REL = "grokobot-marketing/aside-manifest.json"
 
@@ -1250,6 +1251,16 @@ def _verify_ledger_common(
             errors.extend(_verify_skill_md(install_root / slug / "SKILL.md", slug, install_root, stop_at))
         if ROUTING_META_REL not in files_map_recorded:
             errors.append(f"{expected_target}: ledger files missing required entry '{ROUTING_META_REL}'")
+        if GROKOBOT_RUN_REL not in files_map_recorded:
+            errors.append(f"{expected_target}: ledger files missing required entry '{GROKOBOT_RUN_REL}'")
+        run_py_path = install_root / _validate_rel_path(GROKOBOT_RUN_REL)
+        try:
+            _assert_safe_confined_path(run_py_path, install_root, stop_at)
+        except InstallerError as exc:
+            errors.append(f"{expected_target}: {exc}")
+        else:
+            if not run_py_path.is_file():
+                errors.append(f"{expected_target}: missing {GROKOBOT_RUN_REL} at {run_py_path}")
         # Verify routing-metadata.json
         rm_path = install_root / _validate_rel_path(ROUTING_META_REL)
         try:
