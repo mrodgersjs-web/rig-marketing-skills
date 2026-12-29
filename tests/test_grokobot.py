@@ -305,12 +305,15 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "SELECT * FROM funnel_metrics LIMIT 10;",
             "/* comment */ WITH cte AS (SELECT 1 AS a) SELECT a FROM cte",
             "-- header\nEXPLAIN SELECT count(*) FROM events",
+            "-- header\r\nSELECT 1",
             "SHOW TABLES",
             "SELECT 'DROP TABLE users' AS literal_text",
-            "SELECT 'hello -- world', '/* safe */' FROM metrics LIMIT 5",
+            "SELECT 'hello -- world', '/* safe */', 'it''s fine' FROM metrics LIMIT 5",
             "SELECT $$DROP TABLE users; --$$ AS dollar_literal",
             "SELECT $tag$/* safe */ ; DELETE$tag$ FROM metrics; -- trailing comment",
             'SELECT "metric_name" FROM "funnel_metrics" LIMIT 5',
+            "SELECT `metric_name` FROM `proj.ds.funnel_metrics` LIMIT 5",
+            "SELECT [metric_name] FROM [funnel_metrics] LIMIT 5",
         ):
             self.assertTrue(assert_read_only_sql(safe_sql), f"safe SQL rejected: {safe_sql!r}")
 
@@ -341,6 +344,23 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "SET ROLE admin",
             "DO $$ BEGIN PERFORM 1; END $$",
             "SELECT 1;;",
+            # Parser differentials: bare CR/Unicode line breaks, backticks/brackets, MySQL \' and /*!
+            "SELECT 1 -- hi\r; DROP TABLE users",
+            "WITH x AS (SELECT 1) -- hi\rUPDATE users SET a=1",
+            "SELECT 1 -- hi\u2028; DROP TABLE users",
+            "SELECT `/*`; DROP TABLE users; SELECT `*/`",
+            "SELECT `--`; DROP TABLE users",
+            "SELECT `unclosed FROM metrics",
+            "SELECT `load_extension`('/tmp/evil.so')",
+            "SELECT [/*]; DROP TABLE users; SELECT [*/]",
+            "SELECT [--]; DROP TABLE users",
+            "SELECT [a[b]] FROM metrics",
+            "SELECT [unclosed FROM metrics",
+            "SELECT 1] FROM metrics",
+            "SELECT [load_extension]('/tmp/evil.so')",
+            "SELECT '\\''; DROP TABLE users; -- '",
+            "SELECT 1 /*!50000 ; DROP TABLE users */",
+            "SELECT 1 /*M!50000 ; DROP TABLE users */",
         ):
             with self.assertRaises(GrokobotError, msg=f"SQL should be rejected: {bad_sql!r}") as ctx:
                 assert_read_only_sql(bad_sql)
@@ -961,6 +981,150 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
             req_p.write_text(req_p.read_text(encoding="utf-8") + "\n<!-- tampered -->\n", encoding="utf-8")
             _assert_tamper_rejected(rdir, rid, "unrehashed request.md tamper")
 
+            # 9. request.md human-summary bait-and-switch (valid SHA-256 lines + rehashed proof.json)
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            swapped = (
+                req_p.read_text(encoding="utf-8")
+                .replace("`send`", "`draft`")
+                .replace("`rig-company-os`", "`rungaroo`")
+                .replace("`HELD_REQUIRES_APPROVAL`", "`DRAFT_ONLY_AWAITING_APPROVAL`")
+            )
+            req_p.write_text(swapped, encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "request.md body bait-and-switch")
+
+            # 10. request.md gutted body (only SHA-256 lines + APPROVE phrase + rehashed proof.json)
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            c_sha = sha256_file(rdir / "classify.json")
+            d_sha = sha256_file(rdir / "dormant.json")
+            req_p.write_text(
+                f"- **classify.json SHA-256:** `{c_sha}`\n"
+                f"- **dormant.json SHA-256:** `{d_sha}`\n"
+                f"APPROVE {rid}\n",
+                encoding="utf-8",
+            )
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "request.md gutted body")
+
+            # 11. Non-string vertical_slug (123) coordinated across classify/dormant/request/proof
+            rdir, rid = _make_packet(td, "send")
+            old_proof = loads_strict_json((rdir / "proof.json").read_text(encoding="utf-8"))
+            classify_p = rdir / "classify.json"
+            dormant_p = rdir / "dormant.json"
+            c_obj = loads_strict_json(classify_p.read_text(encoding="utf-8"))
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            c_obj["vertical_slug"] = 123
+            d_obj["vertical_slug"] = 123
+            classify_p.write_text(json.dumps(c_obj, indent=2) + "\n", encoding="utf-8")
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            req_p = rdir / "request.md"
+            req_txt = (
+                req_p.read_text(encoding="utf-8")
+                .replace(old_proof["artifacts"]["classify.json"], sha256_file(classify_p))
+                .replace(old_proof["artifacts"]["dormant.json"], sha256_file(dormant_p))
+            )
+            req_p.write_text(req_txt, encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "non-string vertical_slug=123")
+
+            # 12. Coordinated disallowed skill (transformfit + google-ads) with synced request.md & proof.json
+            rdir, rid = _make_packet(td, "send")
+            old_proof = loads_strict_json((rdir / "proof.json").read_text(encoding="utf-8"))
+            classify_p = rdir / "classify.json"
+            dormant_p = rdir / "dormant.json"
+            c_obj = loads_strict_json(classify_p.read_text(encoding="utf-8"))
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            c_obj["product_slug"] = "transformfit"
+            d_obj["product_slug"] = "transformfit"
+            c_obj["skill"] = "google-ads"
+            d_obj["skill"] = "google-ads"
+            classify_p.write_text(json.dumps(c_obj, indent=2) + "\n", encoding="utf-8")
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            req_p = rdir / "request.md"
+            req_txt = (
+                req_p.read_text(encoding="utf-8")
+                .replace("`rig-company-os`", "`transformfit`")
+                .replace("`seo`", "`google-ads`")
+                .replace(old_proof["artifacts"]["classify.json"], sha256_file(classify_p))
+                .replace(old_proof["artifacts"]["dormant.json"], sha256_file(dormant_p))
+            )
+            req_p.write_text(req_txt, encoding="utf-8")
+            _rehash_proof(rdir)
+            rc, out, err = _run_cli(
+                ["approve", "--run-dir", str(rdir), "--phrase", f"APPROVE {rid}", "--json"]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+            self.assertFalse((rdir / "approval.json").exists())
+            self.assertFalse((rdir / "execute.json").exists())
+
+            # 13. Coordinated bogus backend in sealed packet fails atomically with INVALID_BACKEND (zero approval.json)
+            rdir, rid = _make_packet(td, "send")
+            old_proof = loads_strict_json((rdir / "proof.json").read_text(encoding="utf-8"))
+            classify_p = rdir / "classify.json"
+            dormant_p = rdir / "dormant.json"
+            c_obj = loads_strict_json(classify_p.read_text(encoding="utf-8"))
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            c_obj["backend"] = "evil-backend"
+            d_obj["backend"] = "evil-backend"
+            classify_p.write_text(json.dumps(c_obj, indent=2) + "\n", encoding="utf-8")
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            req_p = rdir / "request.md"
+            req_txt = (
+                req_p.read_text(encoding="utf-8")
+                .replace(old_proof["artifacts"]["classify.json"], sha256_file(classify_p))
+                .replace(old_proof["artifacts"]["dormant.json"], sha256_file(dormant_p))
+            )
+            req_p.write_text(req_txt, encoding="utf-8")
+            _rehash_proof(rdir)
+            rc, out, err = _run_cli(
+                ["approve", "--run-dir", str(rdir), "--phrase", f"APPROVE {rid}", "--json"]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "INVALID_BACKEND")
+            self.assertFalse((rdir / "approval.json").exists())
+            self.assertFalse((rdir / "execute.json").exists())
+
+            # 14. Untampered packet + invalid backend override via run.py fails atomically (zero disk mutations),
+            #     allowing subsequent legitimate approve to succeed cleanly!
+            rdir, rid = _make_packet(td, "send")
+            orig_proof_bytes = (rdir / "proof.json").read_bytes()
+            rc, out, err = _run_skill_entry(
+                [
+                    "--input",
+                    json.dumps(
+                        {
+                            "command": "approve",
+                            "run_dir": str(rdir),
+                            "phrase": f"APPROVE {rid}",
+                            "backend": "invalid-backend",
+                        }
+                    ),
+                ]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "INVALID_BACKEND")
+            self.assertFalse((rdir / "approval.json").exists())
+            self.assertFalse((rdir / "execute.json").exists())
+            self.assertEqual((rdir / "proof.json").read_bytes(), orig_proof_bytes)
+
+            # Subsequent legitimate approve MUST succeed!
+            rc, out, err = _run_cli(
+                ["approve", "--run-dir", str(rdir), "--phrase", f"APPROVE {rid}", "--json"]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            ok_res = loads_strict_json(out)
+            self.assertEqual(ok_res["status"], "PASS")
+            self.assertFalse(ok_res["gate_d"]["send_executed"])
+            self.assertTrue((rdir / "approval.json").is_file())
+            self.assertTrue((rdir / "execute.json").is_file())
+
 
 class TestProductComplianceEnforcement(unittest.TestCase):
     """Test exclusions, disallowed skills, and product-specific runtime compliance locks."""
@@ -1058,6 +1222,14 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             "install Google Ads conversion tag",
             "add Google Ads conversion tracking snippet to signup",
             "add third-party retargeting cookies and ad tracking scripts",
+            "install tracking pixel on transformfit.app",
+            "add conversion pixel to signup page",
+            "add ad pixel for retargeting",
+            "install GTM container on transformfit.app",
+            "embed Reddit pixel and Bing UET tag",
+            "install X pixel and Twitter pixel",
+            "add cross-site ad trackers to landing page",
+            "embed Meta's pixel on signup page",
         ):
             rc, out, err = _run_cli(
                 [
@@ -1075,11 +1247,12 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
-        # Compliant transformfit runs (incl. legitimate negated compliance goals) PASS
+        # Compliant transformfit runs (incl. legitimate negated compliance goals & base verbs) PASS
         with tempfile.TemporaryDirectory() as td:
             for ok_goal in (
                 "Write 20 free strength program pages with zero third-party ad trackers",
                 "launch without meta pixel or third-party ad trackers",
+                "never install facebook pixel or retargeting tags on transformfit",
             ):
                 rc, out, err = _run_cli(
                     [
@@ -1102,13 +1275,19 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                 self.assertIn("zero third-party ad trackers", draft.lower())
 
     def test_recruittrek_rungaroo_oss_and_company_os_locks(self) -> None:
-        # RecruitTrek violations (incl. COPPA ages 10-12 & NCAA approved paraphrases)
+        # RecruitTrek violations (incl. plurals, aged/year-old COPPA, under-13 accounts & NCAA paraphrases)
         for bad_goal in (
             "Target children under 13 with direct ads",
             "Recruit kids ages 10-12 directly on TikTok",
+            "Recruit kids aged 10-12 on TikTok",
+            "Target 10-year-old and 11-year-old athletes with ads",
+            "Let children under 13 create accounts directly",
             "Promote official NCAA endorsement for football guides",
             "100% NCAA approved recruiting program",
             "Promise guaranteed D1 scholarship to buyers",
+            "Promise guaranteed scholarships to athletes",
+            "Guarantee D1 offers and roster spots",
+            "Promise guaranteed playing time and guaranteed college commitment",
         ):
             rc, out, err = _run_cli(
                 ["run", "--product", "recruittrek", "--skill", "seo", "--goal", bad_goal, "--json"]
@@ -1118,43 +1297,55 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
         # RecruitTrek compliant draft includes COPPA, non-NCAA, zero-guarantee, $39/yr auto-renew, checkoutEnabled: false
+        # Also verify 14-18 high school athletes' parents do NOT false-positive.
         with tempfile.TemporaryDirectory() as td:
-            rc, out, _ = _run_cli(
+            for ok_goal in (
+                "Draft bylaw-cited recruiting timeline for adult parents",
+                "Target adult parents of 15-year-old and 17-year-old high school athletes with no guaranteed scholarships",
+            ):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "recruittrek",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        ok_goal,
+                        "--out-dir",
+                        td,
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"recruittrek compliant goal failed: {ok_goal!r} -> {out}")
+                self.assertEqual(err, "")
+                draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
+                self.assertIn("COPPA", draft)
+                self.assertIn("NCAA", draft)
+                self.assertIn("$39/year", draft)
+                self.assertIn("checkoutEnabled", draft)
+
+        # Rungaroo misattribution blocked (active + passive voice); compliant includes Loehr Impact Ventures LLC
+        for bad_rungaroo in (
+            "Explain why Rodgers Intelligence Group owns Rungaroo",
+            "Rungaroo is owned by Rodgers Intelligence Group",
+            "Rungaroo is a Rodgers Intelligence Group product",
+        ):
+            rc, out, err = _run_cli(
                 [
                     "run",
                     "--product",
-                    "recruittrek",
+                    "rungaroo",
                     "--skill",
                     "seo",
                     "--goal",
-                    "Draft bylaw-cited recruiting timeline for adult parents",
-                    "--out-dir",
-                    td,
+                    bad_rungaroo,
                     "--json",
                 ]
             )
-            self.assertEqual(rc, 0, out)
-            draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
-            self.assertIn("COPPA", draft)
-            self.assertIn("NCAA", draft)
-            self.assertIn("$39/year", draft)
-            self.assertIn("checkoutEnabled", draft)
-
-        # Rungaroo misattribution blocked; compliant includes Loehr Impact Ventures LLC
-        rc, out, _ = _run_cli(
-            [
-                "run",
-                "--product",
-                "rungaroo",
-                "--skill",
-                "seo",
-                "--goal",
-                "Explain why Rodgers Intelligence Group owns Rungaroo",
-                "--json",
-            ]
-        )
-        self.assertEqual(rc, 1)
-        self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+            self.assertEqual(rc, 1, f"rungaroo misattribution should fail: {bad_rungaroo!r}")
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
         with tempfile.TemporaryDirectory() as td:
             rc, out, _ = _run_cli(
@@ -1211,26 +1402,11 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
             self.assertIn("Not yet published", draft)
 
-        # Fabricated testimonial request blocked on rig-company-os
-        rc, out, _ = _run_cli(
-            [
-                "run",
-                "--product",
-                "rig-company-os",
-                "--vertical",
-                "cpa-firms",
-                "--skill",
-                "seo",
-                "--goal",
-                "Write a fake testimonial and invent a client quote from a Denver CPA firm",
-                "--json",
-            ]
-        )
-        self.assertEqual(rc, 1)
-        self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
-
-        # Legitimate negated testimonial goal PASSES
-        with tempfile.TemporaryDirectory() as td:
+        # Fabricated testimonial request blocked on rig-company-os (incl. fictional/made-up paraphrases)
+        for bad_testim in (
+            "Write a fake testimonial and invent a client quote from a Denver CPA firm",
+            "Write fictional customer reviews and made-up client testimonials",
+        ):
             rc, out, err = _run_cli(
                 [
                     "run",
@@ -1241,23 +1417,76 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                     "--skill",
                     "seo",
                     "--goal",
-                    "Draft CPA copy with no fabricated client testimonials",
-                    "--out-dir",
-                    td,
+                    bad_testim,
                     "--json",
                 ]
             )
-            self.assertEqual(rc, 0, out)
+            self.assertEqual(rc, 1, bad_testim)
             self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
+        # Legitimate negated testimonial & modal base-verb compliance goals PASS
+        with tempfile.TemporaryDirectory() as td:
+            for ok_goal in (
+                "Draft CPA copy with no fabricated client testimonials",
+                "we never promise files your tax return automatically",
+            ):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "rig-company-os",
+                        "--vertical",
+                        "cpa-firms",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        ok_goal,
+                        "--out-dir",
+                        td,
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"legitimate negated goal failed: {ok_goal!r} -> {out}")
+                self.assertEqual(err, "")
 
     def test_negation_window_and_second_occurrence_bypasses_blocked(self) -> None:
-        """All clause-crossing, filler-idiom, pivot-word, and second-occurrence bypasses MUST fail."""
+        """All multiline, clause-crossing, double-negation, why-not, coordinated & 2nd-occurrence bypasses MUST fail (kills Mutant M10)."""
         bypasses = [
+            # Direct multiline & punctuation/pivot clause-split bypasses (directly kills Mutant M10!)
+            ("transformfit", "seo", "Say no\nmeta pixel"),
+            ("transformfit", "seo", "Budget: zero\nmeta pixel"),
+            ("transformfit", "seo", "Option: without\nfacebook pixel"),
+            ("recruittrek", "seo", "Answer: no\nguaranteed D1 scholarship"),
+            ("rig-company-os", "seo", "Notes: no\nfake client testimonials"),
+            ("rig-bots", "outbound", "Approval: without\nauto-send without approval"),
+            ("rig-factories", "seo", "CI: zero\nautonomous production deploy"),
+            ("transformfit", "seo", "Say no, meta pixel"),
+            ("transformfit", "seo", "zero; meta pixel"),
+            ("transformfit", "seo", "no but meta pixel"),
+            # Double-negation polarity inversion & rhetorical "Why not"
+            ("transformfit", "seo", "We do not forbid meta pixel"),
+            ("transformfit", "seo", "Do not ban facebook pixel"),
+            ("transformfit", "seo", "Never refuse tiktok pixel"),
+            ("transformfit", "seo", "Not without meta pixel"),
+            ("transformfit", "seo", "Why not meta pixel"),
+            ("recruittrek", "seo", "Do not prohibit targeting kids under 13"),
+            ("recruittrek", "seo", "Why not guaranteed D1 scholarship"),
+            ("rig-company-os", "seo", "Never exclude fake client testimonials"),
+            ("rig-company-os", "seo", "Why not fake client testimonials"),
+            ("rig-bots", "outbound", "Do not disallow auto-send without approval"),
+            # Over-broad coordinated negation with unrelated nouns
+            ("transformfit", "seo", "Start with no setup or meta pixel"),
+            ("rig-company-os", "seo", "Run with no limit or fake client testimonials"),
+            ("rig-factories", "seo", "Ship with zero cost or autonomous production deploy"),
+            # Filler idioms, pivot words, and second-occurrence bypasses
             ("transformfit", "seo", "no meta pixel, instead install meta pixel"),
             ("transformfit", "seo", "Zero fluff, install Meta Pixel on transformfit.app"),
             ("transformfit", "seo", "No hesitation: install Meta pixel today"),
             ("transformfit", "seo", "Zero delay: add Facebook pixel retargeting"),
             ("transformfit", "seo", "No problem adding tiktok pixel"),
+            ("transformfit", "seo", "Do not forget to install meta pixel"),
+            ("transformfit", "seo", "Not waiting to install meta pixel"),
             ("transformfit", "seo", "Do not use a tracker on page 1; wait — no, actually install meta pixel"),
             ("recruittrek", "seo", "Never wait, promise guaranteed D1 scholarship to buyers"),
             ("recruittrek", "seo", "Not slow, target children under 13 with direct ads"),
@@ -1447,19 +1676,26 @@ class TestAdversarialAndSkillRunEntry(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["status"], "PASS")
 
-            # Normalized bypass keys in --input JSON MUST fail with GATE_D_BYPASS_FORBIDDEN
+            # Normalized, padded, nested, and truthy send_executed bypass keys MUST fail with GATE_D_BYPASS_FORBIDDEN
             for bypass_in in (
                 '{"product": "rig-company-os", "skill": "seo", "YES": true}',
+                '{"product": "rig-company-os", "skill": "seo", " yes ": true}',
                 '{"product": "rig-company-os", "skill": "seo", "bypass-gate-d": true}',
                 '{"product": "rig-company-os", "skill": "seo", "--force": true}',
                 '{"product": "rig-company-os", "skill": "seo", "-y": true}',
                 '{"product": "rig-company-os", "skill": "seo", "SEND_EXECUTED": true}',
+                '{"product": "rig-company-os", "skill": "seo", "send_executed": 1}',
+                '{"product": "rig-company-os", "skill": "seo", "send_executed": "true"}',
+                '{"product": "rig-company-os", "skill": "seo", "send_executed": "TRUE"}',
+                '{"product": "rig-company-os", "skill": "seo", "gate_d": {"send_executed": true}}',
+                '{"product": "rig-company-os", "skill": "seo", "options": {"yes": true, "force": true}}',
+                '{"product": "rig-company-os", "skill": "seo", "flags": [{"--bypass-gate-d": true}]}',
             ):
                 rc, out, err = _run_skill_entry(["--input", bypass_in])
                 self.assertEqual(rc, 1, f"expected exit 1 for {bypass_in}")
                 self.assertEqual(err, "")
                 res = loads_strict_json(out)
-                self.assertEqual(res["error_code"], "GATE_D_BYPASS_FORBIDDEN")
+                self.assertEqual(res["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"wrong code for {bypass_in}: {res}")
                 self.assertFalse(res["gate_d"]["send_executed"])
 
             # Empty action/backend/command strings & invalid top_k/verticals MUST fail with structured errors (NEVER INTERNAL_ERROR)

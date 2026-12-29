@@ -49,20 +49,25 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
 )
 _DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
 _SQL_WORD_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
+_SQL_LINE_BREAKS: frozenset[str] = frozenset({"\n", "\r", "\u0085", "\u2028", "\u2029"})
+_FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset({"LOAD_EXTENSION", "EXEC", "EXECUTE"})
 
 
 def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
     """Single-pass left-to-right SQL lexer.
 
-    Simultaneously handles single-quoted strings (with '' escapes), double-quoted
-    identifiers (with "" escapes), PostgreSQL dollar-quoted strings ($tag$...$tag$),
-    block comments (/*...*/), and line comments (--...). Fails closed on any
-    unclosed quote or block comment.
+    Simultaneously handles single-quoted strings (with '' escapes, rejecting
+    backslash-escaped quotes and E'...' backslash escapes), double-quoted
+    identifiers (with "" escapes), backtick-quoted identifiers (with `` escapes),
+    bracket-quoted identifiers (with ]] escapes), PostgreSQL dollar-quoted strings
+    ($tag$...$tag$), block comments (/*...*/, rejecting executable /*! comments),
+    and line comments (--... terminated at any CR/LF/Unicode line break). Fails
+    closed on any unclosed delimiter or parser differential.
 
     Returns (cleaned_sql, sanitized_sql) where:
       - cleaned_sql strips comments to spaces while preserving valid string literals.
-      - sanitized_sql strips comments to spaces and replaces single-quoted /
-        dollar-quoted string literals with " '' " for safe keyword & semicolon checks.
+      - sanitized_sql strips comments to spaces and replaces string literals with
+        " '' " and quoted identifiers with " _ident_ " for safe keyword & semicolon checks.
     """
     cleaned_parts: list[str] = []
     sanitized_parts: list[str] = []
@@ -72,16 +77,26 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
     while i < n:
         ch = sql[i]
 
-        # 1. Line comment: --[^\n]*
+        # 1. Line comment: -- terminated at earliest of \n, \r, \u0085, \u2028, \u2029
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
-            newline_idx = sql.find("\n", i + 2)
-            i = n if newline_idx == -1 else newline_idx + 1
+            j = i + 2
+            while j < n and sql[j] not in _SQL_LINE_BREAKS:
+                j += 1
+            i = j + 1 if j < n else n
             cleaned_parts.append(" ")
             sanitized_parts.append(" ")
             continue
 
-        # 2. Block comment: /* ... */
+        # 2. Block comment: /* ... */ (reject MySQL/MariaDB executable conditional comments)
         if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            if (
+                (i + 2 < n and sql[i + 2] == "!")
+                or (i + 3 < n and sql[i + 2] in ("M", "m") and sql[i + 3] == "!")
+            ):
+                raise GrokobotError(
+                    "Executable conditional SQL comment ('/*!') forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
             end = sql.find("*/", i + 2)
             if end == -1:
                 raise GrokobotError(
@@ -105,7 +120,7 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                 error_code="SQL_READ_ONLY_VIOLATION",
             )
 
-        # 3. Single-quoted string literal: '(?:''|[^'])*'
+        # 3. Single-quoted string literal: '(?:''|[^'])*' (reject \' MySQL escape differentials)
         if ch == "'":
             is_pg_escape_str = (
                 i > 0
@@ -137,6 +152,11 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     "Backslash-escaped E'...' SQL strings are forbidden in read-only warehouse adapter",
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
+            if "\\'" in sql[i + 1 : j + 1]:
+                raise GrokobotError(
+                    "Backslash-escaped quote (\\') inside SQL string literal is forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
             cleaned_parts.append(sql[i : j + 1])
             sanitized_parts.append(" '' ")
             i = j + 1
@@ -160,7 +180,7 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             inner = sql[i + 1 : j].replace('""', '"')
-            if inner.strip().upper() in {"LOAD_EXTENSION", "EXEC", "EXECUTE"}:
+            if inner.strip().upper() in _FORBIDDEN_QUOTED_IDENTS:
                 raise GrokobotError(
                     f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
                     error_code="SQL_READ_ONLY_VIOLATION",
@@ -170,7 +190,79 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
             i = j + 1
             continue
 
-        # 5. Dollar-quoted string literal: $tag$...$tag$ (matching exact tag)
+        # 5. Backtick-quoted identifier: `(?:``|[^`])*` (BigQuery / MySQL / SQLite)
+        if ch == "`":
+            j = i + 1
+            closed = False
+            while j < n:
+                if sql[j] == "`":
+                    if j + 1 < n and sql[j + 1] == "`":
+                        j += 2
+                        continue
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                raise GrokobotError(
+                    "Unclosed backtick-quoted SQL identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            inner = sql[i + 1 : j].replace("``", "`")
+            if "\\" in inner:
+                raise GrokobotError(
+                    "Backslash inside backtick-quoted SQL identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            if inner.strip().upper() in _FORBIDDEN_QUOTED_IDENTS:
+                raise GrokobotError(
+                    f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            cleaned_parts.append(sql[i : j + 1])
+            sanitized_parts.append(" _ident_ ")
+            i = j + 1
+            continue
+
+        # 6. Bracket-quoted identifier: [...] (SQLite / MSSQL; ]] escape, no nested '[')
+        if ch == "[":
+            j = i + 1
+            closed = False
+            while j < n:
+                if sql[j] == "[":
+                    raise GrokobotError(
+                        "Nested '[' inside bracket-quoted SQL identifier forbidden in read-only warehouse adapter",
+                        error_code="SQL_READ_ONLY_VIOLATION",
+                    )
+                if sql[j] == "]":
+                    if j + 1 < n and sql[j + 1] == "]":
+                        j += 2
+                        continue
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                raise GrokobotError(
+                    "Unclosed bracket-quoted SQL identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            inner = sql[i + 1 : j].replace("]]", "]")
+            if inner.strip().upper() in _FORBIDDEN_QUOTED_IDENTS:
+                raise GrokobotError(
+                    f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            cleaned_parts.append(sql[i : j + 1])
+            sanitized_parts.append(" _ident_ ")
+            i = j + 1
+            continue
+
+        if ch == "]":
+            raise GrokobotError(
+                "Unexpected closing ']' outside bracket-quoted SQL identifier in read-only warehouse adapter",
+                error_code="SQL_READ_ONLY_VIOLATION",
+            )
+
+        # 7. Dollar-quoted string literal: $tag$...$tag$ (matching exact tag)
         if ch == "$":
             tag_match = _DOLLAR_TAG_RE.match(sql, i)
             if tag_match is not None:

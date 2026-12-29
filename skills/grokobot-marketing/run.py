@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from grokobot.adapters import VALID_BACKENDS  # noqa: E402
 from grokobot.common import (  # noqa: E402
     GrokobotError,
     dumps_pretty_json,
@@ -59,15 +60,27 @@ class _SilentArgParser(argparse.ArgumentParser):
 
 def _check_json_bypass(payload: dict[str, Any]) -> None:
     rejected: list[str] = []
-    for raw_key, val in payload.items():
-        if not isinstance(raw_key, str):
-            continue
-        norm_key = raw_key.lstrip("-").lower().replace("-", "_")
-        is_short_flag = raw_key.lower() in ("-y", "-f")
-        if (norm_key in FORBIDDEN_BYPASS_JSON_KEYS or is_short_flag) and val not in (False, None, 0, ""):
-            rejected.append(raw_key)
-        elif norm_key == "send_executed" and val is True:
-            rejected.append(f"{raw_key}=true")
+
+    def _walk(node: Any, prefix: str) -> None:
+        if isinstance(node, dict):
+            for raw_key, val in node.items():
+                key_path = f"{prefix}.{raw_key}" if prefix else str(raw_key)
+                if isinstance(raw_key, str):
+                    stripped_key = raw_key.strip()
+                    norm_key = stripped_key.lstrip("-").lower().replace("-", "_")
+                    is_short_flag = stripped_key.lower() in ("-y", "-f")
+                    if (
+                        norm_key in FORBIDDEN_BYPASS_JSON_KEYS or is_short_flag
+                    ) and val not in (False, None, 0, ""):
+                        rejected.append(key_path)
+                    elif norm_key == "send_executed" and val not in (False, None, 0, ""):
+                        rejected.append(f"{key_path}={val!r}")
+                _walk(val, key_path)
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                _walk(item, f"{prefix}[{idx}]")
+
+    _walk(payload, "")
     if rejected:
         raise GrokobotError(
             f"Gate-D bypass parameter(s) forbidden in --input JSON: {', '.join(sorted(rejected))}",
@@ -229,6 +242,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 backend_override = _optional_non_empty_str(
                     parsed, "backend", "grokobot", error_code="INVALID_BACKEND"
                 )
+                if backend_override not in VALID_BACKENDS:
+                    raise GrokobotError(
+                        f"Unsupported adapter backend: {backend_override!r} (expected one of {', '.join(VALID_BACKENDS)})",
+                        error_code="INVALID_BACKEND",
+                    )
             result, exit_code = approve_marketing_run(
                 root,
                 run_dir=_require_str(parsed, "run_dir"),

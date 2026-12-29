@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from grokobot import ALL_ACTIONS, HELD_ACTIONS, SAFE_ACTIONS
-from grokobot.adapters import get_adapter
+from grokobot.adapters import VALID_BACKENDS, get_adapter
 from grokobot.common import (
     GrokobotError,
     RUN_ID_RE,
@@ -30,7 +30,12 @@ from grokobot.common import (
     write_json_no_symlink,
     write_text_no_symlink,
 )
-from grokobot.context import ProductContext, load_exclusions, load_skill_map
+from grokobot.context import (
+    ProductContext,
+    load_exclusions,
+    load_product_context,
+    load_skill_entry,
+)
 
 FORBIDDEN_BYPASS_FLAGS: frozenset[str] = frozenset(
     {
@@ -70,7 +75,7 @@ REQUIRED_SEALED_ARTIFACTS: tuple[str, ...] = (
 
 EXTRA_FORBIDDEN_LEAK_TOKENS: tuple[str, ...] = ("benchpep",)
 
-_CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\u2014\u2013()]")
+_CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\u0085\u2028\u2029\u2014\u2013()]")
 _PIVOT_WORD_RE = re.compile(
     r"\b(?:but|instead|however|except|actually|rather)\b",
     re.IGNORECASE,
@@ -81,13 +86,32 @@ _FILLER_NEGATION_RE = re.compile(
     r"not\s+slow|never\s+wait)\b",
     re.IGNORECASE,
 )
+_RHETORICAL_WHY_NOT_RE = re.compile(
+    r"\bwhy\s+(?:not|don't|wouldn't|shouldn't)\b",
+    re.IGNORECASE,
+)
+_NEGATION_CUE_RE = re.compile(
+    r"\b(?:"
+    r"zero|no|none|neither|without|never|not|"
+    r"don't|doesn't|didn't|won't|wouldn't|can't|cannot|couldn't|shouldn't|mustn't|isn't|aren't|"
+    r"avoid(?:ed|s|ing)?|forbid(?:den|s|ding)?|ban(?:ned|s|ning)?|"
+    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|"
+    r"refuse(?:d|s|ing)?|reject(?:ed|s|ing)?|block(?:ed|s|ing)?|prevent(?:ed|s|ing)?|"
+    r"stop(?:ped|s|ping)?"
+    r")\b",
+    re.IGNORECASE,
+)
 _AFFIRMATIVE_ACTION_VERB_RE = re.compile(
     r"\b(?:install|add|inject|enable|embed|target|promise|promote|claim|announce|"
     r"publish|write|invent|fabricate|create|use|deploy|send|auto-send|recruit)\b",
     re.IGNORECASE,
 )
+_MODAL_NEG_PREFIX_RE = re.compile(
+    r"^(?:never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)$",
+    re.IGNORECASE,
+)
 _DIRECT_NEGATION_RE = re.compile(
-    r"\b(?P<neg>zero|no|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
+    r"\b(?P<neg>zero|no|neither|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
     r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?)"
     r"(?P<between>\s+(?:(?:any|a|an|the|our|your|their|all)\s+)?"
     r"(?:(?:using|installing|adding|embedding|injecting|making|writing|running|sending|"
@@ -97,11 +121,39 @@ _DIRECT_NEGATION_RE = re.compile(
     r"(?:(?:third[-\s]party|paid|external|fake|fabricated)\s+)?)$",
     re.IGNORECASE,
 )
+_MODAL_BASE_VERB_NEGATION_RE = re.compile(
+    r"\b(?P<neg>never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)"
+    r"\s+(?P<verb>use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
+    r"collect|promote|allow|enable|deploy|recruit|include|pitch|offer|guarantee)"
+    r"(?:\s+(?:any|a|an|the|our|your|their|all))?"
+    r"(?:\s+(?:third[-\s]party|paid|external|fake|fabricated))?\s+$",
+    re.IGNORECASE,
+)
+_COMPLIANCE_COORD_TERM_RE = re.compile(
+    r"\b(?:"
+    r"pixels?|trackers?|tags?|cookies?|scripts?|ads?|retargeting|tracking|analytics|"
+    r"gtag|fbq|gtm|uet|conversions?|"
+    r"testimonials?|reviews?|quotes?|case\s+stud(?:y|ies)|"
+    r"guarantees?|guaranteed|scholarships?|offers?|admissions?|roster|commitments?|playing\s+time|"
+    r"children|kids?|minors?|under[-\s]?13|coppa|ncaa|naia|njcaa|"
+    r"auto[-\s]send|sending|outbound|outreach|messaging|"
+    r"deploy(?:ment|s)?|production|releases?|"
+    r"medical|diagnos(?:is|es)|patent|doneseal|chrome\s+web\s+store|"
+    r"camera|body\s+scans?|tax\s+returns?|legal\s+advice"
+    r")\b",
+    re.IGNORECASE,
+)
 _COORDINATED_NEGATION_RE = re.compile(
-    r"\b(?P<neg>zero|no|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
-    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?)"
-    r"(?P<between>\s+(?:[a-z0-9-]+(?:\s+[a-z0-9-]+){0,3})\s+(?:or|nor)\s+"
-    r"(?:(?:any|other)\s+)?)$",
+    r"\b(?P<neg>zero|no|neither|without|never|not|avoid(?:ing)?|forbid(?:ding)?|ban(?:ning)?|"
+    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|refuse(?:d|s|ing)?|"
+    r"(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)"
+    r"(?P<verb_part>\s+(?:using|installing|adding|embedding|injecting|making|writing|running|sending|"
+    r"targeting|promising|claiming|publishing|collecting|promoting|allowing|enabling|"
+    r"deploying|recruiting|having|including|"
+    r"use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
+    r"collect|promote|allow|enable|deploy|recruit|include))?"
+    r"\s+(?P<coord_item>[a-z0-9'\u2019-]+(?:\s+[a-z0-9'\u2019-]+){0,3})\s+(?:or|nor)\s+"
+    r"(?:(?:any|other)\s+)?$",
     re.IGNORECASE,
 )
 
@@ -109,18 +161,23 @@ _TRANSFORMFIT_PIXEL_RE = re.compile(
     r"(?:\b(?:"
     r"meta\s+conversions?\s+api|"
     r"google\s+ads?\s+conversion\s+(?:tag|tracking|snippet|pixel)s?|"
-    r"google\s+ads?\s+pixel|"
+    r"google\s+ads?\s+pixels?|"
     r"google\s+tag\s+manager|"
-    r"(?:snapchat|pinterest|tiktok|linkedin|meta|facebook|google)\s+(?:pixel|tag|tracker|retargeting|conversion\s+tag)s?|"
-    r"fb\s+pixel|"
+    r"gtm|"
+    r"(?:snapchat|pinterest|tiktok|linkedin|meta|facebook|google|reddit|twitter|x)(?:['\u2019]s)?\s+"
+    r"(?:pixel|tag|tracker|retargeting|conversion\s+tag)s?|"
+    r"bing\s+uet(?:\s+tags?)?|"
+    r"(?:tracking|conversion|ad)\s+pixels?|"
+    r"fb\s+pixels?|"
     r"fbq|"
     r"gtag(?:\.js)?|"
     r"linkedin\s+insight|"
     r"retargeting\s+(?:pixel|tag|cookie|script)s?|"
     r"pixel\s+tracking|"
+    r"cross[-\s]site\s+ad\s+trackers?|"
     r"third[-\s]party\s+(?:retargeting\s+cookies?|ad\s+tracking\s+scripts?|tracking\s+pixels?|ad\s+(?:pixel|tracker)s?)|"
-    r"install\s+ad\s+tracker|"
-    r"camera\s+body\s+scan"
+    r"install\s+ad\s+trackers?|"
+    r"camera\s+body\s+scans?"
     r")\b)",
     re.IGNORECASE,
 )
@@ -131,16 +188,22 @@ _TRANSFORMFIT_MEDICAL_RE = re.compile(
 )
 
 _RECRUITTREK_COPPA_RE = re.compile(
-    r"\b("
-    r"(?:recruit|target(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+(?:kids?|children|youth|athletes?)\s+(?:(?:ages?\s+)?(?:[0-9]|1[0-2])\b|under\s*13\b)|"
+    r"\b(?:"
+    r"(?:recruit|target(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+(?:kids?|children|youth|athletes?)\s+(?:(?:ages?|aged)\s+)?(?:(?:[0-9]|1[0-2])\b|under\s*13\b)|"
+    r"(?:[0-9]|1[0-2])[-\s]year[-\s]olds?\b|"
     r"under[-\s]?13\s+(?:targeting|ads|accounts|signup|buyers)|"
-    r"collect\s+data\s+from\s+(?:children|kids)\s+under\s*13"
+    r"collect\s+data\s+from\s+(?:children|kids)\s+under\s*13|"
+    r"(?:children|kids)\s+under\s*13\s+(?:create|sign\s*up|register|join|open|accounts?)"
     r")",
     re.IGNORECASE,
 )
 
 _RECRUITTREK_GUARANTEE_RE = re.compile(
-    r"\b(guaranteed?\s+(?:d1\s+)?(?:scholarship|offer|admission|roster\s+spot|coach\s+reply|nil\s+income)|100%\s+scholarship)\b",
+    r"\b(?:"
+    r"guarantee(?:d|s|ing)?\s+(?:(?:d[123]|division\s+[123i]+|college|athletic|full|partial)\s+)*"
+    r"(?:scholarships?|offers?|admissions?|roster\s+(?:spots?|places?)|coach\s+repl(?:y|ies)|nil\s+income|playing\s+time|commitments?)|"
+    r"100%\s+scholarships?"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -156,12 +219,25 @@ _RECRUITTREK_AFFILIATION_RE = re.compile(
 )
 
 _RUNGAROO_MISATTRIBUTION_RE = re.compile(
-    r"\b(rodgers\s+intelligence\s+group\s+(?:llc\s+)?owns\s+rungaroo|rungaroo\s+(?:is\s+)?(?:a\s+)?trademark\s+of\s+(?:rig|rodgers\s+intelligence)|rig\s+owns\s+rungaroo)\b",
+    r"\b(?:"
+    r"rodgers\s+intelligence\s+group\s+(?:llc\s+)?owns\s+rungaroo|"
+    r"rungaroo\s+(?:is\s+)?(?:a\s+)?trademark\s+of\s+(?:rig|rodgers\s+intelligence)|"
+    r"rig\s+owns\s+rungaroo|"
+    r"rungaroo\s+(?:is\s+)?(?:owned|published|operated)\s+by\s+(?:rig|rodgers\s+intelligence)|"
+    r"rungaroo\s+is\s+(?:a\s+)?(?:rig|rodgers\s+intelligence(?:\s+group)?)\s+product"
+    r")\b",
     re.IGNORECASE,
 )
 
 _FABRICATED_TESTIMONIAL_RE = re.compile(
-    r"\b(fake\s+(?:client\s+)?(?:testimonial|review)s?|fabricat(?:e|ed)\s+(?:client\s+)?(?:testimonial|review|quote|case\s+study)s?|invent\s+(?:a\s+)?(?:client|customer)\s+(?:name|quote|testimonial)|verified\s+client\s+testimonial|fake\s+5[-\s]star\s+review)\b",
+    r"\b(?:"
+    r"fake\s+(?:(?:client|customer)\s+)?(?:testimonial|review|quote)s?|"
+    r"fabricat(?:e|ed|ing)\s+(?:(?:client|customer)\s+)?(?:testimonial|review|quote|case\s+stud(?:y|ies))s?|"
+    r"(?:made[-\s]up|fictional|invented)\s+(?:(?:client|customer)\s+)?(?:testimonial|review|quote)s?|"
+    r"invent\s+(?:a\s+)?(?:client|customer)\s+(?:name|quote|testimonial|review)s?|"
+    r"verified\s+client\s+testimonials?|"
+    r"fake\s+5[-\s]star\s+reviews?"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -188,25 +264,42 @@ _AUTONOMOUS_DEPLOY_RE = re.compile(
 
 def _is_directly_negated(text: str, match_start: int) -> bool:
     """Return True ONLY if a tight same-clause negation immediately governs the match."""
-    raw_prefix = text[max(0, match_start - 64) : match_start]
+    raw_prefix = text[max(0, match_start - 72) : match_start]
     clause_prefix = _CLAUSE_DELIM_RE.split(raw_prefix)[-1]
     clause_prefix = _PIVOT_WORD_RE.split(clause_prefix)[-1]
     if not clause_prefix.strip():
         return False
     if _FILLER_NEGATION_RE.search(clause_prefix):
         return False
+    if _RHETORICAL_WHY_NOT_RE.search(clause_prefix):
+        return False
+    # Reject double-negation / polarity inversion (e.g., "do not forbid", "never refuse", "not without").
+    if len(_NEGATION_CUE_RE.findall(clause_prefix)) >= 2:
+        return False
 
-    for neg_re in (_DIRECT_NEGATION_RE, _COORDINATED_NEGATION_RE):
-        m = neg_re.search(clause_prefix)
-        if m is None:
-            continue
-        span = clause_prefix[m.start() :]
-        if len(span) > 32:
-            continue
-        between = m.group("between")
-        if _AFFIRMATIVE_ACTION_VERB_RE.search(between):
-            continue
-        return True
+    m_direct = _DIRECT_NEGATION_RE.search(clause_prefix)
+    if m_direct is not None:
+        span = clause_prefix[m_direct.start() :]
+        if len(span) <= 36 and not _AFFIRMATIVE_ACTION_VERB_RE.search(m_direct.group("between")):
+            return True
+
+    m_modal = _MODAL_BASE_VERB_NEGATION_RE.search(clause_prefix)
+    if m_modal is not None:
+        span = clause_prefix[m_modal.start() :]
+        if len(span) <= 36:
+            return True
+
+    m_coord = _COORDINATED_NEGATION_RE.search(clause_prefix)
+    if m_coord is not None:
+        span = clause_prefix[m_coord.start() :]
+        coord_item = m_coord.group("coord_item")
+        verb_part = m_coord.group("verb_part") or ""
+        neg_tok = m_coord.group("neg")
+        is_modal_neg = _MODAL_NEG_PREFIX_RE.match(neg_tok) is not None
+        verb_ok = is_modal_neg or not _AFFIRMATIVE_ACTION_VERB_RE.search(verb_part)
+        if len(span) <= 44 and verb_ok and _COMPLIANCE_COORD_TERM_RE.search(coord_item):
+            return True
+
     return False
 
 
@@ -368,7 +461,8 @@ def check_product_compliance(
     prod = product_ctx.product
     playbooks = product_ctx.playbooks
     guardrails = prod.get("compliance_guardrails", {})
-    normalized_goal = re.sub(r"\s+", " ", goal).strip()
+    # Preserve line breaks (\n, \r, Unicode line separators) so _CLAUSE_DELIM_RE splits clauses across lines.
+    normalized_goal = re.sub(r"[ \t\f\v]+", " ", goal).strip()
 
     violations: list[dict[str, str]] = []
     checked_ids: list[str] = []
@@ -423,7 +517,10 @@ def check_product_compliance(
             pat_clean = str(pat).strip()
             if not pat_clean:
                 continue
-            pat_re = re.compile(re.escape(pat_clean), re.IGNORECASE)
+            pat_re = re.compile(
+                r"\s+".join(re.escape(part) for part in pat_clean.split()),
+                re.IGNORECASE,
+            )
             if _match_without_leading_negation(pat_re, normalized_goal) is not None:
                 violations.append(
                     {
@@ -893,6 +990,12 @@ def verify_and_approve_run(
     """Verify Gate-D packet integrity + exact `APPROVE <run_id>` phrase and execute Stages 4–6."""
     reject_nul(phrase, "phrase")
     approver_clean = sanitize_single_line(approver, field_name="approver")
+    if backend_override is not None:
+        if not isinstance(backend_override, str) or backend_override not in VALID_BACKENDS:
+            raise GrokobotError(
+                f"Unsupported adapter backend: {backend_override!r} (expected one of {', '.join(VALID_BACKENDS)})",
+                error_code="INVALID_BACKEND",
+            )
     bypass_env_blocked = detect_bypass_env(env)
 
     run_dir = validate_safe_external_dir(
@@ -1041,7 +1144,14 @@ def verify_and_approve_run(
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
-        if field != "vertical_slug" and (not isinstance(c_val, str) or not c_val.strip()):
+        if field == "vertical_slug":
+            if c_val is not None and (not isinstance(c_val, str) or not c_val.strip()):
+                raise GrokobotError(
+                    f"Gate-D tamper detected: invalid immutable field 'vertical_slug': {c_val!r}",
+                    error_code="GATE_D_TAMPER_DETECTED",
+                    gate_d_status="BLOCKED_TAMPER",
+                )
+        elif not isinstance(c_val, str) or not c_val.strip():
             raise GrokobotError(
                 f"Gate-D tamper detected: invalid immutable field {field!r}: {c_val!r}",
                 error_code="GATE_D_TAMPER_DETECTED",
@@ -1051,6 +1161,13 @@ def verify_and_approve_run(
         raise GrokobotError(
             f"Gate-D tamper detected: unrecognized action {classify_doc['action']!r} in sealed packet",
             error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    if classify_doc["backend"] not in VALID_BACKENDS:
+        raise GrokobotError(
+            f"Unsupported adapter backend in sealed packet: {classify_doc['backend']!r} "
+            f"(expected one of {', '.join(VALID_BACKENDS)})",
+            error_code="INVALID_BACKEND",
             gate_d_status="BLOCKED_TAMPER",
         )
 
@@ -1086,22 +1203,38 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # Verify action matches Gate-D hold classification.
+    # Verify action matches Gate-D hold classification and risk_class.
     expected_phrase = f"APPROVE {run_id}"
-    if classify_doc["action"] in HELD_ACTIONS:
+    action = classify_doc["action"]
+    if action in HELD_ACTIONS:
+        expected_risk_class = "outward_mutation"
         if classify_gd["requires_approval"] is not True or classify_gd["status"] != "HELD_REQUIRES_APPROVAL":
             raise GrokobotError(
                 "Gate-D tamper detected: outward action does not match HELD_REQUIRES_APPROVAL classification",
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
-    elif classify_doc["action"] in SAFE_ACTIONS:
+    elif action in SAFE_ACTIONS:
+        expected_risk_class = "read_only" if action == "read" else "draft_only"
         if classify_gd["requires_approval"] is not False or classify_gd["status"] != "DRAFT_ONLY_AWAITING_APPROVAL":
             raise GrokobotError(
                 "Gate-D tamper detected: safe action does not match DRAFT_ONLY_AWAITING_APPROVAL classification",
                 error_code="GATE_D_TAMPER_DETECTED",
                 gate_d_status="BLOCKED_TAMPER",
             )
+    else:
+        raise GrokobotError(
+            f"Gate-D tamper detected: unrecognized action {action!r}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    if classify_doc.get("risk_class") != expected_risk_class:
+        raise GrokobotError(
+            f"Gate-D tamper detected: classify.json risk_class {classify_doc.get('risk_class')!r} "
+            f"does not match expected {expected_risk_class!r} for action {action!r}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
 
     # 5. Verify dormant.json zero_outbound_proof strict types and zero-egress invariants.
     zop = dormant_doc.get("zero_outbound_proof")
@@ -1120,8 +1253,7 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # 6. Verify request.md embeds exact on-disk SHA-256 digests of classify.json & dormant.json
-    #    and the exact approval phrase `APPROVE <run_id>`.
+    # 6. Verify request.md human-reviewed summary lines, SHA-256 bindings, and APPROVE phrase.
     request_path = resolve_safe_child(run_dir, "request.md", field_name="request.md")
     try:
         request_text = request_path.read_text(encoding="utf-8")
@@ -1133,18 +1265,89 @@ def verify_and_approve_run(
         ) from exc
     classify_sha = verified_hashes["classify.json"]
     dormant_sha = verified_hashes["dormant.json"]
-    expected_classify_line = f"- **classify.json SHA-256:** `{classify_sha}`"
-    expected_dormant_line = f"- **dormant.json SHA-256:** `{dormant_sha}`"
-    if (
-        expected_classify_line not in request_text
-        or expected_dormant_line not in request_text
-        or expected_phrase not in request_text
-    ):
+    product_slug = classify_doc["product_slug"]
+    vertical_slug = classify_doc["vertical_slug"]
+    skill_slug = classify_doc["skill"]
+    bot_id = classify_doc["bot_id"]
+
+    request_lines = request_text.splitlines()
+    expected_vertical_line = (
+        f"- **Vertical:** `{vertical_slug}`" if vertical_slug is not None else "- **Vertical:** none"
+    )
+    required_exact_lines = (
+        f"- **Run ID:** `{run_id}`",
+        f"- **Gate-D Status:** `{classify_gd['status']}` (`send_executed: false`)",
+        f"- **Requires Typed Approval:** `{str(classify_gd['requires_approval']).lower()}`",
+        expected_vertical_line,
+        f"- **Specialist Bot:** `{bot_id}`",
+        f"- **Action / Risk Class:** `{action}` / `{expected_risk_class}`",
+        f"- **classify.json SHA-256:** `{classify_sha}`",
+        f"- **dormant.json SHA-256:** `{dormant_sha}`",
+    )
+    expected_product_prefix = f"- **Product:** `{product_slug}` ("
+    expected_skill_prefix = f"- **Skill:** `{skill_slug}` ("
+    missing_summary = [line for line in required_exact_lines if line not in request_lines]
+    has_product_line = any(line.startswith(expected_product_prefix) for line in request_lines)
+    has_skill_line = any(line.startswith(expected_skill_prefix) for line in request_lines)
+    if missing_summary or not has_product_line or not has_skill_line or expected_phrase not in request_text:
         raise GrokobotError(
-            "Gate-D tamper detected: request.md missing exact classify.json/dormant.json SHA-256 digest binding or APPROVE phrase",
+            "Gate-D tamper detected: request.md missing exact human-reviewed summary lines, SHA-256 digest binding, or APPROVE phrase",
             error_code="GATE_D_TAMPER_DETECTED",
             gate_d_status="BLOCKED_TAMPER",
         )
+
+    # 7. Re-validate product/vertical/skill existence & disallowed-skill policy when repo root is known
+    #    (strictly BEFORE any Stage 4-6 disk writes).
+    skill_meta: dict[str, Any] = {"slug": skill_slug, "primitive_requirements": {}}
+    if root is not None:
+        try:
+            product_ctx = load_product_context(root, product_slug, vertical=vertical_slug)
+        except GrokobotError as exc:
+            if exc.error_code in (
+                "FILE_NOT_FOUND",
+                "UNSAFE_PATH",
+                "SYMLINK_FORBIDDEN",
+                "INVALID_CATALOG",
+                "INVALID_EXCLUSIONS",
+            ):
+                raise
+            raise GrokobotError(
+                f"Gate-D tamper detected: sealed packet references invalid product/vertical ({exc.message})",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            ) from exc
+        try:
+            skill_meta, _skill_md = load_skill_entry(root, skill_slug)
+        except GrokobotError as exc:
+            if exc.error_code in (
+                "FILE_NOT_FOUND",
+                "UNSAFE_PATH",
+                "SYMLINK_FORBIDDEN",
+                "INVALID_SKILL_MAP",
+            ):
+                raise
+            raise GrokobotError(
+                f"Gate-D tamper detected: sealed packet references invalid skill ({exc.message})",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            ) from exc
+        disallowed_skills = set(product_ctx.playbooks.get("disallowed_skills", []))
+        if (
+            skill_slug in disallowed_skills
+            or skill_slug == "feedback"
+            or product_slug in skill_meta.get("disallowed_products", [])
+        ):
+            raise GrokobotError(
+                f"Skill {skill_slug!r} is strictly disallowed for product {product_slug!r} and cannot be approved.",
+                error_code="DISALLOWED_SKILL_FOR_PRODUCT",
+                exit_code=1,
+                gate_d_status="BLOCKED_COMPLIANCE",
+                details={
+                    "product": product_slug,
+                    "skill": skill_slug,
+                    "disallowed_skills": sorted(disallowed_skills),
+                },
+            )
 
     # Exact constant-time UTF-8 approval phrase verification (ZERO whitespace/case/Unicode leniency).
     if not hmac.compare_digest(phrase.encode("utf-8"), expected_phrase.encode("utf-8")):
@@ -1157,6 +1360,20 @@ def verify_and_approve_run(
                 "run_id": run_id,
                 "bypass_env_blocked": bypass_env_blocked,
             },
+        )
+
+    # Pre-instantiate & preflight adapter atomically BEFORE writing approval.json / execute.json.
+    backend_name = backend_override or str(dormant_doc.get("backend", "grokobot"))
+    adapter = get_adapter(backend_name, env=env, local_storage_dir=run_dir)
+    preflight = adapter.preflight_skill(skill_meta, action=action)
+    if action in SAFE_ACTIONS and preflight["overall_status"] == "AVAILABLE":
+        exec_status = "AVAILABLE_LOCAL_ONLY"
+        exec_note = "Exact human approval verified; local draft-only action verified with zero outward sends."
+    else:
+        exec_status = "UNAVAILABLE"
+        exec_note = (
+            "Exact human approval verified; external vendor credentials/live dispatch transport unavailable "
+            "in pure-stdlib Gate-D runtime so no outward send was executed (Skip != Pass)."
         )
 
     now = utc_now_iso()
@@ -1189,31 +1406,7 @@ def verify_and_approve_run(
     }
     write_json_no_symlink(approval_path, approval_doc)
 
-    # Stage 5: Honest adapter preflight & execute.json (NEVER fakes a live send).
-    backend_name = backend_override or str(dormant_doc.get("backend", "grokobot"))
-    action = str(dormant_doc.get("action", "draft"))
-    skill_slug = str(dormant_doc.get("skill", ""))
-    adapter = get_adapter(backend_name, env=env, local_storage_dir=run_dir)
-    skill_meta: dict[str, Any] = {"slug": skill_slug, "primitive_requirements": {}}
-    if root is not None:
-        try:
-            sm = load_skill_map(root)
-            for item in sm["skills"]:
-                if item.get("slug") == skill_slug:
-                    skill_meta = item
-                    break
-        except GrokobotError:
-            pass
-    preflight = adapter.preflight_skill(skill_meta, action=action)
-    if action in SAFE_ACTIONS and preflight["overall_status"] == "AVAILABLE":
-        exec_status = "AVAILABLE_LOCAL_ONLY"
-        exec_note = "Exact human approval verified; local draft-only action verified with zero outward sends."
-    else:
-        exec_status = "UNAVAILABLE"
-        exec_note = (
-            "Exact human approval verified; external vendor credentials/live dispatch transport unavailable "
-            "in pure-stdlib Gate-D runtime so no outward send was executed (Skip != Pass)."
-        )
+    # Stage 5: Write honest execute.json (NEVER fakes a live send).
 
     execute_path = run_dir / "execute.json"
     execute_doc: dict[str, Any] = {
