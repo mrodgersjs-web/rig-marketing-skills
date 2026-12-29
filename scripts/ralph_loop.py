@@ -142,18 +142,22 @@ def _copy_tree_hard_no_symlinks(src: Path, dst: Path) -> None:
 
 
 def _assert_no_type_collisions(src: Path, dst: Path) -> None:
-    """Recursively verify that no existing path in `dst` collides in file/directory type with `src`."""
-    if not dst.exists():
-        return
+    """Recursively verify that no existing path in `dst` collides in type or write permissions with `src`."""
     if dst.is_symlink():
         raise ValueError(f"symlink rejected at destination during bootstrap pre-check: {dst}")
+    if not dst.exists():
+        return
     if src.is_file():
         if not dst.is_file():
             raise OSError(f"out_root collision: expected file, found non-file at {dst}")
+        if not os.access(dst, os.W_OK):
+            raise PermissionError(f"Destination file is not writable: {dst}")
         return
     if src.is_dir():
         if not dst.is_dir():
             raise OSError(f"out_root collision: expected directory, found non-directory at {dst}")
+        if not os.access(dst, os.W_OK | os.X_OK):
+            raise PermissionError(f"Destination directory is not writable: {dst}")
         for child in sorted(src.iterdir()):
             _assert_no_type_collisions(child, dst / child.name)
 
@@ -176,6 +180,8 @@ def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
     if out_root.exists():
         if not out_root.is_dir():
             raise OSError(f"out_root exists and is not a directory: {out_root}")
+        if not os.access(out_root, os.W_OK | os.X_OK):
+            raise PermissionError(f"out_root directory is not writable: {out_root}")
         _assert_no_symlinks_tree(out_root)
         for fname in required_files:
             src_f = source_root / fname
@@ -185,6 +191,12 @@ def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
             src_d = source_root / dirname
             if src_d.exists():
                 _assert_no_type_collisions(src_d, out_root / dirname)
+    else:
+        anc = out_root.parent
+        while not anc.exists() and anc.parent != anc:
+            anc = anc.parent
+        if not anc.exists() or not anc.is_dir() or not os.access(anc, os.W_OK | os.X_OK):
+            raise PermissionError(f"out_root parent directory is not writable: {anc}")
 
     first_created: Path | None = None
     if not out_root.exists():
@@ -387,40 +399,75 @@ def _is_valid_single_line(val: Any) -> bool:
 
 
 def _validate_out_root_ancestors(out_root: Path) -> str | None:
-    """Walk every ancestor prefix of `out_root` before `.resolve()` and reject dangling/non-dir symlinks or non-dir ancestors."""
+    """Walk every component of `out_root` before `.resolve()` and reject missing-then-'..', dangling/non-dir symlinks, or symlink target."""
     try:
         out_abs = out_root if out_root.is_absolute() else (Path.cwd() / out_root)
-        cur = Path(out_abs.anchor) if out_abs.anchor else Path("/")
-        anc_parts = out_abs.parts[1:-1] if out_abs.anchor else out_abs.parts[:-1]
-        for part in anc_parts:
+        cur = Path(out_abs.anchor) if out_abs.anchor else Path(".")
+        all_parts = list(out_abs.parts[1:] if out_abs.anchor else out_abs.parts)
+        while len(all_parts) > 1 and all_parts[-1] == ".":
+            all_parts.pop()
+
+        if not all_parts:
+            lst = os.lstat(cur)
+            if stat.S_ISLNK(lst.st_mode):
+                return f"record_step: --out-root must not be a symlink: {out_root}"
+            if not stat.S_ISDIR(lst.st_mode):
+                return f"record_step: --out-root exists as a non-directory: {out_root}"
+            return None
+
+        seen_missing = False
+        last_idx = len(all_parts) - 1
+        for idx, part in enumerate(all_parts):
+            if part == ".":
+                continue
+            if part == "..":
+                if seen_missing:
+                    return (
+                        f"record_step: --out-root contains '..' after non-existent path component: "
+                        f"{out_root}"
+                    )
+                cur = Path(os.path.realpath(cur)).parent
+                if idx == last_idx:
+                    lst = os.lstat(cur)
+                    if stat.S_ISLNK(lst.st_mode):
+                        return f"record_step: --out-root must not be a symlink: {out_root}"
+                    if not stat.S_ISDIR(lst.st_mode):
+                        return f"record_step: --out-root exists as a non-directory: {out_root}"
+                continue
+
+            if seen_missing:
+                continue
+
             cur = cur / part
             try:
                 lst = os.lstat(cur)
             except FileNotFoundError:
+                seen_missing = True
                 continue
-            if stat.S_ISLNK(lst.st_mode):
-                try:
-                    st = os.stat(cur)
-                except OSError as exc:
-                    return (
-                        f"record_step: --out-root ancestor is a dangling or inaccessible symlink: "
-                        f"{cur} ({exc})"
-                    )
-                if not stat.S_ISDIR(st.st_mode):
-                    return (
-                        f"record_step: --out-root ancestor symlink does not point to a directory: {cur}"
-                    )
-            elif not stat.S_ISDIR(lst.st_mode):
-                return f"record_step: --out-root ancestor exists as a non-directory: {cur}"
 
-        try:
-            final_lst = os.lstat(out_abs)
-        except FileNotFoundError:
-            return None
-        if stat.S_ISLNK(final_lst.st_mode):
-            return f"record_step: --out-root must not be a symlink: {out_root}"
-        if not stat.S_ISDIR(final_lst.st_mode):
-            return f"record_step: --out-root exists as a non-directory: {out_root}"
+            if idx == last_idx:
+                if stat.S_ISLNK(lst.st_mode):
+                    return f"record_step: --out-root must not be a symlink: {out_root}"
+                if not stat.S_ISDIR(lst.st_mode):
+                    return f"record_step: --out-root exists as a non-directory: {out_root}"
+            else:
+                if stat.S_ISLNK(lst.st_mode):
+                    try:
+                        st = os.stat(cur)
+                    except OSError as exc:
+                        return (
+                            f"record_step: --out-root ancestor is a dangling or inaccessible symlink: "
+                            f"{cur} ({exc})"
+                        )
+                    if not stat.S_ISDIR(st.st_mode):
+                        return (
+                            f"record_step: --out-root ancestor symlink does not point to a directory: "
+                            f"{cur}"
+                        )
+                    cur = Path(os.path.realpath(cur))
+                elif not stat.S_ISDIR(lst.st_mode):
+                    return f"record_step: --out-root ancestor exists as a non-directory: {cur}"
+
         return None
     except OSError as exc:
         return f"record_step: unable to inspect --out-root ancestors ({exc})"

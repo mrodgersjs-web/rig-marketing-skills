@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04; Iteration 6: C1-I6-01, C2-I6-01..C2-I6-02).
+"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05; Iteration 3: C1-I3-01..C1-I3-04, C2-I3-01..C2-I3-04; Iteration 4: C1-I4-01..C1-I4-03, C2-I4-01..C2-I4-03; Iteration 5: C1-I5-01..C1-I5-02, C2-I5-01..C2-I5-04; Iteration 6: C1-I6-01, C2-I6-01..C2-I6-02; Iteration 7: C2-I7-01..C2-I7-02).
 
 Pure Python 3.12 stdlib + unittest. Every test runs strictly isolated inside
 `tempfile.TemporaryDirectory()` and never mutates the live repository.
@@ -3886,6 +3886,351 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
                     p_all = _run_cmd([installer, "--target", "all", flag, "--home", str(home_ro), "--json"])
                     self.assertEqual(p_all.returncode, 0, f"all recovery {flag} failed: {p_all.stdout}")
                     self.assertEqual(p_all.stderr, "")
+
+    # C2-I7-01
+    def test_c2_i7_01_ralph_loop_dotdot_after_missing_component_and_trailing_dot_blocked(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        verify_order_script = str(REPO_ROOT / "scripts/verify_order.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            outside = tmp_p / "outside_secret_i7"
+            dang = tmp_p / "dang"
+            os.symlink(outside, dang)
+
+            real_target = tmp_p / "real_target"
+            real_target.mkdir(parents=True, exist_ok=True)
+            sym_real = tmp_p / "sym_real"
+            os.symlink(real_target, sym_real)
+
+            existing_sub = tmp_p / "existing_sub"
+            existing_sub.mkdir(parents=True, exist_ok=True)
+
+            bad_out_roots = [
+                f"{tmp_p}/nonexistent/../dang/sub",
+                f"{tmp_p}/nonexistent/../dang",
+                f"{tmp_p}/nonexistent/../sym_real",
+                f"{tmp_p}/nonexistent/../sym_real/.",
+                f"{tmp_p}/nonexistent/..",
+                f"{tmp_p}/sym_real/.",
+                f"{tmp_p}/existing_sub/../dang/sub",
+                f"{tmp_p}/existing_sub/../sym_real",
+            ]
+            for bad_out in bad_out_roots:
+                p = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    bad_out,
+                    "--layer",
+                    "03_i7_dotdot",
+                    "--summary",
+                    "adversarial dotdot probe",
+                    "--json",
+                ])
+                self.assertEqual(p.returncode, 1, f"Must reject --out-root {bad_out}: {p.stdout} {p.stderr}")
+                self.assertEqual(p.stderr, "")
+                doc = json.loads(p.stdout)
+                self.assertEqual(doc["status"], "FAIL")
+                self.assertIs(doc["recorded"], False)
+                self.assertIs(doc["gate_d"]["send_executed"], False)
+                self.assertFalse(
+                    outside.exists(),
+                    f"Dangling target must NEVER be materialized for {bad_out}",
+                )
+                self.assertEqual(
+                    list(real_target.iterdir()),
+                    [],
+                    f"Real symlink target must remain empty for {bad_out}",
+                )
+
+            if os.geteuid() != 0:
+                locked_dir = tmp_p / "locked_000"
+                locked_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(locked_dir, 0o000)
+                    p_lock = _run_py([
+                        ralph_script,
+                        "--record-step",
+                        "--root",
+                        str(REPO_ROOT),
+                        "--out-root",
+                        str(locked_dir / "sub"),
+                        "--layer",
+                        "03_i7_dotdot",
+                        "--summary",
+                        "locked ancestor probe",
+                        "--json",
+                    ])
+                    self.assertEqual(p_lock.returncode, 1, f"Must reject 0o000 ancestor: {p_lock.stdout}")
+                    self.assertEqual(p_lock.stderr, "")
+                    doc_lock = json.loads(p_lock.stdout)
+                    self.assertEqual(doc_lock["status"], "FAIL")
+                    self.assertIs(doc_lock["recorded"], False)
+                    self.assertIs(doc_lock["gate_d"]["send_executed"], False)
+                finally:
+                    os.chmod(locked_dir, 0o700)
+
+            # Positive control 1: valid symlink to existing dir ancestor + sub
+            good_sym_sub = sym_real / "sub"
+            p_ok1 = _run_py([
+                ralph_script,
+                "--record-step",
+                "--root",
+                str(REPO_ROOT),
+                "--out-root",
+                str(good_sym_sub),
+                "--layer",
+                "03_i7_dotdot",
+                "--summary",
+                "positive symlink ancestor control",
+                "--json",
+            ])
+            self.assertEqual(p_ok1.returncode, 0, p_ok1.stdout + p_ok1.stderr)
+            self.assertEqual(p_ok1.stderr, "")
+            doc_ok1 = json.loads(p_ok1.stdout)
+            self.assertEqual(doc_ok1["status"], "PASS")
+            self.assertIs(doc_ok1["recorded"], True)
+            self.assertIs(doc_ok1["gate_d"]["send_executed"], False)
+            p_ver1 = _run_py([verify_order_script, "--root", str(good_sym_sub), "--json"])
+            self.assertEqual(p_ver1.returncode, 0, p_ver1.stdout + p_ver1.stderr)
+            self.assertEqual(json.loads(p_ver1.stdout)["status"], "PASS")
+
+            # Positive control 2: relative ../valid_out from an existing CWD
+            p_ok2 = _run_py(
+                [
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    "../valid_rel_out",
+                    "--layer",
+                    "03_i7_dotdot",
+                    "--summary",
+                    "positive relative out-root control",
+                    "--json",
+                ],
+                cwd=existing_sub,
+            )
+            self.assertEqual(p_ok2.returncode, 0, p_ok2.stdout + p_ok2.stderr)
+            self.assertEqual(p_ok2.stderr, "")
+            doc_ok2 = json.loads(p_ok2.stdout)
+            self.assertEqual(doc_ok2["status"], "PASS")
+            self.assertIs(doc_ok2["recorded"], True)
+            self.assertIs(doc_ok2["gate_d"]["send_executed"], False)
+            p_ver2 = _run_py([verify_order_script, "--root", str(tmp_p / "valid_rel_out"), "--json"])
+            self.assertEqual(p_ver2.returncode, 0, p_ver2.stdout + p_ver2.stderr)
+            self.assertEqual(json.loads(p_ver2.stdout)["status"], "PASS")
+
+    # C2-I7-02
+    def test_c2_i7_02_ralph_loop_bootstrap_write_permission_preflight_atomic_and_recoverable(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        verify_order_script = str(REPO_ROOT / "scripts/verify_order.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            if os.geteuid() != 0:
+                # (a) Pre-existing out-root with 0o444 ralph/PRD.md -> fails atomically with 0 files written, then recovers
+                out_a = tmp_p / "pre_ro_file"
+                prd_a = out_a / "ralph/PRD.md"
+                prd_a.parent.mkdir(parents=True, exist_ok=True)
+                prd_a.write_text("stale\n", encoding="utf-8")
+                try:
+                    os.chmod(prd_a, 0o444)
+                    p_a = _run_py([
+                        ralph_script,
+                        "--record-step",
+                        "--root",
+                        str(REPO_ROOT),
+                        "--out-root",
+                        str(out_a),
+                        "--layer",
+                        "03_i7_perm",
+                        "--summary",
+                        "ro file preflight test",
+                        "--json",
+                    ])
+                    self.assertEqual(p_a.returncode, 1, f"Must fail on 0o444 ralph/PRD.md: {p_a.stdout}")
+                    self.assertEqual(p_a.stderr, "")
+                    doc_a = json.loads(p_a.stdout)
+                    self.assertEqual(doc_a["status"], "FAIL")
+                    self.assertIs(doc_a["recorded"], False)
+                    self.assertIs(doc_a["gate_d"]["send_executed"], False)
+                    for root_file in ("PATH_CONTRACT.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+                        self.assertFalse(
+                            (out_a / root_file).exists(),
+                            f"{root_file} must NOT be written on preflight failure",
+                        )
+                    self.assertEqual(prd_a.read_text(encoding="utf-8"), "stale\n")
+                finally:
+                    os.chmod(prd_a, 0o600)
+
+                p_a_rec = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(out_a),
+                    "--layer",
+                    "03_i7_perm",
+                    "--summary",
+                    "ro file recovery test",
+                    "--json",
+                ])
+                self.assertEqual(p_a_rec.returncode, 0, p_a_rec.stdout + p_a_rec.stderr)
+                self.assertEqual(p_a_rec.stderr, "")
+                self.assertIs(json.loads(p_a_rec.stdout)["recorded"], True)
+                p_a_ver = _run_py([verify_order_script, "--root", str(out_a), "--json"])
+                self.assertEqual(p_a_ver.returncode, 0, p_a_ver.stdout + p_a_ver.stderr)
+                self.assertEqual(json.loads(p_a_ver.stdout)["status"], "PASS")
+
+                # (b) Pre-existing out-root with 0o500 ralph/ dir -> fails atomically with 0 files written, then recovers
+                out_b = tmp_p / "pre_ro_dir"
+                ralph_b = out_b / "ralph"
+                ralph_b.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(ralph_b, 0o500)
+                    p_b = _run_py([
+                        ralph_script,
+                        "--record-step",
+                        "--root",
+                        str(REPO_ROOT),
+                        "--out-root",
+                        str(out_b),
+                        "--layer",
+                        "03_i7_perm",
+                        "--summary",
+                        "ro dir preflight test",
+                        "--json",
+                    ])
+                    self.assertEqual(p_b.returncode, 1, f"Must fail on 0o500 ralph/: {p_b.stdout}")
+                    self.assertEqual(p_b.stderr, "")
+                    doc_b = json.loads(p_b.stdout)
+                    self.assertEqual(doc_b["status"], "FAIL")
+                    self.assertIs(doc_b["recorded"], False)
+                    for root_file in ("PATH_CONTRACT.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+                        self.assertFalse(
+                            (out_b / root_file).exists(),
+                            f"{root_file} must NOT be written on 0o500 ralph/ failure",
+                        )
+                finally:
+                    os.chmod(ralph_b, 0o700)
+
+                p_b_rec = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(out_b),
+                    "--layer",
+                    "03_i7_perm",
+                    "--summary",
+                    "ro dir recovery test",
+                    "--json",
+                ])
+                self.assertEqual(p_b_rec.returncode, 0, p_b_rec.stdout + p_b_rec.stderr)
+                self.assertEqual(p_b_rec.stderr, "")
+                self.assertIs(json.loads(p_b_rec.stdout)["recorded"], True)
+                p_b_ver = _run_py([verify_order_script, "--root", str(out_b), "--json"])
+                self.assertEqual(p_b_ver.returncode, 0, p_b_ver.stdout + p_b_ver.stderr)
+                self.assertEqual(json.loads(p_b_ver.stdout)["status"], "PASS")
+
+                # (c) Pre-existing 0o500 out_root/ itself -> fails atomically with 0 files written, then recovers
+                out_c = tmp_p / "pre_ro_root"
+                out_c.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(out_c, 0o500)
+                    p_c = _run_py([
+                        ralph_script,
+                        "--record-step",
+                        "--root",
+                        str(REPO_ROOT),
+                        "--out-root",
+                        str(out_c),
+                        "--layer",
+                        "03_i7_perm",
+                        "--summary",
+                        "ro out_root preflight test",
+                        "--json",
+                    ])
+                    self.assertEqual(p_c.returncode, 1, f"Must fail on 0o500 out_root/: {p_c.stdout}")
+                    self.assertEqual(p_c.stderr, "")
+                    doc_c = json.loads(p_c.stdout)
+                    self.assertEqual(doc_c["status"], "FAIL")
+                    self.assertIs(doc_c["recorded"], False)
+                    self.assertEqual(list(out_c.iterdir()), [])
+                finally:
+                    os.chmod(out_c, 0o700)
+
+                p_c_rec = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(out_c),
+                    "--layer",
+                    "03_i7_perm",
+                    "--summary",
+                    "ro out_root recovery test",
+                    "--json",
+                ])
+                self.assertEqual(p_c_rec.returncode, 0, p_c_rec.stdout + p_c_rec.stderr)
+                self.assertEqual(p_c_rec.stderr, "")
+                self.assertIs(json.loads(p_c_rec.stdout)["recorded"], True)
+                p_c_ver = _run_py([verify_order_script, "--root", str(out_c), "--json"])
+                self.assertEqual(p_c_ver.returncode, 0, p_c_ver.stdout + p_c_ver.stderr)
+                self.assertEqual(json.loads(p_c_ver.stdout)["status"], "PASS")
+
+                # (d) Non-existent out_root under 0o500 parent -> fails cleanly, then recovers
+                ro_parent = tmp_p / "ro_parent"
+                ro_parent.mkdir(parents=True, exist_ok=True)
+                out_d = ro_parent / "nested" / "out_d"
+                try:
+                    os.chmod(ro_parent, 0o500)
+                    p_d = _run_py([
+                        ralph_script,
+                        "--record-step",
+                        "--root",
+                        str(REPO_ROOT),
+                        "--out-root",
+                        str(out_d),
+                        "--layer",
+                        "03_i7_perm",
+                        "--summary",
+                        "ro parent preflight test",
+                        "--json",
+                    ])
+                    self.assertEqual(p_d.returncode, 1, f"Must fail on 0o500 parent: {p_d.stdout}")
+                    self.assertEqual(p_d.stderr, "")
+                    doc_d = json.loads(p_d.stdout)
+                    self.assertEqual(doc_d["status"], "FAIL")
+                    self.assertIs(doc_d["recorded"], False)
+                finally:
+                    os.chmod(ro_parent, 0o700)
+
+                p_d_rec = _run_py([
+                    ralph_script,
+                    "--record-step",
+                    "--root",
+                    str(REPO_ROOT),
+                    "--out-root",
+                    str(out_d),
+                    "--layer",
+                    "03_i7_perm",
+                    "--summary",
+                    "ro parent recovery test",
+                    "--json",
+                ])
+                self.assertEqual(p_d_rec.returncode, 0, p_d_rec.stdout + p_d_rec.stderr)
+                self.assertEqual(p_d_rec.stderr, "")
+                self.assertIs(json.loads(p_d_rec.stdout)["recorded"], True)
+                p_d_ver = _run_py([verify_order_script, "--root", str(out_d), "--json"])
+                self.assertEqual(p_d_ver.returncode, 0, p_d_ver.stdout + p_d_ver.stderr)
+                self.assertEqual(json.loads(p_d_ver.stdout)["status"], "PASS")
 
 
 if __name__ == "__main__":
