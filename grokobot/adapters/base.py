@@ -57,11 +57,13 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
     """Single-pass left-to-right SQL lexer.
 
     Simultaneously handles single-quoted strings (with '' escapes, rejecting
-    backslash-escaped quotes and E'...' backslash escapes), double-quoted
-    identifiers (with "" escapes), backtick-quoted identifiers (with `` escapes),
+    backslash-escaped quotes, triple-quoted literals, and E'...' backslash escapes),
+    double-quoted identifiers (with "" escapes, rejecting backslash-escaped quotes
+    and triple-quoted literals), backtick-quoted identifiers (with `` escapes),
     bracket-quoted identifiers (with ]] escapes), PostgreSQL dollar-quoted strings
     ($tag$...$tag$), block comments (/*...*/, rejecting executable /*! comments),
-    and line comments (--... terminated at any CR/LF/Unicode line break). Fails
+    and line comments (--... terminated at any CR/LF/Unicode line break, while
+    rejecting unquoted '#' MySQL/BigQuery line-comment differentials). Fails
     closed on any unclosed delimiter or parser differential.
 
     Returns (cleaned_sql, sanitized_sql) where:
@@ -120,7 +122,22 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                 error_code="SQL_READ_ONLY_VIOLATION",
             )
 
-        # 3. Single-quoted string literal: '(?:''|[^'])*' (reject \' MySQL escape differentials)
+        # Reject unquoted '#' outside string literals/identifiers/comments
+        # (closes BigQuery/MySQL '#' line-comment vs quote/block-comment differentials).
+        if ch == "#":
+            raise GrokobotError(
+                "Unquoted '#' (MySQL/BigQuery line-comment differential) forbidden in read-only warehouse adapter",
+                error_code="SQL_READ_ONLY_VIOLATION",
+            )
+
+        # Reject BigQuery triple-quoted string literals ('''...''' and """...""").
+        if ch in ("'", '"') and sql[i : i + 3] in ("'''", '"""'):
+            raise GrokobotError(
+                f"Triple-quoted SQL string literal ({sql[i : i + 3]}) forbidden in read-only warehouse adapter",
+                error_code="SQL_READ_ONLY_VIOLATION",
+            )
+
+        # 3. Single-quoted string literal: '(?:''|[^'])*' (reject \' MySQL/BigQuery escape differentials)
         if ch == "'":
             is_pg_escape_str = (
                 i > 0
@@ -162,7 +179,7 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
             i = j + 1
             continue
 
-        # 4. Double-quoted identifier: "(?:""|[^"])*"
+        # 4. Double-quoted identifier: "(?:""|[^"])*" (reject \" MySQL/BigQuery escape differentials)
         if ch == '"':
             j = i + 1
             closed = False
@@ -177,6 +194,11 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
             if not closed:
                 raise GrokobotError(
                     "Unclosed double-quoted SQL identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
+            if '\\"' in sql[i + 1 : j + 1]:
+                raise GrokobotError(
+                    'Backslash-escaped quote (\\") inside double-quoted SQL token is forbidden in read-only warehouse adapter',
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             inner = sql[i + 1 : j].replace('""', '"')

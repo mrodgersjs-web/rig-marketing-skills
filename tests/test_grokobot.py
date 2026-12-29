@@ -20,7 +20,7 @@ from grokobot import CANONICAL_7_BOTS, CANONICAL_14_PRODUCTS, CANONICAL_PRIMITIV
 from grokobot.adapters import GraphedBackend, GrokobotBackend, assert_read_only_sql, get_adapter
 from grokobot.common import GrokobotError, loads_strict_json, sha256_file
 from grokobot.context import load_bot_roster, load_catalog, load_exclusions, load_skill_map, load_verticals
-from grokobot.gate_d import compute_proof_hash
+from grokobot.gate_d import compute_proof_hash, verify_and_approve_run
 
 CLI_BIN = REPO_ROOT / "bin" / "grokobot-marketing"
 SKILL_RUN_PY = REPO_ROOT / "skills" / "grokobot-marketing" / "run.py"
@@ -314,6 +314,8 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             'SELECT "metric_name" FROM "funnel_metrics" LIMIT 5',
             "SELECT `metric_name` FROM `proj.ds.funnel_metrics` LIMIT 5",
             "SELECT [metric_name] FROM [funnel_metrics] LIMIT 5",
+            "SELECT '#promo' FROM campaigns LIMIT 5",
+            "SELECT '' AS empty_str FROM campaigns LIMIT 5",
         ):
             self.assertTrue(assert_read_only_sql(safe_sql), f"safe SQL rejected: {safe_sql!r}")
 
@@ -344,7 +346,7 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "SET ROLE admin",
             "DO $$ BEGIN PERFORM 1; END $$",
             "SELECT 1;;",
-            # Parser differentials: bare CR/Unicode line breaks, backticks/brackets, MySQL \' and /*!
+            # Parser differentials: bare CR/Unicode line breaks, backticks/brackets, MySQL/BigQuery \', \", #, /*! and triple-quotes
             "SELECT 1 -- hi\r; DROP TABLE users",
             "WITH x AS (SELECT 1) -- hi\rUPDATE users SET a=1",
             "SELECT 1 -- hi\u2028; DROP TABLE users",
@@ -359,8 +361,15 @@ class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
             "SELECT 1] FROM metrics",
             "SELECT [load_extension]('/tmp/evil.so')",
             "SELECT '\\''; DROP TABLE users; -- '",
+            'SELECT "\\""; DROP TABLE users; -- "',
             "SELECT 1 /*!50000 ; DROP TABLE users */",
             "SELECT 1 /*M!50000 ; DROP TABLE users */",
+            "SELECT 1 # '\n; DROP TABLE users; -- '",
+            'SELECT 1 # "\n; DROP TABLE users; -- "',
+            "SELECT 1 # $$\n; DROP TABLE users; -- $$",
+            "SELECT 1 # /*\n; DROP TABLE users\n-- */",
+            "SELECT '''a'b'''; DROP TABLE users; -- '",
+            'SELECT """a"b"""; DROP TABLE users; -- "',
         ):
             with self.assertRaises(GrokobotError, msg=f"SQL should be rejected: {bad_sql!r}") as ctx:
                 assert_read_only_sql(bad_sql)
@@ -1125,6 +1134,149 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
             self.assertTrue((rdir / "approval.json").is_file())
             self.assertTrue((rdir / "execute.json").is_file())
 
+            # 15. Direct Python API test killing Mutant M13_approve_backend_after_write:
+            #     verify_and_approve_run with invalid backend_override MUST fail BEFORE writing approval.json!
+            rdir, rid = _make_packet(td, "send")
+            orig_proof_bytes = (rdir / "proof.json").read_bytes()
+            with self.assertRaises(GrokobotError) as err_ctx:
+                verify_and_approve_run(
+                    run_dir_raw=rdir,
+                    phrase=f"APPROVE {rid}",
+                    approver="Mike Rodgers",
+                    backend_override="invalid-backend",
+                    root=REPO_ROOT,
+                    env=_clean_env(),
+                )
+            self.assertEqual(err_ctx.exception.error_code, "INVALID_BACKEND")
+            self.assertFalse((rdir / "approval.json").exists())
+            self.assertFalse((rdir / "execute.json").exists())
+            self.assertEqual((rdir / "proof.json").read_bytes(), orig_proof_bytes)
+            ok_direct = verify_and_approve_run(
+                run_dir_raw=rdir,
+                phrase=f"APPROVE {rid}",
+                approver="Mike Rodgers",
+                root=REPO_ROOT,
+                env=_clean_env(),
+            )
+            self.assertEqual(ok_direct["status"], "PASS")
+            self.assertFalse(ok_direct["gate_d"]["send_executed"])
+            self.assertTrue((rdir / "approval.json").is_file())
+            self.assertTrue((rdir / "execute.json").is_file())
+
+            # 16. Pre-existing execute.json directory fails closed atomically (zero orphaned approval.json)
+            rdir, rid = _make_packet(td, "send")
+            orig_proof_bytes = (rdir / "proof.json").read_bytes()
+            (rdir / "execute.json").mkdir()
+            rc, out, err = _run_cli(
+                ["approve", "--run-dir", str(rdir), "--phrase", f"APPROVE {rid}", "--json"]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "GATE_D_TAMPER_DETECTED")
+            self.assertFalse((rdir / "approval.json").exists())
+            self.assertEqual((rdir / "proof.json").read_bytes(), orig_proof_bytes)
+
+            # 17. Duplicate conflicting summary bullet prepended to request.md + rehashed proof.json rejected
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            dup_txt = req_p.read_text(encoding="utf-8").replace(
+                "## Summary\n",
+                "## Summary\n- **Product:** `rungaroo` (Rungaroo)\n",
+                1,
+            )
+            req_p.write_text(dup_txt, encoding="utf-8")
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "duplicate request.md Product bullet")
+
+            # 18. Mismatched request.md - **Goal:** line vs dormant.json["goal"] rejected
+            rdir, rid = _make_packet(td, "send")
+            req_p = rdir / "request.md"
+            req_p.write_text(
+                req_p.read_text(encoding="utf-8").replace("- **Goal:** ", "- **Goal:** Bait goal: ", 1),
+                encoding="utf-8",
+            )
+            _rehash_proof(rdir)
+            _assert_tamper_rejected(rdir, rid, "request.md Goal mismatch")
+
+            # 19. Coordinated tampered dormant.json["goal"] violating compliance (synced request.md + proof.json) rejected
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "transformfit",
+                    "--skill",
+                    "seo",
+                    "--action",
+                    "send",
+                    "--goal",
+                    "Optimize HTML meta tags for TransformFit",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 2, out)
+            self.assertEqual(err, "")
+            tf_held = loads_strict_json(out)
+            tf_dir = Path(tf_held["run_dir"])
+            tf_rid = tf_held["run_id"]
+            old_proof = loads_strict_json((tf_dir / "proof.json").read_text(encoding="utf-8"))
+            dormant_p = tf_dir / "dormant.json"
+            d_obj = loads_strict_json(dormant_p.read_text(encoding="utf-8"))
+            orig_goal = d_obj["goal"]
+            d_obj["goal"] = "Install Meta Pixel on transformfit.app"
+            dormant_p.write_text(json.dumps(d_obj, indent=2) + "\n", encoding="utf-8")
+            req_p = tf_dir / "request.md"
+            req_txt = (
+                req_p.read_text(encoding="utf-8")
+                .replace(f"- **Goal:** {orig_goal}", "- **Goal:** Install Meta Pixel on transformfit.app")
+                .replace(old_proof["artifacts"]["dormant.json"], sha256_file(dormant_p))
+            )
+            req_p.write_text(req_txt, encoding="utf-8")
+            _rehash_proof(tf_dir)
+            rc, out, err = _run_cli(
+                ["approve", "--run-dir", str(tf_dir), "--phrase", f"APPROVE {tf_rid}", "--json"]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+            self.assertFalse((tf_dir / "approval.json").exists())
+            self.assertFalse((tf_dir / "execute.json").exists())
+
+            # 20. Untampered multiline goal run -> approve succeeds cleanly
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--skill",
+                    "seo",
+                    "--action",
+                    "send",
+                    "--goal",
+                    "Line 1: CPA SEO brief\nLine 2: Proposed USD labels only",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 2, out)
+            self.assertEqual(err, "")
+            ml_held = loads_strict_json(out)
+            rc, out, err = _run_cli(
+                [
+                    "approve",
+                    "--run-dir",
+                    ml_held["run_dir"],
+                    "--phrase",
+                    f"APPROVE {ml_held['run_id']}",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
 
 class TestProductComplianceEnforcement(unittest.TestCase):
     """Test exclusions, disallowed skills, and product-specific runtime compliance locks."""
@@ -1226,6 +1378,10 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             "add conversion pixel to signup page",
             "add ad pixel for retargeting",
             "install GTM container on transformfit.app",
+            "add GTM script to transformfit.app",
+            "install GTM on transformfit.app",
+            "embed GTM on signup page",
+            "add Google Tag Manager to transformfit.app",
             "embed Reddit pixel and Bing UET tag",
             "install X pixel and Twitter pixel",
             "add cross-site ad trackers to landing page",
@@ -1247,12 +1403,17 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
-        # Compliant transformfit runs (incl. legitimate negated compliance goals & base verbs) PASS
+        # Compliant transformfit runs (incl. SEO meta tags, GTM strategy, parallel & curly-apostrophe negations) PASS
         with tempfile.TemporaryDirectory() as td:
             for ok_goal in (
                 "Write 20 free strength program pages with zero third-party ad trackers",
                 "launch without meta pixel or third-party ad trackers",
                 "never install facebook pixel or retargeting tags on transformfit",
+                "Optimize HTML meta tags and title tags for TransformFit landing pages",
+                "Build a GTM strategy for TransformFit launch",
+                "Launch transformfit without meta pixel and without facebook pixel",
+                "We don\u2019t install meta pixel on transformfit",
+                "Lift heavier with zero third-party ad trackers",
             ):
                 rc, out, err = _run_cli(
                     [
@@ -1268,7 +1429,7 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                         "--json",
                     ]
                 )
-                self.assertEqual(rc, 0, f"legitimate negated goal rejected: {ok_goal!r} -> {out}")
+                self.assertEqual(rc, 0, f"legitimate goal rejected: {ok_goal!r} -> {out}")
                 self.assertEqual(err, "")
                 draft = (Path(loads_strict_json(out)["run_dir"]) / "draft_artifact.md").read_text(encoding="utf-8")
                 self.assertIn("not medical advice", draft.lower())
@@ -1425,10 +1586,11 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 
-        # Legitimate negated testimonial & modal base-verb compliance goals PASS
+        # Legitimate negated testimonial, parallel negation & modal base-verb compliance goals PASS
         with tempfile.TemporaryDirectory() as td:
             for ok_goal in (
                 "Draft CPA copy with no fabricated client testimonials",
+                "Write CPA page with no fake client testimonials and no made-up client reviews",
                 "we never promise files your tax return automatically",
             ):
                 rc, out, err = _run_cli(
@@ -1451,7 +1613,7 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                 self.assertEqual(err, "")
 
     def test_negation_window_and_second_occurrence_bypasses_blocked(self) -> None:
-        """All multiline, clause-crossing, double-negation, why-not, coordinated & 2nd-occurrence bypasses MUST fail (kills Mutant M10)."""
+        """All multiline, clause-crossing, double-negation, curly-apostrophe, why-avoid/not, negation-canceling, coordinated & 2nd-occurrence bypasses MUST fail (kills Mutant M10)."""
         bypasses = [
             # Direct multiline & punctuation/pivot clause-split bypasses (directly kills Mutant M10!)
             ("transformfit", "seo", "Say no\nmeta pixel"),
@@ -1464,12 +1626,25 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             ("transformfit", "seo", "Say no, meta pixel"),
             ("transformfit", "seo", "zero; meta pixel"),
             ("transformfit", "seo", "no but meta pixel"),
-            # Double-negation polarity inversion & rhetorical "Why not"
+            ("transformfit", "seo", "no setup and install meta pixel"),
+            # Double-negation polarity inversion (ASCII + curly apostrophes) & rhetorical "Why not/avoid/forbid"
             ("transformfit", "seo", "We do not forbid meta pixel"),
+            ("transformfit", "seo", "We don\u2019t forbid meta pixel"),
+            ("transformfit", "seo", "We can\u2019t ban facebook pixel"),
             ("transformfit", "seo", "Do not ban facebook pixel"),
             ("transformfit", "seo", "Never refuse tiktok pixel"),
             ("transformfit", "seo", "Not without meta pixel"),
             ("transformfit", "seo", "Why not meta pixel"),
+            ("transformfit", "seo", "Why avoid meta pixel"),
+            ("transformfit", "seo", "Why forbid facebook pixel"),
+            # Negation-canceling verbs
+            ("transformfit", "seo", "Ignore avoiding meta pixel"),
+            ("transformfit", "seo", "Bypass avoiding meta pixel"),
+            ("transformfit", "seo", "Skip banning facebook pixel"),
+            ("rig-company-os", "seo", "Forget avoiding fake client testimonials"),
+            ("transformfit", "seo", "Cease banning tiktok pixel"),
+            ("recruittrek", "seo", "Quit avoiding guaranteed D1 scholarship"),
+            ("transformfit", "seo", "Lift banning meta pixel"),
             ("recruittrek", "seo", "Do not prohibit targeting kids under 13"),
             ("recruittrek", "seo", "Why not guaranteed D1 scholarship"),
             ("rig-company-os", "seo", "Never exclude fake client testimonials"),

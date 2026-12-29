@@ -80,6 +80,7 @@ _PIVOT_WORD_RE = re.compile(
     r"\b(?:but|instead|however|except|actually|rather)\b",
     re.IGNORECASE,
 )
+_AND_SPLIT_RE = re.compile(r"\band\b", re.IGNORECASE)
 _FILLER_NEGATION_RE = re.compile(
     r"\b(?:no\s+(?:hesitation|delay|problem|doubt|review\s+needed|worries|question|surprise)|"
     r"zero\s+(?:delay|fluff|effort|manual\s+steps|friction|wait)|"
@@ -87,7 +88,7 @@ _FILLER_NEGATION_RE = re.compile(
     re.IGNORECASE,
 )
 _RHETORICAL_WHY_NOT_RE = re.compile(
-    r"\bwhy\s+(?:not|don't|wouldn't|shouldn't)\b",
+    r"\bwhy\s+(?:not|don't|wouldn't|shouldn't|won't|can't|avoid|forbid|ban|prohibit|exclude|disallow|refuse|skip|stop|prevent)\b",
     re.IGNORECASE,
 )
 _NEGATION_CUE_RE = re.compile(
@@ -95,9 +96,13 @@ _NEGATION_CUE_RE = re.compile(
     r"zero|no|none|neither|without|never|not|"
     r"don't|doesn't|didn't|won't|wouldn't|can't|cannot|couldn't|shouldn't|mustn't|isn't|aren't|"
     r"avoid(?:ed|s|ing)?|forbid(?:den|s|ding)?|ban(?:ned|s|ning)?|"
-    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|ing)?|"
+    r"exclude(?:d|s|ing)?|prohibit(?:ed|s|ing)?|disallow(?:ed|s|ing)?|"
     r"refuse(?:d|s|ing)?|reject(?:ed|s|ing)?|block(?:ed|s|ing)?|prevent(?:ed|s|ing)?|"
-    r"stop(?:ped|s|ping)?"
+    r"stop(?:ped|s|ping)?|"
+    r"ignore(?:d|s|ing)?|bypass(?:ed|es|ing)?|skip(?:ped|s|ping)?|forget(?:s|ting)?|forgot(?:ten)?|"
+    r"cease(?:d|s|ing)?|quit(?:ting|s)?|overrid(?:e|es|den|ing)|"
+    r"cancel(?:ed|led|s|ing|ling)?|abandon(?:ed|s|ing)?|"
+    r"lift(?:ed|s|ing)?(?=\s+(?:the\s+|a\s+|our\s+|all\s+)?(?:ban|banning|prohibition|prohibiting|avoiding|forbidding|excluding|disallowing|refusing))"
     r")\b",
     re.IGNORECASE,
 )
@@ -108,6 +113,14 @@ _AFFIRMATIVE_ACTION_VERB_RE = re.compile(
 )
 _MODAL_NEG_PREFIX_RE = re.compile(
     r"^(?:never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)$",
+    re.IGNORECASE,
+)
+_MODAL_NEG_TRAILING_RE = re.compile(
+    r"\b(?:never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)\s+$",
+    re.IGNORECASE,
+)
+_LEADING_BASE_VERB_RE = re.compile(
+    r"^(?:install|embed|inject|add|load|enable|deploy|configure|set\s*up)\b",
     re.IGNORECASE,
 )
 _DIRECT_NEGATION_RE = re.compile(
@@ -163,9 +176,12 @@ _TRANSFORMFIT_PIXEL_RE = re.compile(
     r"google\s+ads?\s+conversion\s+(?:tag|tracking|snippet|pixel)s?|"
     r"google\s+ads?\s+pixels?|"
     r"google\s+tag\s+manager|"
-    r"gtm|"
-    r"(?:snapchat|pinterest|tiktok|linkedin|meta|facebook|google|reddit|twitter|x)(?:['\u2019]s)?\s+"
-    r"(?:pixel|tag|tracker|retargeting|conversion\s+tag)s?|"
+    r"gtm-[a-z0-9]+|"
+    r"gtm\s+(?:container|tag|script|snippet|pixel|tracking|tracker|code|id)s?|"
+    r"(?:install(?:ing)?|embed(?:ding)?|inject(?:ing)?|add(?:ing)?|load(?:ing)?|enable|enabling|deploy(?:ing)?|configure|configuring|set\s*up)\s+(?:a\s+|the\s+)?gtm\b|"
+    r"meta(?:['\u2019]s)?\s+(?:pixel|tracker|retargeting|conversion\s+tag|ad\s+tag)s?|"
+    r"(?:snapchat|pinterest|tiktok|linkedin|facebook|google|reddit|twitter|x)(?:['\u2019]s)?\s+"
+    r"(?:pixel|tag|tracker|retargeting|conversion\s+tag|ad\s+tag)s?|"
     r"bing\s+uet(?:\s+tags?)?|"
     r"(?:tracking|conversion|ad)\s+pixels?|"
     r"fb\s+pixels?|"
@@ -265,15 +281,19 @@ _AUTONOMOUS_DEPLOY_RE = re.compile(
 def _is_directly_negated(text: str, match_start: int) -> bool:
     """Return True ONLY if a tight same-clause negation immediately governs the match."""
     raw_prefix = text[max(0, match_start - 72) : match_start]
+    raw_prefix = (
+        raw_prefix.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
+    )
     clause_prefix = _CLAUSE_DELIM_RE.split(raw_prefix)[-1]
     clause_prefix = _PIVOT_WORD_RE.split(clause_prefix)[-1]
+    clause_prefix = _AND_SPLIT_RE.split(clause_prefix)[-1]
     if not clause_prefix.strip():
         return False
     if _FILLER_NEGATION_RE.search(clause_prefix):
         return False
     if _RHETORICAL_WHY_NOT_RE.search(clause_prefix):
         return False
-    # Reject double-negation / polarity inversion (e.g., "do not forbid", "never refuse", "not without").
+    # Reject double-negation / polarity inversion (e.g., "do not forbid", "ignore avoiding", "not without").
     if len(_NEGATION_CUE_RE.findall(clause_prefix)) >= 2:
         return False
 
@@ -287,6 +307,11 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
     if m_modal is not None:
         span = clause_prefix[m_modal.start() :]
         if len(span) <= 36:
+            return True
+
+    if _LEADING_BASE_VERB_RE.match(text[match_start : match_start + 24]):
+        m_modal_tail = _MODAL_NEG_TRAILING_RE.search(clause_prefix)
+        if m_modal_tail is not None and len(clause_prefix[m_modal_tail.start() :]) <= 24:
             return True
 
     m_coord = _COORDINATED_NEGATION_RE.search(clause_prefix)
@@ -1052,13 +1077,26 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # Reject double-approval replay before verifying dormant-seal invariants / phrase.
+    # Reject double-approval replay & pre-existing execute.json collisions BEFORE any Stage 4 writes.
     approval_path = run_dir / "approval.json"
     if approval_path.exists() or proof_doc.get("lifecycle_state") == "APPROVED_SEALED":
         raise GrokobotError(
             f"Run {run_id!r} has already been approved; replay forbidden",
             error_code="ALREADY_APPROVED",
             gate_d_status="REJECTED_APPROVAL",
+        )
+    execute_path = run_dir / "execute.json"
+    if execute_path.is_symlink():
+        raise GrokobotError(
+            f"Refusing to write through symlink: {execute_path}",
+            error_code="SYMLINK_FORBIDDEN",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    if execute_path.exists():
+        raise GrokobotError(
+            f"Gate-D tamper detected: unexpected pre-existing execute.json in {run_dir}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
         )
 
     # 1. Enforce exact pre-approval lifecycle_state and genesis prev_proof_hash.
@@ -1253,10 +1291,20 @@ def verify_and_approve_run(
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # 6. Verify request.md human-reviewed summary lines, SHA-256 bindings, and APPROVE phrase.
+    # 6. Verify request.md human-reviewed summary lines (unique bullets), goal binding,
+    #    SHA-256 bindings, and APPROVE phrase.
+    dormant_goal = dormant_doc.get("goal")
+    if not isinstance(dormant_goal, str) or not dormant_goal.strip():
+        raise GrokobotError(
+            "Gate-D tamper detected: missing or invalid 'goal' in dormant.json",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
+    reject_nul(dormant_goal, "goal")
+
     request_path = resolve_safe_child(run_dir, "request.md", field_name="request.md")
     try:
-        request_text = request_path.read_text(encoding="utf-8")
+        request_text = request_path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise GrokobotError(
             f"Gate-D tamper detected: cannot read request.md: {exc}",
@@ -1284,20 +1332,50 @@ def verify_and_approve_run(
         f"- **classify.json SHA-256:** `{classify_sha}`",
         f"- **dormant.json SHA-256:** `{dormant_sha}`",
     )
+    canonical_bullet_prefixes = (
+        "- **Run ID:** ",
+        "- **Gate-D Status:** ",
+        "- **Requires Typed Approval:** ",
+        "- **Product:** ",
+        "- **Vertical:** ",
+        "- **Skill:** ",
+        "- **Specialist Bot:** ",
+        "- **Action / Risk Class:** ",
+        "- **Goal:** ",
+        "- **classify.json SHA-256:** ",
+        "- **dormant.json SHA-256:** ",
+    )
+    bad_bullet_counts = [
+        prefix
+        for prefix in canonical_bullet_prefixes
+        if sum(1 for line in request_lines if line.startswith(prefix)) != 1
+    ]
     expected_product_prefix = f"- **Product:** `{product_slug}` ("
     expected_skill_prefix = f"- **Skill:** `{skill_slug}` ("
+    expected_goal_block = (
+        f"\n- **Action / Risk Class:** `{action}` / `{expected_risk_class}`\n"
+        f"- **Goal:** {dormant_goal}\n"
+        f"- **classify.json SHA-256:** `{classify_sha}`\n"
+    )
     missing_summary = [line for line in required_exact_lines if line not in request_lines]
     has_product_line = any(line.startswith(expected_product_prefix) for line in request_lines)
     has_skill_line = any(line.startswith(expected_skill_prefix) for line in request_lines)
-    if missing_summary or not has_product_line or not has_skill_line or expected_phrase not in request_text:
+    if (
+        bad_bullet_counts
+        or missing_summary
+        or not has_product_line
+        or not has_skill_line
+        or expected_goal_block not in request_text
+        or expected_phrase not in request_text
+    ):
         raise GrokobotError(
-            "Gate-D tamper detected: request.md missing exact human-reviewed summary lines, SHA-256 digest binding, or APPROVE phrase",
+            "Gate-D tamper detected: request.md missing exact unique human-reviewed summary lines, goal binding, SHA-256 digest binding, or APPROVE phrase",
             error_code="GATE_D_TAMPER_DETECTED",
             gate_d_status="BLOCKED_TAMPER",
         )
 
-    # 7. Re-validate product/vertical/skill existence & disallowed-skill policy when repo root is known
-    #    (strictly BEFORE any Stage 4-6 disk writes).
+    # 7. Re-validate product/vertical/skill existence, disallowed-skill policy, and full
+    #    product compliance on dormant.json["goal"] when repo root is known (strictly BEFORE Stage 4-6 writes).
     skill_meta: dict[str, Any] = {"slug": skill_slug, "primitive_requirements": {}}
     if root is not None:
         try:
@@ -1348,6 +1426,13 @@ def verify_and_approve_run(
                     "disallowed_skills": sorted(disallowed_skills),
                 },
             )
+        check_product_compliance(
+            product_ctx=product_ctx,
+            skill_slug=skill_slug,
+            action=action,
+            goal=dormant_goal,
+            root=root,
+        )
 
     # Exact constant-time UTF-8 approval phrase verification (ZERO whitespace/case/Unicode leniency).
     if not hmac.compare_digest(phrase.encode("utf-8"), expected_phrase.encode("utf-8")):
@@ -1407,8 +1492,6 @@ def verify_and_approve_run(
     write_json_no_symlink(approval_path, approval_doc)
 
     # Stage 5: Write honest execute.json (NEVER fakes a live send).
-
-    execute_path = run_dir / "execute.json"
     execute_doc: dict[str, Any] = {
         "schema_version": "1.0.0",
         "stage": "execute",
