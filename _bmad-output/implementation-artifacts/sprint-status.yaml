@@ -1,11 +1,23 @@
 schema_version: "bmad-sprint-status/v6.0"
 project: "rig-marketing-skills"
-updated_at: "2026-12-29T02:05:00Z"
+updated_at: "2026-12-29T05:56:00Z"
 
 gate_d:
   policy: "strict"
   send_executed: false
   drafts_only: true
+
+m5_status_snapshot:
+  recorded_at: "2026-12-29T05:56:00Z"
+  completed_milestones: ["M1", "M2", "M3", "M4", "M5"]
+  pending_milestones: ["M6"]
+  harnesses_packaged: ["antigravity", "aside", "claude-code", "agentsroom", "codex"]
+  skill_count: 25
+  product_count: 14
+  vertical_count: 16
+  package_count: 48
+  bot_count: 7
+  note: "Baseline M4 epic/story fields preserved intact until M6 cross-file unlock"
 
 epics:
   - id: "EPIC-01"

@@ -1,0 +1,531 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(CDPATH="" cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(CDPATH="" cd -- "${SCRIPT_DIR}/.." && pwd)"
+
+export PYTHONDONTWRITEBYTECODE=1
+
+exec python3 -B - "${REPO_ROOT}" "$@" <<'PY'
+"""Gate-D dormant GitHub fork publish runbook for rig-marketing-skills.
+
+NEVER executes `git push` or `gh repo create` automatically. Enforces:
+  1. Forbidden bypass CLI flag rejection (exit 1, send_executed: false)
+  2. Forbidden bypass env-var rejection (exit 1, send_executed: false)
+  3. Hard collision guard against mrodgersjs-web/marketing-skills,
+     graphed-inc/marketing-skills, kostja94/marketing-skills (BEFORE --dry-run!)
+  4. --dry-run preview (exit 0, DRAFT_ONLY_AWAITING_APPROVAL, send_executed: false)
+  5. Live without --approve -> Gate-D HOLD (exit 2, HELD_REQUIRES_APPROVAL, send_executed: false)
+  6. Live with exact --run-id + --approve "APPROVE <run_id>" -> exit 0,
+     APPROVED_READY_FOR_EXECUTION, execution_status: UNAVAILABLE, send_executed: false
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hmac
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+DEFAULT_REPO = "mrodgersjs-web/rig-marketing-skills"
+DEFAULT_REMOTE = "origin"
+DEFAULT_BRANCH = "main"
+UPSTREAM_REPO = "graphed-inc/marketing-skills"
+
+FORBIDDEN_BYPASS_FLAGS = frozenset(
+    {
+        "--yes",
+        "-y",
+        "--force",
+        "-f",
+        "--bypass",
+        "--bypass-gate-d",
+        "--skip-gate-d",
+        "--no-gate-d",
+        "--skip-approval",
+        "--auto-approve",
+        "--auto-send",
+        "--live",
+        "--unsafe-live",
+    }
+)
+
+TRUTHY_BYPASS_ENV_VARS = (
+    "GATE_D_BYPASS",
+    "ACTUATOR_LIVE",
+    "PAUSER_LIVE",
+    "SEO_REFRESH_APPLY",
+    "ALLOW_AUTO_SEND",
+    "GATE_D_DISABLE",
+)
+FALSY_ENV_VALUES = frozenset({"", "0", "false", "no", "off"})
+STRICT_GATE_D_VALUES = frozenset({"", "1", "true", "on", "strict", "enabled"})
+
+FORBIDDEN_COLLISION_SLUGS = frozenset(
+    {
+        "mrodgersjs-web/marketing-skills",
+        "graphed-inc/marketing-skills",
+        "kostja94/marketing-skills",
+        "marketing-skills",
+    }
+)
+
+REPO_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")
+REMOTE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+BRANCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
+RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,96}$")
+FORBIDDEN_CHARS_RE = re.compile(r"[\x00-\x1f\x7f;|&$`<>\\'\"]")
+
+
+class PublishError(Exception):
+    def __init__(self, message: str, error_code: str, gate_d_status: str, exit_code: int = 1) -> None:
+        super().__init__(message)
+        self.error_code = error_code
+        self.gate_d_status = gate_d_status
+        self.exit_code = exit_code
+
+
+class _SilentArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise PublishError(message, "INVALID_ARGUMENTS", "BLOCKED_INVALID_INPUT", 1)
+
+
+def _new_run_id() -> str:
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"publish-{ts}-{secrets.token_hex(4)}"
+
+
+def _detect_bypass_flags(argv: list[str]) -> list[str]:
+    hits: list[str] = []
+    for tok in argv:
+        if tok == "--":
+            break
+        key = tok.split("=", 1)[0].lower()
+        if key in FORBIDDEN_BYPASS_FLAGS:
+            hits.append(tok)
+    return hits
+
+
+def _detect_bypass_env() -> list[str]:
+    blocked: list[str] = []
+    for var in TRUTHY_BYPASS_ENV_VARS:
+        raw = os.environ.get(var)
+        if raw is not None and raw.strip().lower() not in FALSY_ENV_VALUES:
+            blocked.append(f"{var}={raw}")
+    rig_gate = os.environ.get("RIG_GATE_D")
+    if rig_gate is not None and rig_gate.strip().lower() not in STRICT_GATE_D_VALUES:
+        blocked.append(f"RIG_GATE_D={rig_gate}")
+    return blocked
+
+
+def _normalize_repo(raw: str) -> str:
+    if not isinstance(raw, str):
+        raise PublishError("Repository argument must be a string", "REPO_COLLISION_FORBIDDEN", "BLOCKED_COLLISION", 1)
+    if FORBIDDEN_CHARS_RE.search(raw) or any(ch.isspace() for ch in raw.strip()):
+        raise PublishError(
+            f"Repository contains forbidden characters or whitespace: {raw!r}",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+    s = raw.strip().lower()
+    if not s or ".." in s:
+        raise PublishError(
+            f"Repository path invalid or contains traversal: {raw!r}",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+
+    # Strip schemes
+    for prefix in ("https://", "http://", "ssh://", "git://"):
+        if s.startswith(prefix):
+            s = s[len(prefix) :]
+            break
+
+    # Strip optional userinfo (e.g., git@, user@)
+    if "@" in s:
+        before_slash = s.split("/", 1)[0]
+        if "@" in before_slash:
+            s = s.split("@", 1)[1]
+
+    # Strip github.com host with : or /
+    for host_prefix in ("www.github.com:", "www.github.com/", "github.com:", "github.com/"):
+        if s.startswith(host_prefix):
+            s = s[len(host_prefix) :]
+            break
+
+    # Collapse repeated slashes & strip leading ./ and / and trailing / and .git
+    s = re.sub(r"/+", "/", s)
+    while s.startswith("./"):
+        s = s[2:]
+    s = s.strip("/")
+    while s.endswith(".git"):
+        s = s[:-4].rstrip("/")
+
+    return s
+
+
+def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: str) -> str:
+    norm = _normalize_repo(raw_repo)
+    if norm in FORBIDDEN_COLLISION_SLUGS:
+        raise PublishError(
+            f"Hard collision guard blocked target repository {raw_repo!r} (normalized: {norm!r}). "
+            f"mrodgersjs-web/marketing-skills is an existing fork of kostja94/marketing-skills; "
+            f"use '{DEFAULT_REPO}' instead.",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+    if not REPO_SLUG_RE.fullmatch(norm):
+        raise PublishError(
+            f"Malformed GitHub repository slug {raw_repo!r} (normalized: {norm!r}); expected '<owner>/<repo>'.",
+            "REPO_COLLISION_FORBIDDEN",
+            "BLOCKED_COLLISION",
+            1,
+        )
+
+    # Best-effort check of configured git remote URL for collision
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "remote", "get-url", remote_name],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            remote_url = proc.stdout.strip()
+            try:
+                remote_norm = _normalize_repo(remote_url)
+            except PublishError:
+                remote_norm = ""
+            if remote_norm in FORBIDDEN_COLLISION_SLUGS:
+                raise PublishError(
+                    f"Hard collision guard blocked configured git remote '{remote_name}' -> {remote_url!r} "
+                    f"(normalized: {remote_norm!r}). Update remote to '{DEFAULT_REPO}' first.",
+                    "REPO_COLLISION_FORBIDDEN",
+                    "BLOCKED_COLLISION",
+                    1,
+                )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    return norm
+
+
+def _planned_commands(repo_slug: str, remote_name: str, branch: str) -> list[str]:
+    return [
+        f'gh repo create {repo_slug} --public --description "RIG Grokobot Marketing Skills (fork of {UPSTREAM_REPO})"',
+        f"git remote set-url {remote_name} https://github.com/{repo_slug}.git",
+        f"git push -u {remote_name} {branch}",
+    ]
+
+
+def _emit(payload: dict[str, Any], as_json: bool) -> None:
+    if as_json:
+        sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+        return
+    status = payload.get("status", "FAIL")
+    mode = payload.get("mode", "blocked")
+    gd = payload.get("gate_d", {})
+    sys.stdout.write(
+        f"[{status}] publish-github-fork ({mode}) repo={payload.get('repo')} "
+        f"gate_d={gd.get('status')} send_executed={str(gd.get('send_executed', False)).lower()}\n"
+    )
+    if payload.get("message"):
+        sys.stdout.write(f"  {payload['message']}\n")
+    if payload.get("planned_commands"):
+        sys.stdout.write("  Planned manual commands (dormant — NOT executed):\n")
+        for cmd in payload["planned_commands"]:
+            sys.stdout.write(f"    $ {cmd}\n")
+
+
+def main() -> int:
+    repo_root = Path(sys.argv[1]).resolve()
+    raw_argv = sys.argv[2:]
+    wants_json = "--json" in raw_argv
+
+    # 1. Reject forbidden bypass CLI flags FIRST (before argparse)
+    bypass_flags = _detect_bypass_flags(raw_argv)
+    if bypass_flags:
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": "GATE_D_BYPASS_FORBIDDEN",
+            "message": f"Forbidden Gate-D bypass flag(s) rejected: {', '.join(bypass_flags)}",
+            "repo": DEFAULT_REPO,
+            "upstream": UPSTREAM_REPO,
+            "collision_guard_passed": False,
+            "run_id": None,
+            "planned_commands": [],
+            "gate_d": {
+                "status": "BLOCKED_BYPASS_ATTEMPT",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "bypass_rejected": True,
+                "bypass_flags_blocked": bypass_flags,
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, wants_json)
+        return 1
+
+    # 2. Reject forbidden bypass environment variables
+    bypass_env = _detect_bypass_env()
+    if bypass_env:
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": "GATE_D_BYPASS_FORBIDDEN",
+            "message": f"Forbidden Gate-D bypass environment variable(s) rejected: {', '.join(bypass_env)}",
+            "repo": DEFAULT_REPO,
+            "upstream": UPSTREAM_REPO,
+            "collision_guard_passed": False,
+            "run_id": None,
+            "planned_commands": [],
+            "gate_d": {
+                "status": "BLOCKED_BYPASS_ATTEMPT",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "bypass_rejected": True,
+                "bypass_flags_blocked": [],
+                "bypass_env_blocked": bypass_env,
+            },
+        }
+        _emit(payload, wants_json)
+        return 1
+
+    # 3. Parse CLI arguments cleanly
+    parser = _SilentArgumentParser(
+        prog="publish-github-fork.sh",
+        description="Gate-D dormant GitHub fork publish runbook for rig-marketing-skills.",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="Print planned commands and exit 0 (send_executed: false).")
+    parser.add_argument("--repo", default=DEFAULT_REPO, help=f"Target GitHub repo slug (default: {DEFAULT_REPO}).")
+    parser.add_argument("--remote", default=DEFAULT_REMOTE, help=f"Git remote name (default: {DEFAULT_REMOTE}).")
+    parser.add_argument("--branch", default=DEFAULT_BRANCH, help=f"Git branch to publish (default: {DEFAULT_BRANCH}).")
+    parser.add_argument("--run-id", default=None, help="Explicit run_id for Gate-D approval verification.")
+    parser.add_argument("--approve", default=None, help='Exact typed Gate-D approval phrase: "APPROVE <run_id>".')
+    parser.add_argument("--json", action="store_true", help="Emit strict JSON to stdout with empty stderr.")
+
+    try:
+        args = parser.parse_args(raw_argv)
+        if not REMOTE_NAME_RE.fullmatch(args.remote):
+            raise PublishError(f"Invalid git remote name: {args.remote!r}", "INVALID_ARGUMENTS", "BLOCKED_INVALID_INPUT", 1)
+        if not BRANCH_NAME_RE.fullmatch(args.branch) or ".." in args.branch:
+            raise PublishError(f"Invalid git branch name: {args.branch!r}", "INVALID_ARGUMENTS", "BLOCKED_INVALID_INPUT", 1)
+
+        # 4. Hard Collision Guard (ALWAYS BEFORE --dry-run and --approve!)
+        repo_slug = _check_collision_and_validate(args.repo, repo_root, args.remote)
+    except PublishError as exc:
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": exc.error_code,
+            "message": str(exc),
+            "repo": raw_argv[raw_argv.index("--repo") + 1] if "--repo" in raw_argv and raw_argv.index("--repo") + 1 < len(raw_argv) else DEFAULT_REPO,
+            "upstream": UPSTREAM_REPO,
+            "collision_guard_passed": exc.error_code != "REPO_COLLISION_FORBIDDEN",
+            "run_id": None,
+            "planned_commands": [],
+            "gate_d": {
+                "status": exc.gate_d_status,
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, wants_json)
+        return exc.exit_code
+
+    commands = _planned_commands(repo_slug, args.remote, args.branch)
+    run_id = args.run_id if args.run_id is not None else _new_run_id()
+
+    if args.run_id is not None and not RUN_ID_RE.fullmatch(args.run_id):
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": "GATE_D_APPROVAL_REJECTED",
+            "message": f"Invalid --run-id format: {args.run_id!r}",
+            "repo": repo_slug,
+            "upstream": UPSTREAM_REPO,
+            "collision_guard_passed": True,
+            "run_id": args.run_id,
+            "planned_commands": commands,
+            "gate_d": {
+                "status": "REJECTED_APPROVAL",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "approval_phrase_required": "APPROVE <run_id>",
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, args.json)
+        return 1
+
+    # 5. --dry-run (safe preview, exit 0, send_executed: false)
+    if args.dry_run:
+        payload = {
+            "status": "PASS",
+            "mode": "dry_run",
+            "message": "Dry-run preview only. No remote repository created and no git push executed.",
+            "repo": repo_slug,
+            "upstream": UPSTREAM_REPO,
+            "remote": args.remote,
+            "branch": args.branch,
+            "collision_guard_passed": True,
+            "run_id": run_id,
+            "planned_commands": commands,
+            "gate_d": {
+                "status": "DRAFT_ONLY_AWAITING_APPROVAL",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "approval_phrase_required": f"APPROVE {run_id}",
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, args.json)
+        return 0
+
+    # 6. Live without --approve -> Gate-D HOLD (exit 2)
+    if args.approve is None:
+        payload = {
+            "status": "FAIL",
+            "mode": "held",
+            "error_code": "GATE_D_HELD_REQUIRES_APPROVAL",
+            "message": (
+                f"Gate-D HOLD: remote publish to '{repo_slug}' requires exact typed approval "
+                f'--run-id "{run_id}" --approve "APPROVE {run_id}".'
+            ),
+            "repo": repo_slug,
+            "upstream": UPSTREAM_REPO,
+            "remote": args.remote,
+            "branch": args.branch,
+            "collision_guard_passed": True,
+            "run_id": run_id,
+            "planned_commands": commands,
+            "gate_d": {
+                "status": "HELD_REQUIRES_APPROVAL",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "approval_phrase_required": f"APPROVE {run_id}",
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, args.json)
+        return 2
+
+    # 7. Live with --approve -> strict constant-time match (zero case/whitespace leniency)
+    if args.run_id is not None:
+        effective_run_id = args.run_id
+    else:
+        if args.approve.startswith("APPROVE "):
+            candidate_id = args.approve[len("APPROVE ") :]
+            effective_run_id = candidate_id if RUN_ID_RE.fullmatch(candidate_id) else None
+        else:
+            effective_run_id = None
+
+    if effective_run_id is None:
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": "GATE_D_APPROVAL_REJECTED",
+            "message": (
+                "Gate-D approval phrase rejected: must strictly match 'APPROVE <run_id>' "
+                "(case-sensitive, single space, valid run_id, zero leading/trailing whitespace)."
+            ),
+            "repo": repo_slug,
+            "upstream": UPSTREAM_REPO,
+            "remote": args.remote,
+            "branch": args.branch,
+            "collision_guard_passed": True,
+            "run_id": args.run_id,
+            "planned_commands": commands,
+            "gate_d": {
+                "status": "REJECTED_APPROVAL",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "approval_phrase_required": "APPROVE <run_id>",
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, args.json)
+        return 1
+
+    expected_phrase = f"APPROVE {effective_run_id}"
+    if not hmac.compare_digest(args.approve.encode("utf-8"), expected_phrase.encode("utf-8")):
+        payload = {
+            "status": "FAIL",
+            "mode": "blocked",
+            "error_code": "GATE_D_APPROVAL_REJECTED",
+            "message": (
+                f"Gate-D approval phrase rejected: must exactly match {expected_phrase!r} "
+                f"(case-sensitive, zero leading/trailing whitespace)."
+            ),
+            "repo": repo_slug,
+            "upstream": UPSTREAM_REPO,
+            "remote": args.remote,
+            "branch": args.branch,
+            "collision_guard_passed": True,
+            "run_id": effective_run_id,
+            "planned_commands": commands,
+            "gate_d": {
+                "status": "REJECTED_APPROVAL",
+                "send_executed": False,
+                "requires_approval": True,
+                "approved": False,
+                "approval_phrase_required": expected_phrase,
+                "bypass_env_blocked": [],
+            },
+        }
+        _emit(payload, args.json)
+        return 1
+
+    # Exact valid approval verified — remain dormant (NEVER push remotely!)
+    payload = {
+        "status": "PASS",
+        "mode": "approved_dormant",
+        "execution_status": "UNAVAILABLE",
+        "message": (
+            f"Exact Gate-D approval verified for run_id '{effective_run_id}'. "
+            f"Remote push transport is dormant in this sandbox (execution_status=UNAVAILABLE, send_executed=false); "
+            f"run the verified manual commands on your authenticated workstation."
+        ),
+        "repo": repo_slug,
+        "upstream": UPSTREAM_REPO,
+        "remote": args.remote,
+        "branch": args.branch,
+        "collision_guard_passed": True,
+        "run_id": effective_run_id,
+        "planned_commands": commands,
+        "gate_d": {
+            "status": "APPROVED_READY_FOR_EXECUTION",
+            "send_executed": False,
+            "requires_approval": True,
+            "approved": True,
+            "approval_phrase_required": expected_phrase,
+            "bypass_env_blocked": [],
+        },
+    }
+    _emit(payload, args.json)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+PY

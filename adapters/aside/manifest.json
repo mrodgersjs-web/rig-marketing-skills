@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "harness": "aside",
+  "name": "rig-marketing-skills",
+  "version": "1.0.0",
+  "organization": "Rodgers Intelligence Group LLC",
+  "symlinks_allowed": false,
+  "copy_mode": "hard_copy_only",
+  "default_target_glob": "~/.aside/u/*/skills",
+  "fallback_target": "~/.aside/u/default/skills",
+  "env_override": "ASIDE_SKILLS_DIR",
+  "routine_file": "adapters/aside/ROUTINE.md",
+  "cli_entrypoint": "bin/grokobot-marketing",
+  "skill_count": 25,
+  "product_count": 14,
+  "vertical_count": 16,
+  "package_count": 48,
+  "bot_count": 7,
+  "gate_d": {
+    "default_mode": "strict_drafts_only",
+    "send_executed_default": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false
+  }
+}

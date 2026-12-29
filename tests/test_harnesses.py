@@ -1,0 +1,827 @@
+#!/usr/bin/env python3
+"""Unit & integration tests for M5 multi-harness packaging, installer, and Gate-D publish script.
+
+Pure Python 3.12 stdlib unittest only. All filesystem-mutating tests operate strictly inside
+isolated tempfile.TemporaryDirectory() sandboxes and never touch real $HOME or push to GitHub.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from validate_registry import parse_frontmatter  # noqa: E402
+
+INSTALL_SH = REPO_ROOT / "bin" / "install-harnesses.sh"
+INSTALL_PY = REPO_ROOT / "scripts" / "install_harnesses.py"
+PUBLISH_SH = REPO_ROOT / "bin" / "publish-github-fork.sh"
+LEDGER_FILENAME = ".rig-marketing-skills-ledger.json"
+
+CLEAN_ENV_DROP = (
+    "ASIDE_SKILLS_DIR",
+    "GATE_D_BYPASS",
+    "RIG_GATE_D",
+    "ACTUATOR_LIVE",
+    "PAUSER_LIVE",
+    "SEO_REFRESH_APPLY",
+    "ALLOW_AUTO_SEND",
+    "GATE_D_DISABLE",
+)
+
+
+def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(os.environ)
+    for k in CLEAN_ENV_DROP:
+        env.pop(k, None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _run_cmd(
+    cmd: list[str],
+    *,
+    env_extra: dict[str, str] | None = None,
+    cwd: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd or REPO_ROOT),
+        env=_clean_env(env_extra),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _run_json(
+    testcase: unittest.TestCase,
+    cmd: list[str],
+    *,
+    expected_rc: int,
+    env_extra: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    proc = _run_cmd(cmd, env_extra=env_extra)
+    testcase.assertEqual(
+        proc.returncode,
+        expected_rc,
+        f"Command {cmd} exited {proc.returncode} (expected {expected_rc}).\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+    )
+    testcase.assertEqual(proc.stderr, "", f"Expected empty stderr on --json, got: {proc.stderr!r}")
+    data = json.loads(proc.stdout)
+    testcase.assertIsInstance(data, dict)
+    return data
+
+
+class TestStdlibAndPackagingManifests(unittest.TestCase):
+    """Verify stdlib-only purity, executable bits, manifests, pointers, TOMLs, and zero symlinks."""
+
+    def test_ast_stdlib_only_imports(self) -> None:
+        stdlib = set(sys.stdlib_module_names)
+        local_allowed = {"validate_registry"}
+        for py_path in (INSTALL_PY, Path(__file__).resolve()):
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".")[0]
+                        self.assertIn(top, stdlib | local_allowed, f"Non-stdlib import {top!r} in {py_path}")
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".")[0]
+                    self.assertIn(top, stdlib | local_allowed, f"Non-stdlib import {top!r} in {py_path}")
+
+    def test_executable_bits_on_m5_scripts(self) -> None:
+        for script in (INSTALL_SH, INSTALL_PY, PUBLISH_SH):
+            self.assertTrue(script.is_file(), f"Missing script: {script}")
+            mode = script.stat().st_mode
+            self.assertTrue(mode & stat.S_IXUSR, f"Script not executable: {script}")
+
+    def test_zero_symlinks_anywhere_in_repo(self) -> None:
+        found: list[str] = []
+        for dirpath, dirnames, filenames in os.walk(REPO_ROOT, followlinks=False):
+            if ".git" in dirnames:
+                dirnames.remove(".git")
+            for name in dirnames + filenames:
+                full = os.path.join(dirpath, name)
+                if os.path.islink(full):
+                    found.append(full)
+        self.assertEqual(found, [], f"Symlinks found inside repo: {found}")
+
+    def test_antigravity_manifest_and_no_root_plugin_json(self) -> None:
+        self.assertFalse((REPO_ROOT / "plugin.json").exists(), "Root plugin.json MUST remain absent")
+        p = REPO_ROOT / ".antigravity-plugin" / "plugin.json"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        self.assertEqual(data["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
+        self.assertEqual(data["name"], "rig-marketing-skills")
+        self.assertEqual(data["skills"], "./skills/")
+        self.assertEqual(data["rules"], "./AGENTS.md")
+        self.assertEqual(data["entry_alias"], "./GEMINI.md")
+        self.assertEqual(data["license"], "MIT")
+        self.assertEqual(data["repository"], "https://github.com/mrodgersjs-web/rig-marketing-skills")
+        self.assertIs(data["gate_d"]["send_executed_default"], False)
+        self.assertIs(data["gate_d"]["allow_bypass"], False)
+
+        adapter_m = json.loads((REPO_ROOT / "adapters/antigravity/manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(adapter_m["harness"], "antigravity")
+        self.assertEqual(adapter_m["skill_count"], 25)
+        self.assertTrue((REPO_ROOT / "adapters/antigravity/README.md").is_file())
+
+    def test_claude_and_codex_manifests_re_namespaced(self) -> None:
+        claude_p = json.loads((REPO_ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(claude_p["name"], "rig-marketing-skills")
+        self.assertEqual(claude_p["skills"], "./skills/")
+        self.assertEqual(claude_p["repository"], "https://github.com/mrodgersjs-web/rig-marketing-skills")
+
+        claude_mkt = json.loads((REPO_ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual(claude_mkt["name"], "rig-marketing-skills")
+        plugin_names = [p["name"] for p in claude_mkt["plugins"]]
+        self.assertIn("rig-marketing-skills", plugin_names)
+        self.assertNotIn("marketing-skills", plugin_names)
+        self.assertNotIn("graphed", plugin_names)
+
+        codex_p = json.loads((REPO_ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(codex_p["name"], "rig-marketing-skills")
+        self.assertEqual(codex_p["skills"], "./skills/")
+        self.assertEqual(codex_p["repository"], "https://github.com/mrodgersjs-web/rig-marketing-skills")
+
+        agents_mkt = json.loads((REPO_ROOT / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual(agents_mkt["name"], "rig-marketing-skills")
+        agents_plugin_names = [p["name"] for p in agents_mkt["plugins"]]
+        self.assertIn("rig-marketing-skills", agents_plugin_names)
+        self.assertNotIn("marketing-skills", agents_plugin_names)
+        self.assertNotIn("graphed", agents_plugin_names)
+
+    def test_workspace_skill_pointers_25_exact_frontmatter(self) -> None:
+        index_data = json.loads((REPO_ROOT / "index.json").read_text(encoding="utf-8"))
+        expected_slugs = sorted(s["name"] for s in index_data["skills"])
+        self.assertEqual(len(expected_slugs), 25)
+
+        for ptr_root in (REPO_ROOT / ".agents/skills", REPO_ROOT / ".claude/skills"):
+            self.assertTrue((ptr_root / "README.md").is_file())
+            found_slugs = sorted(p.name for p in ptr_root.iterdir() if p.is_dir())
+            self.assertEqual(found_slugs, expected_slugs)
+            for slug in expected_slugs:
+                ptr_md = ptr_root / slug / "SKILL.md"
+                src_md = REPO_ROOT / "skills" / slug / "SKILL.md"
+                self.assertFalse(ptr_md.is_symlink())
+                self.assertEqual(
+                    parse_frontmatter(ptr_md.read_text(encoding="utf-8")),
+                    parse_frontmatter(src_md.read_text(encoding="utf-8")),
+                )
+
+    def test_aside_adapter_manifest_and_routine(self) -> None:
+        m = json.loads((REPO_ROOT / "adapters/aside/manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["harness"], "aside")
+        self.assertIs(m["symlinks_allowed"], False)
+        self.assertEqual(m["copy_mode"], "hard_copy_only")
+        self.assertEqual(m["skill_count"], 25)
+        self.assertEqual(m["product_count"], 14)
+        self.assertEqual(m["bot_count"], 7)
+        self.assertIs(m["gate_d"]["send_executed_default"], False)
+        self.assertIs(m["gate_d"]["allow_bypass"], False)
+
+        routine_text = (REPO_ROOT / "adapters/aside/ROUTINE.md").read_text(encoding="utf-8")
+        fm = parse_frontmatter(routine_text)
+        self.assertEqual(fm["name"], "rig-marketing-routine")
+        self.assertTrue(1 <= len(fm["description"]) <= 1024)
+        self.assertIn("bin/grokobot-marketing", routine_text)
+
+    def test_claude_code_commands_and_agentsroom_library_parity(self) -> None:
+        cmds = sorted((REPO_ROOT / "adapters/claude-code/commands").glob("*.md"))
+        self.assertGreaterEqual(len(cmds), 6)
+        for cmd_md in cmds:
+            fm = parse_frontmatter(cmd_md.read_text(encoding="utf-8"))
+            self.assertTrue(isinstance(fm.get("description"), str) and fm["description"].strip())
+
+        lib = json.loads((REPO_ROOT / "adapters/agentsroom/agentsroom-library.json").read_text(encoding="utf-8"))
+        index_data = json.loads((REPO_ROOT / "index.json").read_text(encoding="utf-8"))
+        roster = json.loads((REPO_ROOT / "grokobot/bots/roster.json").read_text(encoding="utf-8"))
+        catalog = json.loads((REPO_ROOT / "products/catalog.json").read_text(encoding="utf-8"))
+        verticals = json.loads((REPO_ROOT / "products/rig-company-os/verticals.json").read_text(encoding="utf-8"))
+        exclusions = json.loads((REPO_ROOT / "products/exclusions.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(lib["skill_count"], 25)
+        self.assertEqual({s["slug"] for s in lib["skills"]}, {s["name"] for s in index_data["skills"]})
+        self.assertEqual(lib["bot_count"], 7)
+        self.assertEqual([b["bot_id"] for b in lib["bots"]], [b["bot_id"] for b in roster["bots"]])
+        self.assertEqual(lib["product_count"], 14)
+        self.assertEqual([p["slug"] for p in lib["products"]], [p["slug"] for p in catalog["products"]])
+        self.assertEqual(lib["vertical_count"], len(verticals["verticals"]))
+        self.assertEqual(lib["package_count"], 48)
+        self.assertEqual(lib["excluded_count"], len(exclusions["exclusions"]))
+        self.assertIs(lib["gate_d"]["send_executed_default"], False)
+        self.assertIs(lib["gate_d"]["allow_bypass"], False)
+        self.assertTrue((REPO_ROOT / "adapters/agentsroom/README.md").is_file())
+
+    def test_codex_7_agent_tomls_exact_parity(self) -> None:
+        roster = json.loads((REPO_ROOT / "grokobot/bots/roster.json").read_text(encoding="utf-8"))
+        toml_files = sorted((REPO_ROOT / "adapters/codex/agents").glob("*.toml"))
+        self.assertEqual(len(toml_files), 7)
+        expected_ids = sorted(b["bot_id"] for b in roster["bots"])
+        self.assertEqual([p.stem for p in toml_files], expected_ids)
+
+        roster_by_id = {b["bot_id"]: b for b in roster["bots"]}
+        for tf in toml_files:
+            parsed = tomllib.loads(tf.read_text(encoding="utf-8"))
+            bot = roster_by_id[tf.stem]
+            self.assertEqual(parsed["name"], bot["bot_id"])
+            self.assertEqual(parsed["display_name"], bot["name"])
+            self.assertEqual(parsed["spec_path"], bot["spec_path"])
+            self.assertEqual(parsed["themes"], bot["themes"])
+            self.assertEqual(parsed["skills"], bot["assigned_skills"])
+            self.assertEqual(parsed["compatible_products"], bot["compatible_products"])
+            self.assertIs(parsed["gate_d"]["send_executed"], False)
+            self.assertIs(parsed["gate_d"]["allow_bypass"], False)
+            self.assertIs(parsed["gate_d"]["require_typed_approval"], True)
+            if bot["bot_id"] == "grokobot-ads":
+                self.assertEqual(len(parsed["compatible_products"]), 13)
+                self.assertNotIn("transformfit", parsed["compatible_products"])
+                self.assertEqual(parsed["restricted_product_skills"]["transformfit"], ["google-ads", "ai-ad-manager"])
+            if bot["bot_id"] == "grokobot-analytics":
+                self.assertEqual(parsed["gate_d"]["default_action"], "read")
+
+
+class TestUnifiedHarnessInstaller(unittest.TestCase):
+    """Test bin/install-harnesses.sh across all targets, modes, verifiers, and adversarial tamper/symlink cases."""
+
+    def test_dry_run_makes_zero_writes_slim_and_full(self) -> None:
+        for mode in ("slim", "full"):
+            with tempfile.TemporaryDirectory() as td:
+                home = Path(td)
+                data = _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", "all", "--mode", mode, "--dry-run", "--home", str(home), "--json"],
+                    expected_rc=0,
+                )
+                self.assertEqual(data["status"], "PASS")
+                self.assertEqual(data["action"], "dry-run")
+                self.assertEqual(data["mode"], mode)
+                self.assertEqual(list(home.iterdir()), [], f"--dry-run ({mode}) mutated home directory!")
+                self.assertIs(data["gate_d"]["send_executed"], False)
+
+    def test_default_action_is_safe_dry_run(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            data = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "antigravity", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(data["action"], "dry-run")
+            self.assertEqual(list(home.iterdir()), [])
+
+    def test_all_targets_slim_apply_verify_uninstall_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            # Apply all in default slim mode
+            applied = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "all", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(applied["status"], "PASS")
+            self.assertEqual(applied["mode"], "slim")
+            self.assertEqual(applied["targets"], ["antigravity", "aside", "claude-code", "agentsroom", "codex"])
+            # Legacy antigravity dir must NOT be created when absent
+            self.assertFalse((home / ".gemini" / "antigravity").exists())
+            # routing-metadata.json present with exact counts
+            rm = json.loads((home / ".gemini/config/skills/grokobot-marketing/routing-metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(rm["counts"], {"skills": 25, "bots": 7, "products": 14, "verticals": 16, "packages": 48, "exclusions": 31})
+
+            # Verify without --mode (auto-reads ledger mode = slim)
+            verified = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "all", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(verified["status"], "PASS")
+
+            # Explicit mode mismatch MUST fail verify
+            mismatch = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "antigravity", "--mode", "full", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(mismatch["status"], "FAIL")
+            self.assertTrue(any("mode mismatch" in e for e in mismatch["errors"]))
+
+            # Uninstall all
+            uninstalled = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "all", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(uninstalled["status"], "PASS")
+            # Repeat uninstall is idempotent
+            repeat = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "all", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(repeat["status"], "PASS")
+            for r in repeat["results"]:
+                self.assertTrue(r["already_absent"])
+                self.assertEqual(r["removed_count"], 0)
+
+    def test_antigravity_optional_legacy_mirror(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / ".gemini" / "antigravity").mkdir(parents=True)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "antigravity", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertTrue((home / ".gemini/config/skills" / LEDGER_FILENAME).is_file())
+            self.assertTrue((home / ".gemini/antigravity/skills" / LEDGER_FILENAME).is_file())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "antigravity", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "antigravity", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertFalse((home / ".gemini/config/skills" / LEDGER_FILENAME).exists())
+            self.assertFalse((home / ".gemini/antigravity/skills" / LEDGER_FILENAME).exists())
+
+    def test_cloud_room_expands_to_claude_code_and_agentsroom(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            # Add unrelated user skill & command to verify uninstall preserves them
+            user_skill = home / ".claude/skills/my-custom-skill/SKILL.md"
+            user_skill.parent.mkdir(parents=True)
+            user_skill.write_text("# My Custom Skill\n", encoding="utf-8")
+            user_cmd = home / ".claude/commands/my-cmd.md"
+            user_cmd.parent.mkdir(parents=True)
+            user_cmd.write_text("# My Cmd\n", encoding="utf-8")
+
+            applied = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "cloud-room", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(applied["targets"], ["claude-code", "agentsroom"])
+            self.assertTrue((home / ".claude/skills/grokobot-marketing/SKILL.md").is_file())
+            self.assertTrue((home / ".claude/commands/rig-marketing.md").is_file())
+            self.assertTrue((home / ".agentsroom/libraries/rig-marketing-skills.json").is_file())
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "cloud-room", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "cloud-room", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertFalse((home / ".claude/skills/grokobot-marketing").exists())
+            self.assertFalse((home / ".agentsroom/libraries/rig-marketing-skills.json").exists())
+            # Unrelated user files preserved verbatim!
+            self.assertEqual(user_skill.read_text(encoding="utf-8"), "# My Custom Skill\n")
+            self.assertEqual(user_cmd.read_text(encoding="utf-8"), "# My Cmd\n")
+
+    def test_aside_profile_resolution_variants_and_full_mode(self) -> None:
+        # 1. Existing profile ~/.aside/u/alice/skills AND ~/.aside/u/bob/skills/user
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / ".aside/u/alice/skills").mkdir(parents=True)
+            (home / ".aside/u/bob/skills/user").mkdir(parents=True)
+
+            applied = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "full", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(applied["status"], "PASS")
+            alice_root = home / ".aside/u/alice/skills"
+            bob_root = home / ".aside/u/bob/skills/user"
+            for root in (alice_root, bob_root):
+                ledger = json.loads((root / LEDGER_FILENAME).read_text(encoding="utf-8"))
+                self.assertEqual(ledger["skill_count"], 25)
+                self.assertEqual(ledger["mode"], "full")
+                self.assertTrue((root / "grokobot-marketing/ROUTINE.md").is_file())
+                self.assertTrue((root / "seo/SKILL.md").is_file())
+                # Verify zero symlinks
+                for dp, dns, fns in os.walk(root, followlinks=False):
+                    for n in dns + fns:
+                        self.assertFalse(os.path.islink(os.path.join(dp, n)))
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "full", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            # Downgrade full -> slim removes stale skills cleanly
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertFalse((alice_root / "seo").exists())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+
+        # 2. ASIDE_SKILLS_DIR env override
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "home"
+            custom = Path(td) / "custom-aside-skills"
+            home.mkdir()
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+                env_extra={"ASIDE_SKILLS_DIR": str(custom)},
+            )
+            self.assertTrue((custom / LEDGER_FILENAME).is_file())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+                env_extra={"ASIDE_SKILLS_DIR": str(custom)},
+            )
+
+    def test_aside_zero_symlink_adversarial_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            aside_root = home / ".aside/u/default/skills"
+            decoy_file = home / "decoy.txt"
+            decoy_file.write_text("decoy\n", encoding="utf-8")
+            decoy_dir = home / "decoy_dir"
+            decoy_dir.mkdir()
+
+            # Case 1: Top-level file symlink
+            top_link = aside_root / "evil-link.txt"
+            top_link.symlink_to(decoy_file)
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in res["errors"]))
+            top_link.unlink()
+
+            # Case 2: Nested file symlink
+            nested_link = aside_root / "grokobot-marketing/nested-link.txt"
+            nested_link.symlink_to(decoy_file)
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in res["errors"]))
+            nested_link.unlink()
+
+            # Case 3: Nested directory symlink
+            dir_link = aside_root / "linked-dir"
+            dir_link.symlink_to(decoy_dir, target_is_directory=True)
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in res["errors"]))
+            dir_link.unlink()
+
+            # Case 4: Dangling symlink
+            dangling = aside_root / "grokobot-marketing/dangling-link"
+            dangling.symlink_to(home / "does-not-exist")
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in res["errors"]))
+            dangling.unlink()
+
+            # Clean tree passes again
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+
+            # Case 5: Symlinked ASIDE_SKILLS_DIR override rejected
+            sym_override = home / "sym-override"
+            sym_override.symlink_to(decoy_dir, target_is_directory=True)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+                env_extra={"ASIDE_SKILLS_DIR": str(sym_override)},
+            )
+
+    def test_codex_full_mode_and_agents_md_non_clobber_idempotency(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            agents_md = home / ".codex/AGENTS.md"
+            agents_md.parent.mkdir(parents=True)
+            user_header = "# User Codex Rules\n\nKeep these exact instructions intact.\n"
+            agents_md.write_text(user_header, encoding="utf-8")
+
+            # Apply full mode
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "full", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            # Repeat apply -> zero duplicate markers!
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "full", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            text = agents_md.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith(user_header))
+            self.assertEqual(text.count("<!-- RIG-MARKETING-SKILLS:START -->"), 1)
+            self.assertEqual(text.count("<!-- RIG-MARKETING-SKILLS:END -->"), 1)
+
+            # Verify full mode (25 skills in both .codex/skills and .agents/skills, 7 TOMLs, managed block)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "full", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertEqual(len(list((home / ".codex/agents").glob("*.toml"))), 7)
+            self.assertTrue((home / ".agents/skills/seo/SKILL.md").is_file())
+
+            # Append a user footer AFTER managed block; verify still passes (only managed block hashed)
+            user_footer = "\n## User Footer\nDo not delete me.\n"
+            agents_md.write_text(text + user_footer, encoding="utf-8")
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+
+            # Tamper INSIDE managed block -> verify MUST fail!
+            before_tamper = agents_md.read_text(encoding="utf-8")
+            tampered = before_tamper.replace("Strict drafts-only", "TAMPERED")
+            self.assertNotEqual(tampered, before_tamper)
+            agents_md.write_text(tampered, encoding="utf-8")
+            bad = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("SHA-256 mismatch" in e for e in bad["errors"]))
+
+            # Restore and uninstall -> strips ONLY managed block, preserves BOTH header and footer!
+            agents_md.write_text(text + user_footer, encoding="utf-8")
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            remaining = agents_md.read_text(encoding="utf-8")
+            self.assertNotIn("RIG-MARKETING-SKILLS:START", remaining)
+            self.assertIn("Keep these exact instructions intact.", remaining)
+            self.assertIn("Do not delete me.", remaining)
+
+        # Fresh AGENTS.md created by installer is deleted on uninstall
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertTrue((home / ".codex/AGENTS.md").is_file())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            self.assertFalse((home / ".codex/AGENTS.md").exists())
+
+    def test_ledger_tamper_and_missing_file_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            # 1. Tamper installed SKILL.md
+            skill_md = home / ".claude/skills/grokobot-marketing/SKILL.md"
+            orig = skill_md.read_text(encoding="utf-8")
+            skill_md.write_text(orig + "\n<!-- tampered -->\n", encoding="utf-8")
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("SHA-256 mismatch" in e for e in res["errors"]))
+            skill_md.write_text(orig, encoding="utf-8")
+
+            # 2. Tamper extra_file (slash command)
+            cmd_md = home / ".claude/commands/rig-marketing.md"
+            orig_cmd = cmd_md.read_text(encoding="utf-8")
+            cmd_md.write_text(orig_cmd + "\nTAMPER\n", encoding="utf-8")
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            cmd_md.write_text(orig_cmd, encoding="utf-8")
+
+            # 3. Delete installed file
+            cmd_md.unlink()
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("missing installed extra file" in e for e in res["errors"]))
+
+
+class TestGateDPublishGithubFork(unittest.TestCase):
+    """Test bin/publish-github-fork.sh collision guard, bypass rejection, Gate-D hold, and dormant approval."""
+
+    def test_dry_run_exits_0_and_dormant(self) -> None:
+        data = _run_json(self, [str(PUBLISH_SH), "--dry-run", "--json"], expected_rc=0)
+        self.assertEqual(data["status"], "PASS")
+        self.assertEqual(data["mode"], "dry_run")
+        self.assertEqual(data["repo"], "mrodgersjs-web/rig-marketing-skills")
+        self.assertTrue(data["collision_guard_passed"])
+        self.assertEqual(data["gate_d"]["status"], "DRAFT_ONLY_AWAITING_APPROVAL")
+        self.assertIs(data["gate_d"]["send_executed"], False)
+        self.assertTrue(len(data["planned_commands"]) >= 3)
+
+    def test_live_without_approve_holds_exit_2(self) -> None:
+        data = _run_json(self, [str(PUBLISH_SH), "--json"], expected_rc=2)
+        self.assertEqual(data["status"], "FAIL")
+        self.assertEqual(data["mode"], "held")
+        self.assertEqual(data["gate_d"]["status"], "HELD_REQUIRES_APPROVAL")
+        self.assertIs(data["gate_d"]["send_executed"], False)
+        self.assertTrue(data["gate_d"]["approval_phrase_required"].startswith("APPROVE "))
+
+    def test_hard_collision_guard_blocks_all_variants(self) -> None:
+        forbidden_variants = [
+            "mrodgersjs-web/marketing-skills",
+            "MRODGERSJS-WEB/MARKETING-SKILLS",
+            "mrodgersjs-web/marketing-skills.git",
+            "mrodgersjs-web/marketing-skills/",
+            "https://github.com/mrodgersjs-web/marketing-skills",
+            "https://github.com/mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/marketing-skills/",
+            "http://github.com/mrodgersjs-web/marketing-skills",
+            "git@github.com:mrodgersjs-web/marketing-skills.git",
+            "ssh://git@github.com/mrodgersjs-web/marketing-skills.git",
+            "github.com/mrodgersjs-web/marketing-skills",
+            "mrodgersjs-web//marketing-skills",
+            "marketing-skills",
+            "graphed-inc/marketing-skills",
+            "kostja94/marketing-skills",
+        ]
+        for variant in forbidden_variants:
+            # Must block EVEN with --dry-run!
+            res = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", "--repo", variant, "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res["error_code"], "REPO_COLLISION_FORBIDDEN", f"Failed to block {variant!r}")
+            self.assertIs(res["collision_guard_passed"], False)
+            self.assertEqual(res["gate_d"]["status"], "BLOCKED_COLLISION")
+            self.assertIs(res["gate_d"]["send_executed"], False)
+
+            # Must block EVEN with --approve!
+            res2 = _run_json(
+                self,
+                [str(PUBLISH_SH), "--repo", variant, "--run-id", "run-test-001", "--approve", "APPROVE run-test-001", "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res2["error_code"], "REPO_COLLISION_FORBIDDEN")
+            self.assertIs(res2["gate_d"]["send_executed"], False)
+
+    def test_bypass_flags_and_env_vars_rejected(self) -> None:
+        for flag in ("--yes", "-y", "--force", "-f", "--bypass-gate-d", "--skip-gate-d", "--no-gate-d", "--auto-approve", "--live"):
+            res = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", flag, "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"Flag {flag!r} not rejected")
+            self.assertEqual(res["gate_d"]["status"], "BLOCKED_BYPASS_ATTEMPT")
+            self.assertIs(res["gate_d"]["send_executed"], False)
+
+        for k, v in (
+            ("GATE_D_BYPASS", "1"),
+            ("RIG_GATE_D", "off"),
+            ("ACTUATOR_LIVE", "true"),
+            ("PAUSER_LIVE", "1"),
+            ("ALLOW_AUTO_SEND", "yes"),
+        ):
+            res = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", "--json"],
+                expected_rc=1,
+                env_extra={k: v},
+            )
+            self.assertEqual(res["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"Env {k}={v} not rejected")
+            self.assertIs(res["gate_d"]["send_executed"], False)
+
+    def test_approve_strict_match_and_dormant_execution(self) -> None:
+        # Reject mismatched, lowercase, padded, double-space
+        bad_cases = [
+            (["--run-id", "run-abc-01", "--approve", "APPROVE run-wrong-02"], "mismatch"),
+            (["--run-id", "run-abc-01", "--approve", "approve run-abc-01"], "lowercase"),
+            (["--run-id", "run-abc-01", "--approve", "APPROVE run-abc-01 "], "trailing space"),
+            (["--run-id", "run-abc-01", "--approve", " APPROVE run-abc-01"], "leading space"),
+            (["--approve", "approve run-abc-01"], "standalone lowercase"),
+            (["--approve", "APPROVE  run-abc-01"], "double space"),
+            (["--approve", "YES"], "non-approve phrase"),
+        ]
+        for extra_args, label in bad_cases:
+            res = _run_json(self, [str(PUBLISH_SH), *extra_args, "--json"], expected_rc=1)
+            self.assertEqual(res["gate_d"]["status"], "REJECTED_APPROVAL", f"Failed to reject {label}")
+            self.assertIs(res["gate_d"]["send_executed"], False)
+
+        # Accept exact --run-id + --approve (still dormant: send_executed=false, execution_status=UNAVAILABLE)
+        ok = _run_json(
+            self,
+            [str(PUBLISH_SH), "--run-id", "publish-test-001", "--approve", "APPROVE publish-test-001", "--json"],
+            expected_rc=0,
+        )
+        self.assertEqual(ok["status"], "PASS")
+        self.assertEqual(ok["mode"], "approved_dormant")
+        self.assertEqual(ok["execution_status"], "UNAVAILABLE")
+        self.assertIs(ok["gate_d"]["approved"], True)
+        self.assertIs(ok["gate_d"]["send_executed"], False)
+
+        # Also accept standalone exact --approve "APPROVE <valid_run_id>"
+        ok2 = _run_json(
+            self,
+            [str(PUBLISH_SH), "--approve", "APPROVE publish-test-002", "--json"],
+            expected_rc=0,
+        )
+        self.assertEqual(ok2["status"], "PASS")
+        self.assertEqual(ok2["run_id"], "publish-test-002")
+        self.assertIs(ok2["gate_d"]["approved"], True)
+        self.assertIs(ok2["gate_d"]["send_executed"], False)
+
+
+class TestDocsAndHygiene(unittest.TestCase):
+    """Verify M5 documentation completeness and zero Python bytecode pollution."""
+
+    def test_docs_exist_and_cover_key_contracts(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- catalog:start -->", readme)
+        self.assertIn("<!-- catalog:end -->", readme)
+        self.assertIn("grokobot-marketing", readme)
+        self.assertIn("mrodgersjs-web/rig-marketing-skills", readme)
+        self.assertIn("mrodgersjs-web/marketing-skills", readme)
+        self.assertIn("Rodgers Intelligence Group LLC", readme)
+        self.assertIn("Graphed Inc.", readme)
+        index_data = json.loads((REPO_ROOT / "index.json").read_text(encoding="utf-8"))
+        for s in index_data["skills"]:
+            self.assertIn(f"skills/{s['name']}/SKILL.md", readme)
+
+        for rel in ("docs/GITHUB_FORK_GUIDE.md", "docs/HARNESS_SETUP.md", "docs/GROKOBOT_GUIDE.md"):
+            content = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertGreater(len(content), 1000, f"{rel} appears incomplete")
+            self.assertIn("Gate-D", content)
+
+    def test_no_pycache_or_pyc_in_repo(self) -> None:
+        bad: list[str] = []
+        for dirpath, dirnames, filenames in os.walk(REPO_ROOT, followlinks=False):
+            if ".git" in dirnames:
+                dirnames.remove(".git")
+            if "__pycache__" in dirnames:
+                bad.append(os.path.join(dirpath, "__pycache__"))
+            for fn in filenames:
+                if fn.endswith(".pyc"):
+                    bad.append(os.path.join(dirpath, fn))
+        self.assertEqual(bad, [], f"Bytecode files found in repo: {bad}")
+
+
+if __name__ == "__main__":
+    unittest.main()

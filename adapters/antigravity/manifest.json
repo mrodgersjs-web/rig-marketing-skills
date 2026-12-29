@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "harness": "antigravity",
+  "name": "rig-marketing-skills",
+  "version": "1.0.0",
+  "organization": "Rodgers Intelligence Group LLC",
+  "plugin_manifest": ".antigravity-plugin/plugin.json",
+  "root_plugin_json_forbidden": true,
+  "workspace_skills_dir": ".agents/skills",
+  "global_skills_dir": "~/.gemini/config/skills",
+  "legacy_skills_dir": "~/.gemini/antigravity/skills",
+  "rules_file": "AGENTS.md",
+  "alias_file": "GEMINI.md",
+  "cli_entrypoint": "bin/grokobot-marketing",
+  "skill_count": 25,
+  "product_count": 14,
+  "vertical_count": 16,
+  "package_count": 48,
+  "bot_count": 7,
+  "symlinks_allowed": false,
+  "gate_d": {
+    "default_mode": "strict_drafts_only",
+    "send_executed_default": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false
+  }
+}

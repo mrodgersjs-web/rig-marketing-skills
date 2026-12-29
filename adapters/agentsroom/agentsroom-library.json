@@ -1,0 +1,1135 @@
+{
+  "schema_version": "1.0.0",
+  "library_id": "rig-marketing-skills",
+  "name": "RIG Grokobot Marketing Skills",
+  "description": "Self-contained AgentsRoom Skills Library manifest for Rodgers Intelligence Group LLC (25 skills, 7 specialist Grokobots, 14 products, 16 verticals / 48 Proposed USD packages, 31 exclusions) under hard Gate-D drafts-only governance.",
+  "organization": "Rodgers Intelligence Group LLC",
+  "repository": "https://github.com/mrodgersjs-web/rig-marketing-skills",
+  "upstream_repository": "https://github.com/graphed-inc/marketing-skills",
+  "upstream_commit": "5923de4242eae788e0da068e6917368080247cae",
+  "license": "MIT",
+  "skills_subfolder": "skills",
+  "cli_entrypoint": "bin/grokobot-marketing",
+  "skill_count": 25,
+  "bot_count": 7,
+  "product_count": 14,
+  "vertical_count": 16,
+  "package_count": 48,
+  "excluded_count": 31,
+  "counts": {
+    "skills": 25,
+    "bots": 7,
+    "products": 14,
+    "verticals": 16,
+    "packages": 48,
+    "exclusions": 31
+  },
+  "gate_d": {
+    "default_mode": "strict_drafts_only",
+    "policy": "strict_drafts_only",
+    "send_executed_default": false,
+    "safe_actions": [
+      "read",
+      "draft"
+    ],
+    "held_actions": [
+      "send",
+      "publish",
+      "spend",
+      "mutate",
+      "deploy",
+      "push"
+    ],
+    "hold_exit_code": 2,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false,
+    "forbidden_flags": [
+      "--yes",
+      "-y",
+      "--force",
+      "-f",
+      "--bypass",
+      "--bypass-gate-d",
+      "--skip-gate-d",
+      "--no-gate-d",
+      "--skip-approval",
+      "--auto-approve",
+      "--auto-send",
+      "--live",
+      "--unsafe-live"
+    ],
+    "neutralized_env_vars": [
+      "GATE_D_BYPASS",
+      "RIG_GATE_D",
+      "ACTUATOR_LIVE",
+      "PAUSER_LIVE",
+      "SEO_REFRESH_APPLY",
+      "ALLOW_AUTO_SEND",
+      "GATE_D_DISABLE"
+    ],
+    "skip_not_pass": true
+  },
+  "skills": [
+    {
+      "slug": "ad-spy",
+      "title": "Ad spy",
+      "version": "0.2.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads",
+        "grokobot-cro"
+      ],
+      "themes": [
+        "Ads",
+        "Creative"
+      ],
+      "summary": "Deploy a hosted ad spy app: daily Meta, Google and LinkedIn ad library pulls, creatives in project storage, Gemini transcripts and tags in Postgres, a screenshot and conversion grade of every landing page competitor ads point to, and a persona-matrix heat map of customer demand vs competitor ads",
+      "skill_path": "skills/ad-spy/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical cpa-firms --skill ad-spy --goal \"Audit competitor Meta, Google, and LinkedIn ads for CPA workflow automation\""
+    },
+    {
+      "slug": "ai-ad-manager",
+      "title": "AI Ad Manager",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 3,
+      "gate_d_risk_class": "mutate",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads",
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "Ads",
+        "Analytics"
+      ],
+      "summary": "Deploy a hosted ad manager for Meta and Google Ads: spend and results from the warehouse next to the HubSpot pipeline each channel brought in, a creative library with an AI editor, launch approvals before anything goes live, a daily pause engine for losing Meta ads, Google Ads alerts and negative-keyword proposals, and a Google Ads Testers → Winners agent. Writes to the ad accounts are off until the user arms them with their own keys",
+      "skill_path": "skills/ai-ad-manager/SKILL.md",
+      "disallowed_products": [
+        "transformfit"
+      ],
+      "invocation_example": "bin/grokobot-marketing run --product rig-web-design --skill ai-ad-manager --action draft --goal \"Review Meta and Google Ads spend against pipeline and draft negative keywords\""
+    },
+    {
+      "slug": "ai-ad-studio",
+      "title": "AI ad studio",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads",
+        "grokobot-cro"
+      ],
+      "themes": [
+        "Ads",
+        "Creative"
+      ],
+      "summary": "Deploy a layered static ad generator and editor: product images + a one-line brief, Claude plans the copy and layout, Nano Banana makes a text-free scene with the real product, then a clean background plate (Nano Banana edit) and BiRefNet split it into background, product cutout and live text layers (headline with highlights, benefits row, CTA); also splits a finished flat ad into the same layers. Canvas editor: move, scale, rotate, per-line text and colors, Rewrite with AI, remove background, 1:1 / 4:5 / 9:16, compare original, Export PNG",
+      "skill_path": "skills/ai-ad-studio/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product transformfit --skill ai-ad-studio --goal \"Draft 3 layered 4:5 static ads highlighting Coach James zero-tracker privacy\""
+    },
+    {
+      "slug": "ai-crm",
+      "title": "AI CRM",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 3,
+      "gate_d_risk_class": "mutate",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound"
+      ],
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "summary": "Deploy a hosted AI CRM that works in the background: it reads Gmail, Google Calendar and meeting notes (Granola, Fireflies, Fathom) through Graphed connections, keeps companies, people and deals up to date with the quote that proves each value (a person's edit locks the field, every run can be undone), ranks the possible work by value and does it inside a monthly budget (lead answers, follow-up drafts, meeting prep, outside signals; drafts only, it never sends), and writes a morning brief with the 3 things to do today. Pipeline board, Ask in plain words, import from the CRM in use today (dry run first), MCP + REST API with tokens, lead webhook",
+      "skill_path": "skills/ai-crm/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product strategy-with-mike --skill ai-crm --action draft --goal \"Draft morning 3-item advisory pipeline brief and follow-up drafts\""
+    },
+    {
+      "slug": "ai-marketing-agent",
+      "title": "AI marketing agent",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 4,
+      "gate_d_risk_class": "mutate",
+      "default_action": "draft",
+      "default_bot": "grokobot-analytics",
+      "assigned_bots": [
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "Product",
+        "Analytics"
+      ],
+      "summary": "Deploy an AI teammate into a Slack workspace with the handle @graphed: mention it or DM it and it runs Claude Code in a Modal sandbox through Graphed Tools with the full graphed CLI, shows each step in plain English, answers in the thread with files and native Slack cards (tables, charts, buttons via json-render and the Chat SDK), keeps a shared memory in project storage, and shows the credits each request used",
+      "skill_path": "skills/ai-marketing-agent/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-bots --skill ai-marketing-agent --action draft --goal \"Design Slack marketing teammate brief covering all 24 canonical RIG Bots\""
+    },
+    {
+      "slug": "ai-search",
+      "title": "AI search",
+      "version": "0.2.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-seo",
+      "assigned_bots": [
+        "grokobot-seo",
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "SEO",
+        "Analytics"
+      ],
+      "summary": "Deploy a hosted AI search tracker with an MCP server: buyer prompts from 'best X for Y' searches with volume asked on ChatGPT, Google AI Overview, AI Mode, Gemini, Copilot (cloro through Graphed Tools), Perplexity and Claude; mentions, position, sentiment, cited pages and wrong claims per answer; GA4 + Search Console from the warehouse joined per page; opt-in schedules held to a daily credit limit",
+      "skill_path": "skills/ai-search/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-oss-suite --skill ai-search --goal \"Audit ChatGPT, Perplexity, and Claude citations for RIG proof-studio and rigforge\""
+    },
+    {
+      "slug": "ai-seo-tool",
+      "title": "AI SEO tool",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-seo",
+      "assigned_bots": [
+        "grokobot-seo",
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "SEO",
+        "Analytics"
+      ],
+      "summary": "Deploy a hosted SEO app with an MCP server: site and keyword research, SERP link barrier, backlinks, AI mentions, keyword lists, keyword and link gap, daily rank tracker, Search Console + GA4 from the warehouse, site audit with Lighthouse, AI visibility, and a local rank grid, on DataForSEO and Serper through Graphed Tools",
+      "skill_path": "skills/ai-seo-tool/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical construction --skill ai-seo-tool --goal \"Find keyword and backlink gaps for Denver construction AI operations\""
+    },
+    {
+      "slug": "ai-story-shorts",
+      "title": "AI story shorts",
+      "version": "0.1.0",
+      "archetype": "local-pipeline",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-content",
+      "assigned_bots": [
+        "grokobot-content",
+        "grokobot-social"
+      ],
+      "themes": [
+        "Video",
+        "Content"
+      ],
+      "summary": "Turn a true story or a crazy-facts topic into a 30-60 s vertical animated short in a hand-inked cartoon style: fact-checked script, original cast with model sheets, one GPT Image 2.5 still per shot, Seedance 2.5 clips, narrator voice, word-timed captions, whip cuts, music and a few sound effects, all through Graphed Tools",
+      "skill_path": "skills/ai-story-shorts/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rungaroo --skill ai-story-shorts --goal \"Draft a 35s animated word-puzzle origin short for Rungaroo with Loehr attribution\""
+    },
+    {
+      "slug": "ai-video-editor",
+      "title": "AI video editor",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 3,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-content",
+      "assigned_bots": [
+        "grokobot-content"
+      ],
+      "themes": [
+        "Video",
+        "Content"
+      ],
+      "summary": "Deploy a hosted video review and editing app: upload cameras, mics and screen recordings, word-by-word transcripts, an agent-written edit document rendered on parallel Modal sandboxes (a one-hour podcast in about 4 minutes), frame comments, script cuts and an @agent task queue",
+      "skill_path": "skills/ai-video-editor/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product denver-ai-class --skill ai-video-editor --goal \"Prepare multi-cam cut plan and review notes for Denver AI Class session recap\""
+    },
+    {
+      "slug": "analytics-dashboard",
+      "title": "Analytics Dashboard",
+      "version": "0.6.3",
+      "archetype": "workflow",
+      "portability_tier": 3,
+      "gate_d_risk_class": "read",
+      "default_action": "read",
+      "default_bot": "grokobot-analytics",
+      "assigned_bots": [
+        "grokobot-analytics",
+        "grokobot-cro"
+      ],
+      "themes": [
+        "Analytics"
+      ],
+      "summary": "Build an analytics dashboard from the data in your warehouse",
+      "skill_path": "skills/analytics-dashboard/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --skill analytics-dashboard --action read --goal \"Spec read-only 30-Day One-Record Pilot funnel and conversion KPI dashboard\""
+    },
+    {
+      "slug": "enrich-linkedin-engagers",
+      "title": "LinkedIn engagers",
+      "version": "0.1.1",
+      "archetype": "workflow",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound",
+        "grokobot-social"
+      ],
+      "themes": [
+        "Outbound",
+        "Social"
+      ],
+      "summary": "Scrape LinkedIn engagers, find their emails, verify with MillionVerifier, and save a run artifact",
+      "skill_path": "skills/enrich-linkedin-engagers/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-career-services --skill enrich-linkedin-engagers --goal \"Plan LinkedIn engager capture and MillionVerifier check for Job Search OS post\""
+    },
+    {
+      "slug": "enrichment-tables",
+      "title": "Enrichment tables",
+      "version": "0.1.1",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound"
+      ],
+      "themes": [
+        "Outbound"
+      ],
+      "summary": "Deploy a hosted Clay-style enrichment table: lead search, email/phone waterfalls verified with MillionVerifier, company data, AI web research, formulas, HTTP columns, CSV",
+      "skill_path": "skills/enrichment-tables/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical dental-medspa --skill enrichment-tables --goal \"Design 10-account Colorado dental/medspa enrichment table before paid run\""
+    },
+    {
+      "slug": "feedback",
+      "title": "Feedback",
+      "version": "0.2.2",
+      "archetype": "workflow",
+      "portability_tier": 4,
+      "gate_d_risk_class": "send",
+      "default_action": "draft",
+      "default_bot": "grokobot-analytics",
+      "assigned_bots": [
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "Product"
+      ],
+      "summary": "Ask the user to open a Graphed ticket with graphed tickets open",
+      "skill_path": "skills/feedback/SKILL.md",
+      "disallowed_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "invocation_example": "bin/grokobot-marketing list-skills --json # feedback is Graphed-only and disallowed on RIG commercial products"
+    },
+    {
+      "slug": "google-ads",
+      "title": "Google Ads",
+      "version": "0.2.0",
+      "archetype": "kit",
+      "portability_tier": 2,
+      "gate_d_risk_class": "mutate",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads"
+      ],
+      "themes": [
+        "Ads"
+      ],
+      "summary": "Google Ads agent: daily Testing → Winners loop, locked Mastra tools, KPI + sessions dashboard",
+      "skill_path": "skills/google-ads/SKILL.md",
+      "disallowed_products": [
+        "transformfit"
+      ],
+      "invocation_example": "bin/grokobot-marketing run --product rig-local-developers --skill google-ads --action draft --goal \"Run validateOnly Testing-to-Winners review for Denver local developer search terms\""
+    },
+    {
+      "slug": "grokobot-marketing",
+      "title": "Grokobot Marketing",
+      "version": "1.0.0",
+      "archetype": "meta",
+      "portability_tier": 1,
+      "gate_d_risk_class": "draft",
+      "default_action": "draft",
+      "default_bot": "grokobot-cro",
+      "assigned_bots": [
+        "grokobot-cro",
+        "grokobot-seo",
+        "grokobot-analytics"
+      ],
+      "themes": [
+        "Product",
+        "Analytics"
+      ],
+      "summary": "RIG Grokobot marketing orchestrator: routes all 24 upstream marketing skills across all 14 Rodgers Intelligence Group products and 16 verticals under hard Gate-D drafts-only governance and dual-mode Grokobot/Graphed adapters",
+      "skill_path": "skills/grokobot-marketing/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical cpa-firms --skill grokobot-marketing --goal \"Build a Gate-D drafts-only 30-day GTM launch plan for CPA & tax firms\""
+    },
+    {
+      "slug": "outbound",
+      "title": "Cold email",
+      "version": "0.2.0",
+      "archetype": "kit",
+      "portability_tier": 2,
+      "gate_d_risk_class": "send",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound"
+      ],
+      "themes": [
+        "Outbound"
+      ],
+      "summary": "Cold outbound agent: Instantly campaigns, one playbook document each, draft or auto-send replies",
+      "skill_path": "skills/outbound/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-factories --skill outbound --action draft --goal \"Draft Instantly reply playbook for Software Factory V2 pilot prospects (reply mode Off)\""
+    },
+    {
+      "slug": "post-engagers",
+      "title": "Post engagers",
+      "version": "0.1.1",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound",
+        "grokobot-social"
+      ],
+      "themes": [
+        "Outbound",
+        "Social"
+      ],
+      "summary": "Deploy a hosted LinkedIn post-engagers app: post or tracked-profile engagers, full profiles, GetLeads → LeadMagic → Apollo emails verified with MillionVerifier, table + CSV",
+      "skill_path": "skills/post-engagers/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-studios --skill post-engagers --goal \"Configure LinkedIn post-engagers tracker for RIG 21 Studios launch announcement\""
+    },
+    {
+      "slug": "post-to-video",
+      "title": "Post to video",
+      "version": "0.1.1",
+      "archetype": "local-pipeline",
+      "portability_tier": 1,
+      "gate_d_risk_class": "draft",
+      "default_action": "draft",
+      "default_bot": "grokobot-social",
+      "assigned_bots": [
+        "grokobot-social",
+        "grokobot-content"
+      ],
+      "themes": [
+        "Video",
+        "Social"
+      ],
+      "summary": "Turn an X or LinkedIn post into a beat-timed Tesseract motion-graphic video",
+      "skill_path": "skills/post-to-video/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-studios-chrome-extension --skill post-to-video --goal \"Turn Aside MV3 companion launch post into a local 1080x1350 Tesseract motion video\""
+    },
+    {
+      "slug": "seo",
+      "title": "SEO",
+      "version": "0.4.0",
+      "archetype": "kit",
+      "portability_tier": 2,
+      "gate_d_risk_class": "publish",
+      "default_action": "draft",
+      "default_bot": "grokobot-seo",
+      "assigned_bots": [
+        "grokobot-seo",
+        "grokobot-content",
+        "grokobot-cro"
+      ],
+      "themes": [
+        "SEO",
+        "Content"
+      ],
+      "summary": "SEO agent: keyword queue, AI article drafts, CMS publishing, published-article refresh, dashboard overview",
+      "skill_path": "skills/seo/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product recruittrek --skill seo --action draft --goal \"Draft COPPA-safe college recruiting guide for parents with cms.type=none\""
+    },
+    {
+      "slug": "static-ads",
+      "title": "Static ads",
+      "version": "0.1.3",
+      "archetype": "workflow",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads",
+        "grokobot-cro"
+      ],
+      "themes": [
+        "Ads",
+        "Creative"
+      ],
+      "summary": "Pull a brand's Ad Library ads and site style, then generate five static Meta ads with GPT Image 2",
+      "skill_path": "skills/static-ads/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product denver-ai-class --skill static-ads --goal \"Dry-run 5 gap-targeted 1080x1350 static Meta ads for Jan 2027 Denver AI Classes\""
+    },
+    {
+      "slug": "tam-database",
+      "title": "TAM Database",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound"
+      ],
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "summary": "Deploy a shared account database for a sales team: import the TAM list, one account per domain with the source and date of every value, HubSpot lifecycle, owner and last contacted from the warehouse (customers and open deals hidden by default), plays and a ranked list of accounts to work now, briefs and opening lines from the company's approved claims, budget-capped enrichment through Graphed Tools after a dry run and an approval, and a read-only API with scoped keys for agents",
+      "skill_path": "skills/tam-database/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical law-firms --skill tam-database --goal \"Plan approved-claim TAM schema and dry-run enrichment cap for mid-market law firms\""
+    },
+    {
+      "slug": "tam-map",
+      "title": "TAM map",
+      "version": "0.1.0",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-outbound",
+      "assigned_bots": [
+        "grokobot-outbound"
+      ],
+      "themes": [
+        "Outbound",
+        "Analytics"
+      ],
+      "summary": "Deploy a hosted TAM + buying-signals app with a read-only team API: website to ICP, TAM from Apollo firmographic search, Exa semantic search, customer lookalikes and imported domains; Apollo enrich; signals (funding, hiring, news, M&A, tech change, headcount and traffic growth, shared investor, custom yes/no with citations, champion job change, warm paths, inbound webhook); fit and heat scores with reasons, tiers, a USA map, and a daily Today list of accounts with why-now, a verified contact and a first email draft (drafts only)",
+      "skill_path": "skills/tam-map/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-company-os --vertical electrical-contractors --skill tam-map --goal \"Build ICP scoring and buying-signal draft Today list for electrical contractors\""
+    },
+    {
+      "slug": "tesseract-motion",
+      "title": "Tesseract motion",
+      "version": "0.1.1",
+      "archetype": "local-pipeline",
+      "portability_tier": 1,
+      "gate_d_risk_class": "draft",
+      "default_action": "draft",
+      "default_bot": "grokobot-social",
+      "assigned_bots": [
+        "grokobot-social",
+        "grokobot-content"
+      ],
+      "themes": [
+        "Video",
+        "Creative"
+      ],
+      "summary": "Create editable Tesseract motion graphics, typography, diagrams, and footage overlays",
+      "skill_path": "skills/tesseract-motion/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product rig-bots --skill tesseract-motion --goal \"Design local editable .tsrct diagram showing RIG Gate-D drafts-only workflow\""
+    },
+    {
+      "slug": "ugc-studio",
+      "title": "UGC studio",
+      "version": "0.1.1",
+      "archetype": "hosted-app",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-ads",
+      "assigned_bots": [
+        "grokobot-ads",
+        "grokobot-social"
+      ],
+      "themes": [
+        "Video",
+        "Ads"
+      ],
+      "summary": "Deploy a hosted UGC video studio: campaigns of scripts x avatars, 65 built-in avatars, scripts from your website's Reddit pains, parallel Seedance renders with word fixes",
+      "skill_path": "skills/ugc-studio/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product transformfit --skill ugc-studio --goal \"Draft 3 Coach James talking-head scripts from fitness pain points before render approval\""
+    },
+    {
+      "slug": "ugc-video",
+      "title": "UGC video",
+      "version": "0.2.1",
+      "archetype": "local-pipeline",
+      "portability_tier": 2,
+      "gate_d_risk_class": "spend",
+      "default_action": "draft",
+      "default_bot": "grokobot-social",
+      "assigned_bots": [
+        "grokobot-social",
+        "grokobot-ads"
+      ],
+      "themes": [
+        "Video",
+        "Ads"
+      ],
+      "summary": "Turn a script into a vertical UGC ad with a cloned voice, a Seedance talking head, and local word fixes",
+      "skill_path": "skills/ugc-video/SKILL.md",
+      "disallowed_products": [],
+      "invocation_example": "bin/grokobot-marketing run --product recruittrek --skill ugc-video --goal \"Dry-run a 30s parent-targeted RecruitTrek explainer script with non-NCAA disclaimers\""
+    }
+  ],
+  "bots": [
+    {
+      "bot_id": "grokobot-seo",
+      "name": "Grokobot SEO & AI-Search Specialist",
+      "role": "Keyword intelligence, programmatic vertical SEO, AI-search (GEO/AEO) citation audits, and drafts-only CMS content preparation across all 14 RIG products and 16 Company OS verticals.",
+      "spec_path": "grokobot/bots/grokobot-seo/SPEC.md",
+      "themes": [
+        "SEO",
+        "Content",
+        "Analytics"
+      ],
+      "assigned_skills": [
+        "seo",
+        "ai-seo-tool",
+        "ai-search",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Default cms.type=none and SEO_REFRESH_APPLY=false; never publish or overwrite live CMS pages without exact APPROVE <run_id>.",
+        "Inject vertical written_exclusion, Proposed USD labels, and 'Demonstration, not a client result' on rig-company-os pages.",
+        "Enforce zero fabricated testimonials, Loehr Impact Ventures LLC trademark attribution on rungaroo, and non-NCAA/COPPA disclosures on recruittrek.",
+        "Keep RIG-DE-001, RIG-LAT-002, RIG-PHR-003 status-teaser only and doneseal marked 'Not yet published' on rig-oss-suite."
+      ]
+    },
+    {
+      "bot_id": "grokobot-ads",
+      "name": "Grokobot Paid Media & Ad Creative Specialist",
+      "role": "Competitor ad-library teardowns, layered static ad creative, validate-only search campaign structures, and budget/negative-keyword proposals under strict Gate-D double-lock.",
+      "spec_path": "grokobot/bots/grokobot-ads/SPEC.md",
+      "themes": [
+        "Ads",
+        "Creative",
+        "Analytics",
+        "Video"
+      ],
+      "assigned_skills": [
+        "google-ads",
+        "ai-ad-manager",
+        "ad-spy",
+        "static-ads",
+        "ai-ad-studio",
+        "ugc-studio",
+        "ugc-video",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ],
+        "transformfit": [
+          "google-ads",
+          "ai-ad-manager"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Double-lock all ad account mutations: writes.enabled=false, ACTUATOR_LIVE and PAUSER_LIVE neutralized and blocked; hold spend/mutate until exact APPROVE <run_id>.",
+        "HARD BLOCK google-ads, ai-ad-manager, and any third-party ad pixel or retargeting tracker on transformfit.",
+        "Hold direct-checkout Buy Now ad spend on recruittrek while checkoutEnabled is false; enforce 18+ adult parent/coach COPPA targeting.",
+        "Disclose estimated render/API cost range before any paid creative generation step."
+      ]
+    },
+    {
+      "bot_id": "grokobot-outbound",
+      "name": "Grokobot TAM, Enrichment & Outbound Specialist",
+      "role": "Total addressable market mapping, buying-signal prioritization, budget-capped lead enrichment planning, CRM morning briefs, and drafts-only B2B/partner outreach.",
+      "spec_path": "grokobot/bots/grokobot-outbound/SPEC.md",
+      "themes": [
+        "Outbound",
+        "Social",
+        "Analytics"
+      ],
+      "assigned_skills": [
+        "outbound",
+        "tam-map",
+        "tam-database",
+        "enrichment-tables",
+        "enrich-linkedin-engagers",
+        "post-engagers",
+        "ai-crm",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Reply mode strictly Off/Draft; send_executed=false on every run until explicit human APPROVE <run_id>.",
+        "Hold paid Apollo/Exa/MillionVerifier/Apify enrichment spend behind a dry-run cost estimate and typed approval.",
+        "Enforce NDA client anonymity on strategy-with-mike, sha12 + Gate-D gating on rig-web-design Denver-100 outreach, and adult-only coach/partner outreach on recruittrek.",
+        "Never pitch autonomous unapproved messaging on rig-bots or job guarantees on rig-career-services."
+      ]
+    },
+    {
+      "bot_id": "grokobot-content",
+      "name": "Grokobot Editorial, Technical & Video Content Specialist",
+      "role": "Long-form technical explainers, multi-cam podcast/session cut plans, animated story shorts, and editable motion-graphic walkthroughs grounded in verified product facts.",
+      "spec_path": "grokobot/bots/grokobot-content/SPEC.md",
+      "themes": [
+        "Content",
+        "Video",
+        "SEO",
+        "Creative"
+      ],
+      "assigned_skills": [
+        "seo",
+        "ai-story-shorts",
+        "ai-video-editor",
+        "post-to-video",
+        "tesseract-motion",
+        "enrich-linkedin-engagers",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ]
+      },
+      "gate_d_guardrails": [
+        "All editorial drafts, story scripts, and cut plans remain drafts-only until approved; never auto-publish to CMS or video channels.",
+        "Disclose paid media-generation costs ($9-$22/short for ai-story-shorts, $0.50-$6 for ai-video-editor) and hold spend behind APPROVE <run_id>.",
+        "Preserve exact Jan 2027 America/Denver schedule and co-host attribution (RIG + Loehr Impact Ventures LLC) for denver-ai-class.",
+        "Enforce zero fabricated testimonials, zero minor-athlete PII leaks, and exact patent-teaser boundaries on rig-oss-suite."
+      ]
+    },
+    {
+      "bot_id": "grokobot-social",
+      "name": "Grokobot Social Growth & Short-Form Motion Specialist",
+      "role": "Beat-timed post-to-video conversions, editable Tesseract diagrams, organic UGC talking-head scripts, and LinkedIn engager playbooks across B2B and consumer channels.",
+      "spec_path": "grokobot/bots/grokobot-social/SPEC.md",
+      "themes": [
+        "Social",
+        "Video",
+        "Creative",
+        "Outbound"
+      ],
+      "assigned_skills": [
+        "post-to-video",
+        "tesseract-motion",
+        "ugc-video",
+        "ugc-studio",
+        "ai-story-shorts",
+        "post-engagers",
+        "enrich-linkedin-engagers",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Tier-1 local pipelines (post-to-video, tesseract-motion) produce local drafts only; zero autonomous social posting.",
+        "Hold paid Seedance/MiniMax UGC renders behind explicit cost disclosure and typed APPROVE <run_id>.",
+        "Enforce TransformFit non-medical disclaimer + 4 authentic Coach James voices (Spark, Iron, Pulse, Edge) and Rungaroo Loehr Impact Ventures LLC trademark attribution.",
+        "Ensure all RecruitTrek social explainers address adult parents/coaches (18+) with non-NCAA/NAIA/NJCAA and zero-guarantee disclosures."
+      ]
+    },
+    {
+      "bot_id": "grokobot-analytics",
+      "name": "Grokobot Warehouse, Attribution & Reporting Specialist",
+      "role": "Strictly read-only SQL analytics specifications, funnel diagnostics, Firm-to-Partner credit roll-forward tracking, AI-search visibility telemetry, and honest degraded-mode reporting.",
+      "spec_path": "grokobot/bots/grokobot-analytics/SPEC.md",
+      "themes": [
+        "Analytics",
+        "Product",
+        "SEO"
+      ],
+      "assigned_skills": [
+        "analytics-dashboard",
+        "ai-seo-tool",
+        "ai-search",
+        "ai-ad-manager",
+        "ai-marketing-agent",
+        "grokobot-marketing"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ],
+        "transformfit": [
+          "ai-ad-manager"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Enforce strict read-only SQL (SELECT/WITH/EXPLAIN/SHOW only); reject any DDL/DML or multi-statement SQL injection.",
+        "Skip != Pass: report honest UNAVAILABLE or SKIP when warehouse credentials are absent — never synthesize fake live KPI metrics or claim PASS.",
+        "Respect HeyCatch privacy-first GPC/DNT telemetry on transformfit without introducing cross-site ad trackers.",
+        "Label all synthetic sample records strictly as 'Demonstration, not a client result'."
+      ]
+    },
+    {
+      "bot_id": "grokobot-cro",
+      "name": "Grokobot Conversion Rate, Positioning & Offer Specialist",
+      "role": "Landing-page conversion teardowns, Chrome Web Store / Google Play ASO kits, competitor comparison positioning, and offer architecture under strict RIG truthfulness rules.",
+      "spec_path": "grokobot/bots/grokobot-cro/SPEC.md",
+      "themes": [
+        "Product",
+        "Creative",
+        "Content",
+        "SEO",
+        "Ads"
+      ],
+      "assigned_skills": [
+        "grokobot-marketing",
+        "ad-spy",
+        "seo",
+        "static-ads",
+        "ai-ad-studio",
+        "analytics-dashboard"
+      ],
+      "compatible_products": [
+        "rig-company-os",
+        "rig-bots",
+        "rig-factories",
+        "rig-studios",
+        "strategy-with-mike",
+        "rig-web-design",
+        "rig-career-services",
+        "rig-local-developers",
+        "denver-ai-class",
+        "transformfit",
+        "recruittrek",
+        "rungaroo",
+        "rig-studios-chrome-extension",
+        "rig-oss-suite"
+      ],
+      "restricted_product_skills": {
+        "all": [
+          "feedback"
+        ],
+        "transformfit": [
+          "google-ads",
+          "ai-ad-manager"
+        ]
+      },
+      "gate_d_guardrails": [
+        "Verify every conversion draft includes required written exclusions, Proposed USD labels (where applicable), and 'Guarantee: No receipt, no invoice.' for Partner pilots.",
+        "Enforce zero fabricated testimonials, zero fake star ratings, and pre-launch status disclosures (chrome_web_store_listed=false, checkoutEnabled=false).",
+        "Disambiguate RIG Studios Aside Chrome extension from external aside.com and preserve TransformFit zero-pixel privacy positioning.",
+        "Hold all live landing-page publishes or paid test launches for explicit typed APPROVE <run_id>."
+      ]
+    }
+  ],
+  "products": [
+    {
+      "slug": "rig-company-os",
+      "name": "RIG Company OS & 30-Day One-Record Pilot",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/platform",
+      "path": "products/rig-company-os"
+    },
+    {
+      "slug": "rig-bots",
+      "name": "RIG Bots (24 Canonical Desk & Company OS Bots)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/bots",
+      "path": "products/rig-bots"
+    },
+    {
+      "slug": "rig-factories",
+      "name": "RIG Factories (incl. Software Factory V2)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_in_build_pilot",
+      "primary_url": "https://www.rodgersintelligence.com/factories",
+      "path": "products/rig-factories"
+    },
+    {
+      "slug": "rig-studios",
+      "name": "RIG Studios (21 Specialized AI Studios)",
+      "category": "flagship_platform",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_scoped_pilot",
+      "primary_url": "https://www.rodgersintelligence.com/studios",
+      "path": "products/rig-studios"
+    },
+    {
+      "slug": "strategy-with-mike",
+      "name": "Strategy with Mike (Executive AI Advisory & Fractional FDE)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=hire-mike",
+      "path": "products/strategy-with-mike"
+    },
+    {
+      "slug": "rig-web-design",
+      "name": "RIG Web Design & Website Inquiries (Site Transform)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=web-design",
+      "path": "products/rig-web-design"
+    },
+    {
+      "slug": "rig-career-services",
+      "name": "RIG Career Services (Job Search OS)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=career-services",
+      "path": "products/rig-career-services"
+    },
+    {
+      "slug": "rig-local-developers",
+      "name": "RIG Local Developers (Client Delivery & Handoff Studio)",
+      "category": "commercial_service",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "active_proposed_pricing",
+      "primary_url": "https://www.rodgersintelligence.com/industry?i=local-developers",
+      "path": "products/rig-local-developers"
+    },
+    {
+      "slug": "denver-ai-class",
+      "name": "Free Denver AI Classes",
+      "category": "local_funnel_workshop",
+      "owner_entity": "Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC",
+      "commercial_status": "active_free_funnel",
+      "primary_url": "https://www.rodgersintelligence.com/denver-ai-class",
+      "path": "products/denver-ai-class"
+    },
+    {
+      "slug": "transformfit",
+      "name": "TransformFit (AI Strength Coach James)",
+      "category": "standalone_consumer_app",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "early_access_free_pro_prelaunch",
+      "primary_url": "https://transformfit.app/",
+      "path": "products/transformfit"
+    },
+    {
+      "slug": "recruittrek",
+      "name": "RecruitTrek",
+      "category": "standalone_consumer_product",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "pre_checkout_launch",
+      "primary_url": "https://www.recruittrek.com/",
+      "path": "products/recruittrek"
+    },
+    {
+      "slug": "rungaroo",
+      "name": "Rungaroo™ (formerly RungWord)",
+      "category": "standalone_consumer_game",
+      "owner_entity": "Loehr Impact Ventures LLC",
+      "commercial_status": "live_free_pwa",
+      "primary_url": "https://www.rungaroo.com/",
+      "path": "products/rungaroo"
+    },
+    {
+      "slug": "rig-studios-chrome-extension",
+      "name": "RIG Studios Chrome Extension (Aside MV3 Companion)",
+      "category": "companion_extension",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "private_pre_launch",
+      "primary_url": "https://www.rodgersintelligence.com/studios",
+      "path": "products/rig-studios-chrome-extension"
+    },
+    {
+      "slug": "rig-oss-suite",
+      "name": "RIG Open-Source Governance & Developer Suite",
+      "category": "oss_authority_suite",
+      "owner_entity": "Rodgers Intelligence Group LLC",
+      "commercial_status": "live_mit_oss_plus_private_teaser",
+      "primary_url": "https://github.com/mrodgersjs-web",
+      "path": "products/rig-oss-suite"
+    }
+  ],
+  "verticals_summary": {
+    "product_slug": "rig-company-os",
+    "vertical_count": 16,
+    "package_count": 48,
+    "beachheads": [
+      "cpa-firms",
+      "construction"
+    ],
+    "vertical_slugs": [
+      "cpa-firms",
+      "construction",
+      "electrical-contractors",
+      "home-services",
+      "dental-medspa",
+      "law-firms",
+      "manufacturing",
+      "consultancies",
+      "software",
+      "career-services",
+      "rig-bots",
+      "hire-mike",
+      "free-website",
+      "local-businesses",
+      "web-design",
+      "local-developers"
+    ],
+    "verticals_path": "products/rig-company-os/verticals.json"
+  },
+  "exclusions_summary": {
+    "excluded_count": 31,
+    "exclusions_path": "products/exclusions.json"
+  }
+}

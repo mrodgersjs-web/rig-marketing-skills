@@ -1,11 +1,11 @@
 {
-  "name": "graphed",
+  "name": "rig-marketing-skills",
   "interface": {
-    "displayName": "Graphed Marketing Skills"
+    "displayName": "RIG Grokobot Marketing Skills"
   },
   "plugins": [
     {
-      "name": "marketing-skills",
+      "name": "rig-marketing-skills",
       "source": {
         "source": "local",
         "path": "./"
@@ -17,7 +17,7 @@
       "category": "Marketing"
     },
     {
-      "name": "graphed",
+      "name": "graphed-connector",
       "source": {
         "source": "local",
         "path": "./plugins/graphed-chatgpt"

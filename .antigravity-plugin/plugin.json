@@ -1,0 +1,22 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "rig-marketing-skills",
+  "version": "1.0.0",
+  "description": "RIG Grokobot marketing skills (25 skills, 14 Rodgers Intelligence Group products, 16 verticals / 48 Proposed USD packages, 7 specialist bots) governed by hard Gate-D drafts-only rules.",
+  "author": {
+    "name": "Rodgers Intelligence Group LLC",
+    "url": "https://rodgersintelligence.com"
+  },
+  "homepage": "https://rodgersintelligence.com",
+  "repository": "https://github.com/mrodgersjs-web/rig-marketing-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "rules": "./AGENTS.md",
+  "entry_alias": "./GEMINI.md",
+  "gate_d": {
+    "default_mode": "strict_drafts_only",
+    "send_executed_default": false,
+    "approval_phrase_format": "APPROVE <run_id>",
+    "allow_bypass": false
+  }
+}

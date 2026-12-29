@@ -1,22 +1,22 @@
 {
-  "name": "graphed",
+  "name": "rig-marketing-skills",
   "owner": {
-    "name": "Graphed",
-    "url": "https://www.graphed.com"
+    "name": "Rodgers Intelligence Group LLC",
+    "url": "https://rodgersintelligence.com"
   },
   "metadata": {
-    "description": "Marketing skills for Claude Code, Codex and AI agents: SEO, AI search (GEO / AEO), Google and Meta ads, cold email, lead enrichment, UGC video and more",
+    "description": "RIG Grokobot marketing skills marketplace: 25 skills across 14 Rodgers Intelligence Group products, 16 industry verticals, and 7 specialist marketing Grokobots under Gate-D drafts-only governance.",
     "version": "1.0.0"
   },
   "plugins": [
     {
-      "name": "marketing-skills",
-      "description": "Marketing skills that do the work, not only advise: AI SEO tool, AI search tracking, ad spy, static ads, UGC video ads, AI video editor, TAM map, enrichment tables, LinkedIn engager leads, AI Slack teammate, analytics dashboards and more. Runs on Graphed Tools and the graphed CLI.",
+      "name": "rig-marketing-skills",
+      "description": "RIG Grokobot marketing skills (24 upstream marketing skills + grokobot-marketing router) with dual-mode Grokobot/Graphed 6-primitive adapters, 14 RIG product packs, and hard Gate-D approval receipts.",
       "source": "./"
     },
     {
-      "name": "graphed",
-      "description": "Graphed's connector plus one skill that explains what Graphed can do: answer questions from your data, research and generate with Graphed Tools, and deploy apps and scheduled jobs.",
+      "name": "graphed-connector",
+      "description": "Optional upstream Graphed connector plugin preserved from graphed-inc/marketing-skills for backend=graphed passthrough mode.",
       "source": "./plugins/graphed"
     }
   ]
