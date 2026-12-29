@@ -109,7 +109,9 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "PG_ADVISORY_LOCK",
     }
 )
-_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+_DOLLAR_TAG_RE = re.compile(
+    r"\$(?:(?:[A-Za-z_]|[^\x00-\x7f])(?:[A-Za-z0-9_]|[^\x00-\x7f])*)?\$"
+)
 _SQL_WORD_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
 _SQL_LINE_BREAKS: frozenset[str] = frozenset({"\n", "\r", "\u0085", "\u2028", "\u2029"})
 _FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset(
@@ -205,7 +207,13 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
         ch = sql[i]
 
         # 1. Line comment: -- terminated at earliest of \n, \r, \u0085, \u2028, \u2029
+        # Reject '--' followed by non-whitespace (MySQL/MariaDB parser differential: '--1', '--+1', '---1').
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            if i + 2 < n and not sql[i + 2].isspace():
+                raise GrokobotError(
+                    "SQL '--' comment without following whitespace (MySQL parser differential) forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
             j = i + 2
             while j < n and sql[j] not in _SQL_LINE_BREAKS:
                 j += 1
@@ -373,6 +381,16 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     "Backslash inside backtick-quoted SQL identifier forbidden in read-only warehouse adapter",
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
+            if (
+                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$"))
+                or "--" in inner
+                or "/*" in inner
+                or "*/" in inner
+            ):
+                raise GrokobotError(
+                    "Unsafe SQL metacharacters inside backtick-quoted identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
             if inner.strip().upper() in _FORBIDDEN_QUOTED_IDENTS:
                 raise GrokobotError(
                     f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
@@ -406,6 +424,16 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                     error_code="SQL_READ_ONLY_VIOLATION",
                 )
             inner = sql[i + 1 : j].replace("]]", "]")
+            if (
+                any(c in inner for c in ("'", '"', "`", "(", ")", ";", ",", "$"))
+                or "--" in inner
+                or "/*" in inner
+                or "*/" in inner
+            ):
+                raise GrokobotError(
+                    "Unsafe SQL metacharacters inside bracket-quoted identifier forbidden in read-only warehouse adapter",
+                    error_code="SQL_READ_ONLY_VIOLATION",
+                )
             if inner.strip().upper() in _FORBIDDEN_QUOTED_IDENTS:
                 raise GrokobotError(
                     f"Forbidden quoted SQL identifier {inner!r} in read-only warehouse adapter",
@@ -422,11 +450,16 @@ def _scan_sql_single_pass(sql: str) -> tuple[str, str]:
                 error_code="SQL_READ_ONLY_VIOLATION",
             )
 
-        # 7. Dollar-quoted string literal: $tag$...$tag$ (matching exact tag)
+        # 7. Dollar-quoted string literal: $tag$...$tag$ (matching exact ASCII tag; reject non-ASCII tags)
         if ch == "$":
             tag_match = _DOLLAR_TAG_RE.match(sql, i)
             if tag_match is not None:
                 tag = tag_match.group(0)
+                if not tag.isascii():
+                    raise GrokobotError(
+                        f"Non-ASCII dollar-quoted SQL tag ({tag!r}) forbidden in read-only warehouse adapter",
+                        error_code="SQL_READ_ONLY_VIOLATION",
+                    )
                 end = sql.find(tag, tag_match.end())
                 if end == -1:
                     raise GrokobotError(
@@ -798,17 +831,34 @@ class BaseAdapter(ABC):
             cur = base_dir
             for part in rel_parts[:-1]:
                 cur = cur / part
-                if cur.is_symlink():
+                try:
+                    cur_is_link = cur.is_symlink()
+                    cur_exists = cur.exists() if not cur_is_link else True
+                    cur_is_dir = cur.is_dir() if (cur_exists and not cur_is_link) else False
+                except OSError as exc:
+                    raise GrokobotError(
+                        f"Unable to inspect local storage directory path {cur}: {exc}",
+                        error_code="UNSAFE_PATH",
+                    ) from exc
+                if cur_is_link:
                     raise GrokobotError(
                         f"Symlink component forbidden inside local storage directory: {cur}",
                         error_code="SYMLINK_FORBIDDEN",
                     )
-                if cur.exists() and not cur.is_dir():
+                if cur_exists and not cur_is_dir:
                     raise GrokobotError(
                         f"Storage parent path exists and is not a directory: {cur}",
                         error_code="UNSAFE_PATH",
                     )
-            if target.exists() and not target.is_file():
+            try:
+                target_exists = target.exists()
+                target_is_file = target.is_file() if target_exists else False
+            except OSError as exc:
+                raise GrokobotError(
+                    f"Unable to inspect local storage target {key!r}: {exc}",
+                    error_code="UNSAFE_PATH",
+                ) from exc
+            if target_exists and not target_is_file:
                 raise GrokobotError(
                     f"Storage target exists and is not a regular file: {key!r}",
                     error_code="UNSAFE_PATH",

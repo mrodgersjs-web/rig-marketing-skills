@@ -910,14 +910,12 @@ def _apply_or_dry_run_target(
         dirs = _resolve_antigravity_dirs(home)
         planned_slugs = _expected_skills_for_mode(meta, mode)
         planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
+        cleanup_plans: dict[Path, tuple[list[Path], list[Path]]] = {}
         for d in dirs:
             _assert_planned_destinations_safe(d, planned_files | {LEDGER_FILENAME}, home)
+            cleanup_plans[d] = _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
         for d in dirs:
-            stale_files, stale_extra = (
-                _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
-                if not dry_run
-                else ([], [])
-            )
+            stale_files, stale_extra = cleanup_plans[d]
             slugs, files_map = _install_skill_tree(repo_root, meta, d, home, mode, dry_run)
             if not dry_run:
                 _execute_stale_ledger_cleanup(stale_files, stale_extra, d, home)
@@ -941,19 +939,17 @@ def _apply_or_dry_run_target(
             | {ROUTING_META_REL, ASIDE_ROUTINE_REL, ASIDE_MANIFEST_REL}
         )
 
+        cleanup_plans: dict[Path, tuple[list[Path], list[Path]]] = {}
         for d in dirs:
             _assert_planned_destinations_safe(d, planned_files | {LEDGER_FILENAME}, stop_at)
             if d.exists():
                 symlinks = _scan_tree_for_symlinks(d, "aside")
                 if symlinks:
                     raise InstallerError("; ".join(symlinks))
+            cleanup_plans[d] = _plan_stale_ledger_cleanup(d, home, stop_at, "aside", planned_files, set())
 
         for d in dirs:
-            stale_files, stale_extra = (
-                _plan_stale_ledger_cleanup(d, home, stop_at, "aside", planned_files, set())
-                if not dry_run
-                else ([], [])
-            )
+            stale_files, stale_extra = cleanup_plans[d]
             slugs, files_map = _install_skill_tree(repo_root, meta, d, stop_at, mode, dry_run)
             if dry_run:
                 files_map[ASIDE_ROUTINE_REL] = _sha256_file(routine_src)
@@ -990,10 +986,8 @@ def _apply_or_dry_run_target(
         planned_extra = {f".claude/commands/{p.name}" for p in cmd_files}
         _assert_planned_destinations_safe(skills_dir, planned_files | {LEDGER_FILENAME}, home)
         _assert_planned_destinations_safe(home, planned_extra, home)
-        stale_files, stale_extra = (
-            _plan_stale_ledger_cleanup(skills_dir, home, home, "claude-code", planned_files, planned_extra)
-            if not dry_run
-            else ([], [])
+        stale_files, stale_extra = _plan_stale_ledger_cleanup(
+            skills_dir, home, home, "claude-code", planned_files, planned_extra
         )
 
         slugs, files_map = _install_skill_tree(repo_root, meta, skills_dir, home, mode, dry_run)
@@ -1025,10 +1019,10 @@ def _apply_or_dry_run_target(
 
         files_map = {"rig-marketing-skills.json": _sha256_bytes(hydrated_bytes)}
         skills_in_lib = sorted(s["slug"] for s in lib_data.get("skills", []))
+        stale_files, stale_extra = _plan_stale_ledger_cleanup(
+            lib_dir, home, home, "agentsroom", set(files_map), set()
+        )
         if not dry_run:
-            stale_files, stale_extra = _plan_stale_ledger_cleanup(
-                lib_dir, home, home, "agentsroom", set(files_map), set()
-            )
             _safe_write_bytes(lib_dir / "rig-marketing-skills.json", hydrated_bytes, home)
             _execute_stale_ledger_cleanup(stale_files, stale_extra, lib_dir, home)
             _write_ledger(lib_dir, home, "agentsroom", mode, repo_root, skills_in_lib, files_map, {}, [])
@@ -1087,10 +1081,8 @@ def _apply_or_dry_run_target(
         _assert_planned_destinations_safe(codex_skills_dir, planned_files | {LEDGER_FILENAME}, home)
         _assert_planned_destinations_safe(agents_skills_dir, planned_files, home)
         _assert_planned_destinations_safe(home, planned_extra, home)
-        stale_files, stale_extra = (
-            _plan_stale_ledger_cleanup(codex_skills_dir, home, home, "codex", planned_files, planned_extra)
-            if not dry_run
-            else ([], [])
+        stale_files, stale_extra = _plan_stale_ledger_cleanup(
+            codex_skills_dir, home, home, "codex", planned_files, planned_extra
         )
 
         # Preserve original created_file flag across repeated --apply runs (never follow symlinked .codex/skills)
@@ -1498,11 +1490,11 @@ def _verify_target(
             if not isinstance(extra_files, dict):
                 errors.append("claude-code: ledger extra_files missing or not an object")
             else:
-                cmd_entries = [
+                cmd_entries = sorted(
                     k
                     for k in extra_files
-                    if isinstance(k, str) and k.startswith(".claude/commands/") and k.endswith(".md")
-                ]
+                    if isinstance(k, str) and k.startswith(".claude/commands/")
+                )
                 if not cmd_entries:
                     errors.append("claude-code: no slash commands recorded in ledger extra_files")
                 cmds_src_dir = repo_root / "adapters/claude-code/commands"
@@ -1512,11 +1504,17 @@ def _verify_target(
                 if not expected_cmd_names:
                     errors.append(f"claude-code: no canonical slash commands found in {cmds_src_dir}")
                 else:
-                    for cname in expected_cmd_names:
-                        expected_key = f".claude/commands/{cname}"
+                    expected_cmd_keys = [f".claude/commands/{cname}" for cname in expected_cmd_names]
+                    for expected_key in expected_cmd_keys:
                         if expected_key not in extra_files:
                             errors.append(
                                 f"claude-code: missing required slash command in ledger extra_files: {expected_key}"
+                            )
+                    if cmd_entries != expected_cmd_keys:
+                        unexpected_cmds = sorted(set(cmd_entries) - set(expected_cmd_keys))
+                        if unexpected_cmds:
+                            errors.append(
+                                f"claude-code: unexpected non-canonical slash command(s) in ledger extra_files: {', '.join(unexpected_cmds)}"
                             )
 
     elif target == "agentsroom":
@@ -1561,10 +1559,32 @@ def _verify_target(
                                 errors.append(
                                     "agentsroom: library skills list mismatch with canonical 25 skills"
                                 )
+                        expected_bot_ids = sorted(b["bot_id"] for b in meta["roster"]["bots"])
                         if ldata.get("bot_count") != 7 or not isinstance(lbots, list) or len(lbots) != 7:
                             errors.append("agentsroom: library must contain 7 bots")
+                        else:
+                            actual_bot_ids = sorted(
+                                b.get("bot_id")
+                                for b in lbots
+                                if isinstance(b, dict) and isinstance(b.get("bot_id"), str)
+                            )
+                            if actual_bot_ids != expected_bot_ids:
+                                errors.append(
+                                    "agentsroom: library bots list mismatch with canonical 7 bots"
+                                )
+                        expected_product_slugs = sorted(p["slug"] for p in meta["catalog"]["products"])
                         if ldata.get("product_count") != 14 or not isinstance(lprods, list) or len(lprods) != 14:
                             errors.append("agentsroom: library must contain 14 products")
+                        else:
+                            actual_product_slugs = sorted(
+                                p.get("slug")
+                                for p in lprods
+                                if isinstance(p, dict) and isinstance(p.get("slug"), str)
+                            )
+                            if actual_product_slugs != expected_product_slugs:
+                                errors.append(
+                                    "agentsroom: library products list mismatch with canonical 14 products"
+                                )
                         if ldata.get("vertical_count") != 16 or ldata.get("package_count") != 48:
                             errors.append("agentsroom: library must contain 16 verticals / 48 packages")
                         gd = ldata.get("gate_d")
@@ -1661,12 +1681,12 @@ def _verify_target(
                         except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
                             errors.append(f"codex: invalid TOML {rel}: {exc}")
 
-                # Verify .codex/commands/ parity with canonical claude-code slash commands
-                cmd_entries = [
+                # Verify .codex/commands/ exact canonical parity with claude-code slash commands
+                cmd_entries = sorted(
                     k
                     for k in extra_files
-                    if isinstance(k, str) and k.startswith(".codex/commands/") and k.endswith(".md")
-                ]
+                    if isinstance(k, str) and k.startswith(".codex/commands/")
+                )
                 if not cmd_entries:
                     errors.append("codex: no slash commands recorded in ledger extra_files")
                 cmds_src_dir = repo_root / "adapters/claude-code/commands"
@@ -1676,11 +1696,17 @@ def _verify_target(
                 if not expected_cmd_names:
                     errors.append(f"codex: no canonical slash commands found in {cmds_src_dir}")
                 else:
-                    for cname in expected_cmd_names:
-                        expected_key = f".codex/commands/{cname}"
+                    expected_cmd_keys = [f".codex/commands/{cname}" for cname in expected_cmd_names]
+                    for expected_key in expected_cmd_keys:
                         if expected_key not in extra_files:
                             errors.append(
                                 f"codex: missing required slash command in ledger extra_files: {expected_key}"
+                            )
+                    if cmd_entries != expected_cmd_keys:
+                        unexpected_cmds = sorted(set(cmd_entries) - set(expected_cmd_keys))
+                        if unexpected_cmds:
+                            errors.append(
+                                f"codex: unexpected non-canonical slash command(s) in ledger extra_files: {', '.join(unexpected_cmds)}"
                             )
 
             # Verify managed block in ~/.codex/AGENTS.md
@@ -1715,38 +1741,38 @@ def _verify_target(
     }
 
 
-def _uninstall_from_root(
+def _plan_uninstall_from_root(
     install_root: Path,
     home: Path,
     stop_at: Path,
     target: str,
-) -> tuple[int, bool, list[str]]:
+) -> tuple[dict[str, Any] | None, bool, list[str]]:
+    """Phase 1 (read-only): Validate ALL ledger fields, paths, symlinks, confinement, and AGENTS.md markers."""
     try:
         _assert_no_symlink_components(install_root, stop_at)
     except InstallerError as exc:
-        return 0, False, [f"{target}: {exc}"]
+        return None, False, [f"{target}: {exc}"]
 
     ledger_path = install_root / LEDGER_FILENAME
     try:
         _assert_safe_confined_path(ledger_path, install_root, stop_at)
     except InstallerError as exc:
-        return 0, False, [f"{target}: {exc}"]
+        return None, False, [f"{target}: {exc}"]
     if not ledger_path.is_file():
-        return 0, True, []
+        return None, True, []
 
     try:
         ledger = _load_json_strict(ledger_path)
     except InstallerError as exc:
-        return 0, False, [f"{target}: {exc}"]
+        return None, False, [f"{target}: {exc}"]
 
     if not isinstance(ledger, dict) or ledger.get("pack") != PACK_NAME:
-        return 0, False, [f"Ledger at {ledger_path} does not belong to {PACK_NAME}"]
+        return None, False, [f"Ledger at {ledger_path} does not belong to {PACK_NAME}"]
 
     errors: list[str] = []
     if ledger.get("target") != target:
         errors.append(f"{target}: ledger target {ledger.get('target')!r} != {target!r}")
 
-    # Phase 1: Validate ALL ledger fields, paths, symlinks, confinement, and AGENTS.md markers BEFORE mutating
     files_to_unlink: list[Path] = []
     extra_to_unlink: list[Path] = []
     managed_ops: list[tuple[Path, str, bool]] = []
@@ -1842,11 +1868,34 @@ def _uninstall_from_root(
                         delete_file = created_flag is True and not cleaned.strip()
                         managed_ops.append((mb_p, cleaned, delete_file))
 
-    # Abort atomically BEFORE deleting or modifying ANY file or removing ledger
     if errors:
-        return 0, False, errors
+        return None, False, errors
 
-    # Phase 2: Execute validated removals & managed-block cleanup
+    plan: dict[str, Any] = {
+        "install_root": install_root,
+        "home": home,
+        "stop_at": stop_at,
+        "target": target,
+        "ledger_path": ledger_path,
+        "files_to_unlink": files_to_unlink,
+        "extra_to_unlink": extra_to_unlink,
+        "managed_ops": managed_ops,
+    }
+    return plan, False, []
+
+
+def _execute_uninstall_plan(plan: dict[str, Any]) -> tuple[int, list[str]]:
+    """Phase 2: Execute validated removals & managed-block cleanup for a single root."""
+    install_root: Path = plan["install_root"]
+    home: Path = plan["home"]
+    stop_at: Path = plan["stop_at"]
+    target: str = plan["target"]
+    ledger_path: Path = plan["ledger_path"]
+    files_to_unlink: list[Path] = plan["files_to_unlink"]
+    extra_to_unlink: list[Path] = plan["extra_to_unlink"]
+    managed_ops: list[tuple[Path, str, bool]] = plan["managed_ops"]
+
+    errors: list[str] = []
     removed = 0
     for fpath in files_to_unlink:
         try:
@@ -1884,7 +1933,20 @@ def _uninstall_from_root(
         except OSError as exc:
             errors.append(f"{target}: failed removing ledger {ledger_path}: {exc}")
 
-    return removed, False, errors
+    return removed, errors
+
+
+def _uninstall_from_root(
+    install_root: Path,
+    home: Path,
+    stop_at: Path,
+    target: str,
+) -> tuple[int, bool, list[str]]:
+    plan, absent, errors = _plan_uninstall_from_root(install_root, home, stop_at, target)
+    if absent or errors or plan is None:
+        return 0, absent, errors
+    removed, exec_errors = _execute_uninstall_plan(plan)
+    return removed, False, exec_errors
 
 
 def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
@@ -1894,45 +1956,35 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
     roots: list[str] = []
 
     if target == "antigravity":
-        for d in _resolve_antigravity_dirs(home):
-            roots.append(str(d))
-            rem, absent, errs = _uninstall_from_root(d, home, home, "antigravity")
-            removed_total += rem
-            all_absent = all_absent and absent
-            errors.extend(errs)
-
+        root_specs = [(d, home) for d in _resolve_antigravity_dirs(home)]
     elif target == "aside":
         dirs, stop_at = _resolve_aside_dirs(home)
-        for d in dirs:
-            roots.append(str(d))
-            rem, absent, errs = _uninstall_from_root(d, home, stop_at, "aside")
-            removed_total += rem
-            all_absent = all_absent and absent
-            errors.extend(errs)
-
+        root_specs = [(d, stop_at) for d in dirs]
     elif target == "claude-code":
-        d = home / ".claude" / "skills"
-        roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home, "claude-code")
-        removed_total += rem
-        all_absent = all_absent and absent
-        errors.extend(errs)
-
+        root_specs = [(home / ".claude" / "skills", home)]
     elif target == "agentsroom":
-        d = home / ".agentsroom" / "libraries"
-        roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home, "agentsroom")
-        removed_total += rem
-        all_absent = all_absent and absent
-        errors.extend(errs)
-
+        root_specs = [(home / ".agentsroom" / "libraries", home)]
     elif target == "codex":
-        d = home / ".codex" / "skills"
+        root_specs = [(home / ".codex" / "skills", home)]
+    else:
+        root_specs = []
+
+    # Phase 1: Validate ALL roots before executing ANY deletions across multi-root targets
+    plans: list[dict[str, Any]] = []
+    for d, stop_at in root_specs:
         roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home, "codex")
-        removed_total += rem
+        plan, absent, errs = _plan_uninstall_from_root(d, home, stop_at, target)
         all_absent = all_absent and absent
         errors.extend(errs)
+        if plan is not None:
+            plans.append(plan)
+
+    # Phase 2: Execute deletions ONLY if every root passed Phase 1 with zero errors
+    if not errors:
+        for plan in plans:
+            rem, exec_errs = _execute_uninstall_plan(plan)
+            removed_total += rem
+            errors.extend(exec_errs)
 
     return {
         "target": target,
@@ -2048,6 +2100,8 @@ def main(argv: list[str] | None = None) -> int:
             raise InstallerError("Home directory not set or whitespace-only (--home or $HOME required)")
         _reject_nul(home_raw, "--home")
         home = Path(home_raw)
+        home_abs = home if home.is_absolute() else (Path.cwd() / home)
+        _assert_ancestors_not_files(home_abs, Path(home_abs.anchor))
         if os.path.islink(home) and not home.exists():
             raise InstallerError(f"Home path is a dangling symlink: {home}")
         if home.exists() and not home.is_dir():

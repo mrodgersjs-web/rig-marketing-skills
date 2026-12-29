@@ -607,84 +607,144 @@ def record_step(
     output_rel = f"{layer_rel_dir}/out/output.json"
     check_rel = f"{layer_rel_dir}/out/check.md"
 
+    layers_root_dir = target_root / "ralph/layers"
     layer_dir = target_root / layer_rel_dir
     out_dir = layer_dir / "out"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    context_file = target_root / context_rel
+    output_file = target_root / output_rel
+    check_file = target_root / check_rel
+    progress_file = target_root / contract["progress_path"]
+
+    def _fail_record(err_msg: str) -> dict[str, Any]:
+        return {
+            "status": "FAIL",
+            "ok": False,
+            "mode": "record-step",
+            "root": str(resolved_source),
+            "target_root": str(target_root),
+            "recorded": False,
+            "hash_chain_valid": target_check["hash_chain_ok"],
+            "prd_integrity_valid": target_check["prd_integrity_ok"],
+            "gate_d_invariant_ok": target_check["gate_d_ok"],
+            "gate_d": {"status": "DRAFT_ONLY_AWAITING_APPROVAL", "send_executed": False},
+            "errors": [err_msg],
+        }
+
+    # Preflight all planned directories, files, symlinks, and writability BEFORE mutating a single byte
+    try:
+        for planned_dir in (layers_root_dir, layer_dir, out_dir):
+            if planned_dir.is_symlink():
+                return _fail_record(f"record_step: symlink forbidden at planned directory {planned_dir}")
+            if planned_dir.exists() and not planned_dir.is_dir():
+                return _fail_record(
+                    f"record_step: planned directory collides with non-directory {planned_dir}"
+                )
+        for planned_file in (context_file, output_file, check_file, contract_file, progress_file):
+            if planned_file.is_symlink():
+                return _fail_record(f"record_step: symlink forbidden at planned file {planned_file}")
+            if planned_file.exists() and not planned_file.is_file():
+                return _fail_record(
+                    f"record_step: planned file collides with non-file {planned_file}"
+                )
+        if is_new_layer and contract_file.exists() and not os.access(contract_file, os.W_OK):
+            return _fail_record(f"record_step: PATH_CONTRACT.json is not writable: {contract_file}")
+        if progress_file.exists():
+            if not os.access(progress_file, os.W_OK):
+                return _fail_record(f"record_step: progress file is not writable: {progress_file}")
+        elif not os.access(progress_file.parent, os.W_OK):
+            return _fail_record(f"record_step: progress directory is not writable: {progress_file.parent}")
+        for check_dir in (layers_root_dir, layer_dir, out_dir):
+            if check_dir.exists() and not os.access(check_dir, os.W_OK):
+                return _fail_record(f"record_step: planned directory is not writable: {check_dir}")
+        for check_f in (output_file, check_file):
+            if check_f.exists() and not os.access(check_f, os.W_OK):
+                return _fail_record(f"record_step: planned file is not writable: {check_f}")
+        original_contract_bytes = contract_file.read_bytes()
+    except OSError as exc:
+        return _fail_record(f"record_step: preflight failed ({exc})")
 
     layer_title = title.strip() if isinstance(title, str) and title.strip() else layer_id.replace("_", " ").title()
-    context_file = target_root / context_rel
-    if not context_file.exists():
-        context_body = (
-            f"# {layer_id} — {layer_title}\n\n"
-            f"## Job\n{summary.strip()}\n\n"
-            f"## Inputs\n- `PATH_CONTRACT.json`\n- Previous layer hash: `{prev_hash}`\n\n"
-            f"## Outputs\n- `{output_rel}`\n- `{check_rel}`\n\n"
-            f"## Check\n`PYTHONDONTWRITEBYTECODE=1 python3 scripts/verify_order.py --json`\n\n"
-            f"## Human Gate\nGate-D drafts-only invariant (`gate_d.send_executed = false`, "
-            f"`DRAFT_ONLY_AWAITING_APPROVAL`).\n"
+    contract_mutated = False
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        if not context_file.exists():
+            context_body = (
+                f"# {layer_id} — {layer_title}\n\n"
+                f"## Job\n{summary.strip()}\n\n"
+                f"## Inputs\n- `PATH_CONTRACT.json`\n- Previous layer hash: `{prev_hash}`\n\n"
+                f"## Outputs\n- `{output_rel}`\n- `{check_rel}`\n\n"
+                f"## Check\n`PYTHONDONTWRITEBYTECODE=1 python3 scripts/verify_order.py --json`\n\n"
+                f"## Human Gate\nGate-D drafts-only invariant (`gate_d.send_executed = false`, "
+                f"`DRAFT_ONLY_AWAITING_APPROVAL`).\n"
+            )
+            context_file.write_text(context_body, encoding="utf-8")
+
+        output_body: dict[str, Any] = {
+            "gate_d": {
+                "send_executed": False,
+                "status": "DRAFT_ONLY_AWAITING_APPROVAL",
+            },
+            "layer": layer_id,
+            "mode": mode_tag.strip(),
+            "order": order_idx,
+            "prev_hash": prev_hash,
+            "recorded_at": recorded_at,
+            "status": "PASS",
+            "summary": summary.strip(),
+        }
+        if task_id is not None:
+            output_body["task"] = task_id
+
+        payload_hash = verify_order.compute_payload_hash(output_body)
+        output_body["payload_hash"] = payload_hash
+        chain_hash = verify_order.compute_chain_hash(output_body)
+
+        output_file.write_text(json.dumps(output_body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        check_body = (
+            f"pass\n"
+            f"# {layer_id} Check\n"
+            f"- order: {order_idx}\n"
+            f"- payload_hash: `{payload_hash[:16]}`\n"
+            f"- chain_hash: `{chain_hash[:16]}`\n"
+            f"- prev_hash: `{prev_hash[:16]}`\n"
+            f"- send_executed: false\n"
         )
-        context_file.write_text(context_body, encoding="utf-8")
+        check_file.write_text(check_body, encoding="utf-8")
 
-    output_body: dict[str, Any] = {
-        "gate_d": {
-            "send_executed": False,
-            "status": "DRAFT_ONLY_AWAITING_APPROVAL",
-        },
-        "layer": layer_id,
-        "mode": mode_tag.strip(),
-        "order": order_idx,
-        "prev_hash": prev_hash,
-        "recorded_at": recorded_at,
-        "status": "PASS",
-        "summary": summary.strip(),
-    }
-    if task_id is not None:
-        output_body["task"] = task_id
+        if is_new_layer:
+            layers.append(
+                {
+                    "order": order_idx,
+                    "id": layer_id,
+                    "title": layer_title,
+                    "mode": mode_tag.strip(),
+                    "job": summary.strip(),
+                    "contract": context_rel,
+                    "output": output_rel,
+                    "check": check_rel,
+                }
+            )
+            contract_file.write_text(json.dumps(contract, indent=2) + "\n", encoding="utf-8")
+            contract_mutated = True
 
-    payload_hash = verify_order.compute_payload_hash(output_body)
-    output_body["payload_hash"] = payload_hash
-    chain_hash = verify_order.compute_chain_hash(output_body)
-
-    output_file = target_root / output_rel
-    output_file.write_text(json.dumps(output_body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-    check_body = (
-        f"pass\n"
-        f"# {layer_id} Check\n"
-        f"- order: {order_idx}\n"
-        f"- payload_hash: `{payload_hash[:16]}`\n"
-        f"- chain_hash: `{chain_hash[:16]}`\n"
-        f"- prev_hash: `{prev_hash[:16]}`\n"
-        f"- send_executed: false\n"
-    )
-    check_file = target_root / check_rel
-    check_file.write_text(check_body, encoding="utf-8")
-
-    if is_new_layer:
-        layers.append(
-            {
-                "order": order_idx,
-                "id": layer_id,
-                "title": layer_title,
-                "mode": mode_tag.strip(),
-                "job": summary.strip(),
-                "contract": context_rel,
-                "output": output_rel,
-                "check": check_rel,
-            }
-        )
-        contract_file.write_text(json.dumps(contract, indent=2) + "\n", encoding="utf-8")
-
-    # Strictly append ONE timestamped line to ralph/progress.txt (never truncate!)
-    progress_file = target_root / contract["progress_path"]
-    task_prefix = f"[DONE:{task_id}] " if task_id is not None else ""
-    new_line = f"[{progress_ts}] [LAYER:{layer_id}] {task_prefix}{summary.strip()}\n"
-    existing_raw = progress_file.read_bytes() if progress_file.exists() else b""
-    needs_leading_nl = bool(existing_raw) and not existing_raw.endswith(b"\n")
-    with progress_file.open("a", encoding="utf-8") as fh:
-        if needs_leading_nl:
-            fh.write("\n")
-        fh.write(new_line)
+        # Strictly append ONE timestamped line to ralph/progress.txt (never truncate!)
+        task_prefix = f"[DONE:{task_id}] " if task_id is not None else ""
+        new_line = f"[{progress_ts}] [LAYER:{layer_id}] {task_prefix}{summary.strip()}\n"
+        existing_raw = progress_file.read_bytes() if progress_file.exists() else b""
+        needs_leading_nl = bool(existing_raw) and not existing_raw.endswith(b"\n")
+        with progress_file.open("a", encoding="utf-8") as fh:
+            if needs_leading_nl:
+                fh.write("\n")
+            fh.write(new_line)
+    except OSError as exc:
+        if contract_mutated:
+            try:
+                contract_file.write_bytes(original_contract_bytes)
+            except OSError:
+                pass
+        return _fail_record(f"record_step: write failed ({exc})")
 
     # 6. Post-write self-check
     post_check = verify_order.verify(target_root)

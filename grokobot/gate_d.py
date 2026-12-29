@@ -589,7 +589,20 @@ def _is_invisible_format_char(ch: str) -> bool:
         return True
     if cat == "Cc" and ch not in "\t\n\v\f\r\x1c\x1d\x1e\u0085":
         return True
-    if ch in ("\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5", "\u180e", "\u3164", "\uffa0"):
+    if ch in (
+        "\u034f",
+        "\u115f",
+        "\u1160",
+        "\u17b4",
+        "\u17b5",
+        "\u180b",
+        "\u180c",
+        "\u180d",
+        "\u180e",
+        "\u180f",
+        "\u3164",
+        "\uffa0",
+    ):
         return True
     if "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef":
         return True
@@ -1239,7 +1252,14 @@ def seal_run_packet(
             error_code="UNSAFE_PATH",
         ) from exc
     run_dir = out_dir / run_id
-    if run_dir.is_symlink():
+    try:
+        run_dir_is_link = run_dir.is_symlink()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect run directory {run_dir}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if run_dir_is_link:
         raise GrokobotError(
             f"Run directory must not be a symlink: {run_dir}",
             error_code="SYMLINK_FORBIDDEN",
@@ -1384,7 +1404,15 @@ def seal_run_packet(
 
 def _load_packet_json(run_dir: Path, filename: str) -> tuple[Path, dict[str, Any]]:
     path = resolve_safe_child(run_dir, filename, field_name=filename)
-    if not path.is_file():
+    try:
+        is_file = path.is_file()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Gate-D tamper detected: cannot inspect {filename}: {exc}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
+    if not is_file:
         raise GrokobotError(
             f"Missing required Gate-D packet file: {filename}",
             error_code="GATE_D_PACKET_INCOMPLETE",
@@ -1484,20 +1512,35 @@ def verify_and_approve_run(
 
     # Reject double-approval replay & pre-existing execute.json collisions BEFORE any Stage 4 writes.
     approval_path = run_dir / "approval.json"
-    if approval_path.exists() or proof_doc.get("lifecycle_state") == "APPROVED_SEALED":
+    try:
+        approval_exists = approval_path.exists()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect approval path {approval_path}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if approval_exists or proof_doc.get("lifecycle_state") == "APPROVED_SEALED":
         raise GrokobotError(
             f"Run {run_id!r} has already been approved; replay forbidden",
             error_code="ALREADY_APPROVED",
             gate_d_status="REJECTED_APPROVAL",
         )
     execute_path = run_dir / "execute.json"
-    if execute_path.is_symlink():
+    try:
+        execute_is_link = execute_path.is_symlink()
+        execute_exists = execute_path.exists() if not execute_is_link else True
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect execute path {execute_path}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if execute_is_link:
         raise GrokobotError(
             f"Refusing to write through symlink: {execute_path}",
             error_code="SYMLINK_FORBIDDEN",
             gate_d_status="BLOCKED_TAMPER",
         )
-    if execute_path.exists():
+    if execute_exists:
         raise GrokobotError(
             f"Gate-D tamper detected: unexpected pre-existing execute.json in {run_dir}",
             error_code="GATE_D_TAMPER_DETECTED",
@@ -1547,7 +1590,16 @@ def verify_and_approve_run(
                 gate_d_status="BLOCKED_TAMPER",
             )
         art_path = resolve_safe_child(run_dir, rel_name, field_name=rel_name)
-        if art_path.is_symlink() or not art_path.is_file():
+        try:
+            art_is_link = art_path.is_symlink()
+            art_is_file = art_path.is_file() if not art_is_link else False
+        except OSError as exc:
+            raise GrokobotError(
+                f"Gate-D tamper detected: cannot inspect sealed artifact {rel_name}: {exc}",
+                error_code="GATE_D_TAMPER_DETECTED",
+                gate_d_status="BLOCKED_TAMPER",
+            ) from exc
+        if art_is_link or not art_is_file:
             raise GrokobotError(
                 f"Gate-D tamper detected: sealed artifact missing or unsafe: {rel_name}",
                 error_code="GATE_D_TAMPER_DETECTED",

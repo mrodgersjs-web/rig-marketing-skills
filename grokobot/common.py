@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -171,7 +172,14 @@ def validate_safe_external_dir(
             f"{field_name} cannot contain '..' path traversal components",
             error_code="PATH_TRAVERSAL",
         )
-    if candidate.is_symlink():
+    try:
+        cand_is_link = candidate.is_symlink()
+    except OSError as exc:
+        raise GrokobotError(
+            f"{field_name} cannot be inspected safely: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if cand_is_link:
         raise GrokobotError(
             f"{field_name} must not be a symlink: {raw_str}",
             error_code="SYMLINK_FORBIDDEN",
@@ -212,12 +220,20 @@ def validate_safe_external_dir(
             f"{field_name} cannot be resolved safely: {exc}",
             error_code="UNSAFE_PATH",
         ) from exc
-    if must_exist and not resolved.is_dir():
+    try:
+        resolved_exists = resolved.exists()
+        resolved_is_dir = resolved.is_dir() if resolved_exists else False
+    except OSError as exc:
+        raise GrokobotError(
+            f"{field_name} cannot be inspected safely: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if must_exist and not resolved_is_dir:
         raise GrokobotError(
             f"{field_name} does not exist or is not a directory: {raw_str}",
             error_code="DIR_NOT_FOUND",
         )
-    if resolved.exists() and not resolved.is_dir():
+    if resolved_exists and not resolved_is_dir:
         raise GrokobotError(
             f"{field_name} exists and is not a directory: {raw_str}",
             error_code="NOT_A_DIRECTORY",
@@ -250,7 +266,14 @@ def resolve_safe_child(root: Path, rel_path: str, *, field_name: str = "path") -
     cur = root_resolved
     for part in parts:
         cur = cur / part
-        if cur.is_symlink():
+        try:
+            cur_is_link = cur.is_symlink()
+        except OSError as exc:
+            raise GrokobotError(
+                f"{field_name} cannot be inspected safely: {exc}",
+                error_code="UNSAFE_PATH",
+            ) from exc
+        if cur_is_link:
             raise GrokobotError(
                 f"Symlink component forbidden inside root: {cur}",
                 error_code="SYMLINK_FORBIDDEN",
@@ -273,7 +296,14 @@ def resolve_safe_child(root: Path, rel_path: str, *, field_name: str = "path") -
 def read_strict_json_file(root: Path, rel_path: str) -> Any:
     """Read and strictly parse a JSON file safely inside root."""
     path = resolve_safe_child(root, rel_path, field_name=rel_path)
-    if not path.is_file():
+    try:
+        is_file = path.is_file()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect {rel_path}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if not is_file:
         raise GrokobotError(
             f"Required JSON file missing: {rel_path}",
             error_code="FILE_NOT_FOUND",
@@ -291,7 +321,14 @@ def read_strict_json_file(root: Path, rel_path: str) -> Any:
 def read_safe_text_file(root: Path, rel_path: str) -> str:
     """Read a UTF-8 text file safely inside root, rejecting NUL bytes."""
     path = resolve_safe_child(root, rel_path, field_name=rel_path)
-    if not path.is_file():
+    try:
+        is_file = path.is_file()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect {rel_path}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if not is_file:
         raise GrokobotError(
             f"Required file missing: {rel_path}",
             error_code="FILE_NOT_FOUND",
@@ -330,23 +367,53 @@ def write_json_no_symlink(path: Path, obj: Any) -> None:
 
 
 def assert_dir_has_no_symlinks(directory: Path) -> None:
-    """Fail closed if directory itself or any entry inside it is a symlink."""
-    if directory.is_symlink():
+    """Fail closed if directory itself or any entry inside it is a symlink or unreadable."""
+    try:
+        dir_is_link = directory.is_symlink()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect directory {directory}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if dir_is_link:
         raise GrokobotError(
             f"Directory must not be a symlink: {directory}",
             error_code="SYMLINK_FORBIDDEN",
         )
-    if not directory.is_dir():
+    try:
+        dir_is_dir = directory.is_dir()
+    except OSError as exc:
+        raise GrokobotError(
+            f"Cannot inspect directory {directory}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+    if not dir_is_dir:
         raise GrokobotError(
             f"Not a directory: {directory}",
             error_code="DIR_NOT_FOUND",
         )
-    for entry in directory.rglob("*"):
-        if entry.is_symlink():
-            raise GrokobotError(
-                f"Symlink entry forbidden inside run directory: {entry}",
-                error_code="SYMLINK_FORBIDDEN",
-            )
+
+    def _raise_walk_err(exc: OSError) -> None:
+        raise GrokobotError(
+            f"Cannot inspect directory {directory}: {exc}",
+            error_code="UNSAFE_PATH",
+        ) from exc
+
+    for dirpath, dirnames, filenames in os.walk(directory, followlinks=False, onerror=_raise_walk_err):
+        for name in dirnames + filenames:
+            full_path = os.path.join(dirpath, name)
+            try:
+                st = os.lstat(full_path)
+            except OSError as exc:
+                raise GrokobotError(
+                    f"Cannot inspect directory entry {full_path}: {exc}",
+                    error_code="UNSAFE_PATH",
+                ) from exc
+            if stat.S_ISLNK(st.st_mode):
+                raise GrokobotError(
+                    f"Symlink entry forbidden inside run directory: {full_path}",
+                    error_code="SYMLINK_FORBIDDEN",
+                )
 
 
 def _is_stripped_control_or_format_char(ch: str) -> bool:
@@ -356,7 +423,20 @@ def _is_stripped_control_or_format_char(ch: str) -> bool:
         return True
     if cat == "Cc" and ch not in "\t\n\v\f\r\x1c\x1d\x1e\u0085":
         return True
-    if ch in ("\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5", "\u180e", "\u3164", "\uffa0"):
+    if ch in (
+        "\u034f",
+        "\u115f",
+        "\u1160",
+        "\u17b4",
+        "\u17b5",
+        "\u180b",
+        "\u180c",
+        "\u180d",
+        "\u180e",
+        "\u180f",
+        "\u3164",
+        "\uffa0",
+    ):
         return True
     if "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef":
         return True
