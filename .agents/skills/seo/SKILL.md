@@ -7,7 +7,7 @@ description: "When the user wants SEO articles, a keyword queue, or publishing t
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/seo/SKILL.md](../../skills/seo/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/seo/SKILL.md](../../../skills/seo/SKILL.md)
 - **Portability Tier**: Tier 2 (`kit`)
 - **Default Specialist Bot**: `grokobot-seo`
 - **Gate-D Risk Class**: `publish` (default action: `draft`, `send_executed: false`)
@@ -18,4 +18,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product recruittrek --skill seo --action draft --goal "Draft COPPA-safe college recruiting guide for parents with cms.type=none"
 ```
 
-Read `../../skills/seo/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/seo/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

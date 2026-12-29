@@ -8,7 +8,7 @@ argument-hint: "[company website, e.g. \"https://www.acme.com\"]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-crm/SKILL.md](../../skills/ai-crm/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-crm/SKILL.md](../../../skills/ai-crm/SKILL.md)
 - **Portability Tier**: Tier 3 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-outbound`
 - **Gate-D Risk Class**: `mutate` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product strategy-with-mike --skill ai-crm --action draft --goal "Draft morning 3-item advisory pipeline brief and follow-up drafts"
 ```
 
-Read `../../skills/ai-crm/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-crm/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

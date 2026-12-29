@@ -8,7 +8,7 @@ argument-hint: "[what to edit, e.g. \"podcast with two cameras in ~/Downloads\" 
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-video-editor/SKILL.md](../../skills/ai-video-editor/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-video-editor/SKILL.md](../../../skills/ai-video-editor/SKILL.md)
 - **Portability Tier**: Tier 3 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-content`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product denver-ai-class --skill ai-video-editor --goal "Prepare multi-cam cut plan and review notes for Denver AI Class session recap"
 ```
 
-Read `../../skills/ai-video-editor/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-video-editor/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

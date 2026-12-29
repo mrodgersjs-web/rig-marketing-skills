@@ -8,7 +8,7 @@ argument-hint: "<post text> [design reference url/screenshot] [screenshot of rea
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/post-to-video/SKILL.md](../../skills/post-to-video/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/post-to-video/SKILL.md](../../../skills/post-to-video/SKILL.md)
 - **Portability Tier**: Tier 1 (`local-pipeline`)
 - **Default Specialist Bot**: `grokobot-social`
 - **Gate-D Risk Class**: `draft` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product rig-studios-chrome-extension --skill post-to-video --goal "Turn Aside MV3 companion launch post into a local 1080x1350 Tesseract motion video"
 ```
 
-Read `../../skills/post-to-video/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/post-to-video/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

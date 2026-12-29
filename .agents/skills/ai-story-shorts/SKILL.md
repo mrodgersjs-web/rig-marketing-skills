@@ -8,7 +8,7 @@ argument-hint: "<story, person or topic> [length] [reference video]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-story-shorts/SKILL.md](../../skills/ai-story-shorts/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-story-shorts/SKILL.md](../../../skills/ai-story-shorts/SKILL.md)
 - **Portability Tier**: Tier 2 (`local-pipeline`)
 - **Default Specialist Bot**: `grokobot-content`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product rungaroo --skill ai-story-shorts --goal "Draft a 35s animated word-puzzle origin short for Rungaroo with Loehr attribution"
 ```
 
-Read `../../skills/ai-story-shorts/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-story-shorts/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

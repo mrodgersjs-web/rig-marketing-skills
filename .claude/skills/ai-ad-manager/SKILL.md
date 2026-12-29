@@ -8,7 +8,7 @@ argument-hint: "[company website, e.g. \"https://www.acme.com\"]"
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-ad-manager/SKILL.md](../../skills/ai-ad-manager/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-ad-manager/SKILL.md](../../../skills/ai-ad-manager/SKILL.md)
 - **Portability Tier**: Tier 3 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `mutate` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-web-design --skill ai-ad-manager --action draft --goal "Review Meta and Google Ads spend against pipeline and draft negative keywords"
 ```
 
-Read `../../skills/ai-ad-manager/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-ad-manager/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

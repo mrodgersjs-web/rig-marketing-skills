@@ -8,7 +8,7 @@ argument-hint: "[the brand's domain and competitors, e.g. \"acme.com vs rival.co
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-search/SKILL.md](../../skills/ai-search/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-search/SKILL.md](../../../skills/ai-search/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-seo`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-oss-suite --skill ai-search --goal "Audit ChatGPT, Perplexity, and Claude citations for RIG proof-studio and rigforge"
 ```
 
-Read `../../skills/ai-search/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-search/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

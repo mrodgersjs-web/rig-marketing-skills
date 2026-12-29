@@ -57,6 +57,26 @@ ROUTING_META_REL = "grokobot-marketing/routing-metadata.json"
 ASIDE_ROUTINE_REL = "grokobot-marketing/ROUTINE.md"
 ASIDE_MANIFEST_REL = "grokobot-marketing/aside-manifest.json"
 
+TARGET_EXTRA_PREFIXES: dict[str, tuple[str, ...]] = {
+    "antigravity": (),
+    "aside": (),
+    "claude-code": (".claude/commands/",),
+    "agentsroom": (),
+    "codex": (".agents/skills/", ".codex/agents/", ".codex/commands/"),
+}
+
+TARGET_MANAGED_BLOCK_PATHS: dict[str, frozenset[str]] = {
+    "antigravity": frozenset(),
+    "aside": frozenset(),
+    "claude-code": frozenset(),
+    "agentsroom": frozenset(),
+    "codex": frozenset({".codex/AGENTS.md"}),
+}
+
+_OS_SYSTEM_ANCESTOR_DIRS: frozenset[Path] = frozenset(
+    {Path("/"), Path("/var"), Path("/tmp"), Path("/etc"), Path("/private")}
+)
+
 
 class InstallerError(Exception):
     """Raised on validation, path safety, or harness errors."""
@@ -81,12 +101,15 @@ def _sha256_file(path: Path) -> str:
     if path.is_symlink():
         raise InstallerError(f"Refusing to hash symlink: {path}")
     h = hashlib.sha256()
-    with path.open("rb") as fh:
-        while True:
-            chunk = fh.read(65536)
-            if not chunk:
-                break
-            h.update(chunk)
+    try:
+        with path.open("rb") as fh:
+            while True:
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                h.update(chunk)
+    except OSError as exc:
+        raise InstallerError(f"Failed hashing {path}: {exc}") from exc
     return h.hexdigest()
 
 
@@ -102,7 +125,7 @@ def _load_json_strict(path: Path) -> Any:
         raise InstallerError(f"Required JSON file missing: {path}")
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise InstallerError(f"Failed reading {path}: {exc}") from exc
 
     def _reject_constants(tok: str) -> Any:
@@ -121,10 +144,12 @@ def _dump_json_strict(obj: Any) -> str:
 def _validate_rel_path(rel: str) -> Path:
     if not isinstance(rel, str) or not rel or "\x00" in rel:
         raise InstallerError(f"Invalid relative path in ledger: {rel!r}")
+    if rel.startswith("/") or any(seg in ("", ".", "..") for seg in rel.split("/")):
+        raise InstallerError(f"Path traversal forbidden in ledger: {rel!r}")
     p = Path(rel)
-    if p.is_absolute():
-        raise InstallerError(f"Absolute path forbidden in ledger: {rel!r}")
-    if any(part in ("..", "") for part in p.parts):
+    if p.is_absolute() or not p.parts:
+        raise InstallerError(f"Absolute or empty path forbidden in ledger: {rel!r}")
+    if any(part in ("..", ".", "") for part in p.parts):
         raise InstallerError(f"Path traversal forbidden in ledger: {rel!r}")
     return p
 
@@ -145,6 +170,21 @@ def _assert_no_symlink_components(path: Path, stop_at: Path) -> None:
         cur = cur / part
         if os.path.islink(cur):
             raise InstallerError(f"Symlink component forbidden: {cur}")
+
+
+def _assert_safe_confined_path(path: Path, base_dir: Path, stop_at: Path) -> None:
+    """Assert path has no symlink components below stop_at/base_dir and resolves strictly under base_dir."""
+    _assert_no_symlink_components(path, stop_at)
+    _assert_no_symlink_components(path, base_dir)
+    if os.path.islink(path):
+        raise InstallerError(f"Symlink forbidden at path: {path}")
+    try:
+        resolved_base = base_dir.resolve()
+        resolved_path = path.resolve()
+    except OSError as exc:
+        raise InstallerError(f"Failed resolving path {path}: {exc}") from exc
+    if resolved_path == resolved_base or not resolved_path.is_relative_to(resolved_base):
+        raise InstallerError(f"Path escapes confinement root {base_dir}: {path}")
 
 
 def _scan_tree_for_symlinks(root: Path, label: str) -> list[str]:
@@ -169,7 +209,10 @@ def _scan_tree_for_symlinks(root: Path, label: str) -> list[str]:
 
 def _safe_mkdir(path: Path, stop_at: Path) -> None:
     _assert_no_symlink_components(path, stop_at)
-    path.mkdir(parents=True, exist_ok=True)
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise InstallerError(f"Failed creating directory {path}: {exc}") from exc
     if os.path.islink(path):
         raise InstallerError(f"Directory is a symlink: {path}")
 
@@ -179,9 +222,12 @@ def _safe_write_bytes(dst: Path, data: bytes, stop_at: Path, executable: bool = 
     _safe_mkdir(dst.parent, stop_at)
     if os.path.islink(dst):
         raise InstallerError(f"Refusing to overwrite symlink: {dst}")
-    dst.write_bytes(data)
-    if executable:
-        dst.chmod(0o755)
+    try:
+        dst.write_bytes(data)
+        if executable:
+            dst.chmod(0o755)
+    except OSError as exc:
+        raise InstallerError(f"Failed writing {dst}: {exc}") from exc
     return _sha256_bytes(data)
 
 
@@ -194,28 +240,46 @@ def _safe_copy_file(src: Path, dst: Path, stop_at: Path) -> str:
     _safe_mkdir(dst.parent, stop_at)
     if os.path.islink(dst):
         raise InstallerError(f"Refusing to overwrite symlink: {dst}")
-    data = src.read_bytes()
-    dst.write_bytes(data)
-    st_mode = os.lstat(src).st_mode & 0o777
-    os.chmod(dst, st_mode)
+    try:
+        data = src.read_bytes()
+        dst.write_bytes(data)
+        st_mode = os.lstat(src).st_mode & 0o777
+        os.chmod(dst, st_mode)
+    except OSError as exc:
+        raise InstallerError(f"Failed copying {src} -> {dst}: {exc}") from exc
     return _sha256_bytes(data)
 
 
 def _prune_empty_dirs(start_dir: Path, stop_at: Path) -> None:
     cur = start_dir
+    try:
+        resolved_stop = stop_at.resolve()
+    except OSError:
+        return
     while cur != stop_at:
         try:
             cur.relative_to(stop_at)
         except ValueError:
             break
+        try:
+            _assert_no_symlink_components(cur, stop_at)
+        except InstallerError:
+            break
         if os.path.islink(cur) or not cur.is_dir():
             break
         try:
+            if not cur.resolve().is_relative_to(resolved_stop):
+                break
             next(cur.iterdir())
             break  # non-empty
         except StopIteration:
-            cur.rmdir()
+            try:
+                cur.rmdir()
+            except OSError:
+                break
             cur = cur.parent
+        except OSError:
+            break
 
 
 def _load_repo_metadata(repo_root: Path) -> dict[str, Any]:
@@ -362,16 +426,23 @@ def _collect_source_skill_files(repo_root: Path, slugs: list[str]) -> list[tuple
     return collected
 
 
-def _verify_skill_md(skill_md: Path, expected_slug: str) -> list[str]:
+def _verify_skill_md(
+    skill_md: Path,
+    expected_slug: str,
+    base_dir: Path,
+    stop_at: Path,
+) -> list[str]:
     errors: list[str] = []
-    if os.path.islink(skill_md):
-        return [f"SKILL.md is a symlink: {skill_md}"]
+    try:
+        _assert_safe_confined_path(skill_md, base_dir, stop_at)
+    except InstallerError as exc:
+        return [str(exc)]
     if not skill_md.is_file():
         return [f"Missing SKILL.md for '{expected_slug}': {skill_md}"]
     try:
         text = skill_md.read_text(encoding="utf-8")
         fm = parse_frontmatter(text)
-    except (OSError, FrontmatterError) as exc:
+    except (OSError, UnicodeError, FrontmatterError) as exc:
         return [f"Invalid frontmatter in {skill_md}: {exc}"]
     name = fm.get("name")
     desc = fm.get("description")
@@ -460,18 +531,27 @@ def _remove_managed_block(existing: str) -> tuple[str, bool]:
     return cleaned, True
 
 
-def _verify_managed_block(agents_md: Path, entry: dict[str, Any]) -> list[str]:
+def _verify_managed_block(agents_md: Path, entry: dict[str, Any], home: Path) -> list[str]:
     errors: list[str] = []
-    if os.path.islink(agents_md):
-        return [f"AGENTS.md is a symlink: {agents_md}"]
+    try:
+        _assert_safe_confined_path(agents_md, home, home)
+    except InstallerError as exc:
+        return [str(exc)]
     if not agents_md.is_file():
         return [f"Missing managed AGENTS.md: {agents_md}"]
     try:
         text = agents_md.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         return [f"Failed reading {agents_md}: {exc}"]
     start_marker = entry.get("start_marker", MANAGED_START)
     end_marker = entry.get("end_marker", MANAGED_END)
+    expected_sha = entry.get("block_sha256")
+    if not isinstance(start_marker, str) or not start_marker:
+        return [f"{agents_md}: invalid managed block start_marker"]
+    if not isinstance(end_marker, str) or not end_marker:
+        return [f"{agents_md}: invalid managed block end_marker"]
+    if not isinstance(expected_sha, str) or not expected_sha:
+        return [f"{agents_md}: invalid managed block block_sha256"]
     sc = text.count(start_marker)
     ec = text.count(end_marker)
     if sc != 1 or ec != 1:
@@ -482,9 +562,9 @@ def _verify_managed_block(agents_md: Path, entry: dict[str, Any]) -> list[str]:
         return [f"{agents_md}: managed block END precedes START"]
     block = text[s_idx : e_idx + len(end_marker)]
     actual_sha = _sha256_bytes(block.encode("utf-8"))
-    if actual_sha != entry.get("block_sha256"):
+    if actual_sha != expected_sha:
         errors.append(
-            f"{agents_md}: managed block SHA-256 mismatch (expected {entry.get('block_sha256')}, got {actual_sha})"
+            f"{agents_md}: managed block SHA-256 mismatch (expected {expected_sha}, got {actual_sha})"
         )
     return errors
 
@@ -499,13 +579,25 @@ def _resolve_antigravity_dirs(home: Path) -> list[Path]:
 
 def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
     """Return (list_of_aside_skill_dirs, symlink_check_stop_boundary)."""
-    env_override = os.environ.get("ASIDE_SKILLS_DIR", "")
-    if env_override:
+    if "ASIDE_SKILLS_DIR" in os.environ:
+        env_override = os.environ["ASIDE_SKILLS_DIR"]
         _reject_nul(env_override, "ASIDE_SKILLS_DIR")
+        if not env_override.strip():
+            raise InstallerError("aside: ASIDE_SKILLS_DIR must not be empty or whitespace-only")
         override_path = Path(env_override)
         if os.path.islink(override_path):
             raise InstallerError(f"aside: ASIDE_SKILLS_DIR is a symlink: {override_path}")
-        return [override_path], override_path.parent
+        try:
+            override_path.relative_to(home)
+            stop_at = home
+        except ValueError:
+            stop_at = override_path.parent
+            if override_path.parent not in _OS_SYSTEM_ANCESTOR_DIRS and os.path.islink(override_path.parent):
+                raise InstallerError(
+                    f"aside: ASIDE_SKILLS_DIR parent directory is a symlink: {override_path.parent}"
+                )
+        _assert_no_symlink_components(override_path, stop_at)
+        return [override_path], stop_at
 
     aside_base = home / ".aside"
     users_dir = aside_base / "u"
@@ -538,45 +630,97 @@ def _resolve_aside_dirs(home: Path) -> tuple[list[Path], Path]:
     return [users_dir / "default" / "skills"], home
 
 
-def _cleanup_stale_ledger_files(install_root: Path, home: Path, new_files: set[str], new_extra: set[str]) -> None:
-    """Remove files owned by a previous install ledger that are not in the new install set."""
+def _plan_stale_ledger_cleanup(
+    install_root: Path,
+    home: Path,
+    stop_at: Path,
+    target: str,
+    new_files: set[str],
+    new_extra: set[str],
+) -> tuple[list[Path], list[Path]]:
+    """Validate all stale files from a previous ledger BEFORE mutating disk.
+
+    Raises InstallerError on any symlink component, path traversal, prefix escape,
+    or malformed ledger structure so external files can never be deleted.
+    """
+    if install_root.exists() or os.path.islink(install_root):
+        _assert_no_symlink_components(install_root, stop_at)
     ledger_path = install_root / LEDGER_FILENAME
-    if not ledger_path.is_file() or os.path.islink(ledger_path):
-        return
-    try:
-        old = _load_json_strict(ledger_path)
-    except InstallerError:
-        return
+    _assert_no_symlink_components(ledger_path, stop_at)
+    if os.path.islink(ledger_path):
+        raise InstallerError(f"{target}: refusing to read symlinked ledger: {ledger_path}")
+    if not ledger_path.is_file():
+        return [], []
+
+    old = _load_json_strict(ledger_path)
     if not isinstance(old, dict) or old.get("pack") != PACK_NAME:
-        return
+        raise InstallerError(f"{target}: existing ledger at {ledger_path} is invalid or foreign")
 
     old_files = old.get("files", {})
-    if isinstance(old_files, dict):
-        for rel in sorted(old_files):
-            if rel in new_files:
-                continue
-            try:
-                rel_p = _validate_rel_path(rel)
-            except InstallerError:
-                continue
-            target_f = install_root / rel_p
-            if not os.path.islink(target_f) and target_f.is_file():
-                target_f.unlink()
-                _prune_empty_dirs(target_f.parent, install_root)
+    if not isinstance(old_files, dict):
+        raise InstallerError(f"{target}: existing ledger files field must be an object")
+
+    stale_files: list[Path] = []
+    for rel in sorted(old_files.keys(), key=str):
+        if not isinstance(rel, str):
+            raise InstallerError(f"{target}: invalid non-string file path in ledger: {rel!r}")
+        if rel in new_files:
+            continue
+        rel_p = _validate_rel_path(rel)
+        target_f = install_root / rel_p
+        _assert_safe_confined_path(target_f, install_root, stop_at)
+        if target_f.is_file():
+            stale_files.append(target_f)
 
     old_extra = old.get("extra_files", {})
-    if isinstance(old_extra, dict):
-        for rel in sorted(old_extra):
-            if rel in new_extra:
-                continue
+    if not isinstance(old_extra, dict):
+        raise InstallerError(f"{target}: existing ledger extra_files field must be an object")
+
+    allowed_prefixes = TARGET_EXTRA_PREFIXES[target]
+    stale_extra: list[Path] = []
+    for rel in sorted(old_extra.keys(), key=str):
+        if not isinstance(rel, str):
+            raise InstallerError(f"{target}: invalid non-string extra_file path in ledger: {rel!r}")
+        if rel in new_extra:
+            continue
+        rel_p = _validate_rel_path(rel)
+        if not allowed_prefixes or not any(rel.startswith(pfx) for pfx in allowed_prefixes):
+            raise InstallerError(
+                f"{target}: stale extra_file outside allowed prefixes {allowed_prefixes}: {rel!r}"
+            )
+        target_f = home / rel_p
+        _assert_safe_confined_path(target_f, home, home)
+        if target_f.is_file():
+            stale_extra.append(target_f)
+
+    return stale_files, stale_extra
+
+
+def _execute_stale_ledger_cleanup(
+    stale_files: list[Path],
+    stale_extra: list[Path],
+    install_root: Path,
+    home: Path,
+) -> None:
+    for target_f in stale_files:
+        if os.path.islink(target_f):
+            raise InstallerError(f"Refusing to unlink symlink during stale cleanup: {target_f}")
+        if target_f.is_file():
             try:
-                rel_p = _validate_rel_path(rel)
-            except InstallerError:
-                continue
-            target_f = home / rel_p
-            if not os.path.islink(target_f) and target_f.is_file():
                 target_f.unlink()
-                _prune_empty_dirs(target_f.parent, home)
+            except OSError as exc:
+                raise InstallerError(f"Failed removing stale file {target_f}: {exc}") from exc
+            _prune_empty_dirs(target_f.parent, install_root)
+
+    for target_f in stale_extra:
+        if os.path.islink(target_f):
+            raise InstallerError(f"Refusing to unlink symlink during stale cleanup: {target_f}")
+        if target_f.is_file():
+            try:
+                target_f.unlink()
+            except OSError as exc:
+                raise InstallerError(f"Failed removing stale extra file {target_f}: {exc}") from exc
+            _prune_empty_dirs(target_f.parent, home)
 
 
 def _install_skill_tree(
@@ -669,10 +813,17 @@ def _apply_or_dry_run_target(
 
     if target == "antigravity":
         dirs = _resolve_antigravity_dirs(home)
+        planned_slugs = _expected_skills_for_mode(meta, mode)
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
         for d in dirs:
+            stale_files, stale_extra = (
+                _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
+                if not dry_run
+                else ([], [])
+            )
             slugs, files_map = _install_skill_tree(repo_root, meta, d, home, mode, dry_run)
             if not dry_run:
-                _cleanup_stale_ledger_files(d, home, set(files_map), set())
+                _execute_stale_ledger_cleanup(stale_files, stale_extra, d, home)
                 _write_ledger(d, home, "antigravity", mode, repo_root, slugs, files_map, {}, [])
             result["install_roots"].append(str(d))
             result["file_count"] += len(files_map)
@@ -687,6 +838,12 @@ def _apply_or_dry_run_target(
         if not manifest_src.is_file() or os.path.islink(manifest_src):
             raise InstallerError(f"Missing or symlinked Aside manifest.json: {manifest_src}")
 
+        planned_slugs = _expected_skills_for_mode(meta, mode)
+        planned_files = (
+            {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)}
+            | {ROUTING_META_REL, ASIDE_ROUTINE_REL, ASIDE_MANIFEST_REL}
+        )
+
         for d in dirs:
             _assert_no_symlink_components(d, stop_at)
             if d.exists():
@@ -694,6 +851,11 @@ def _apply_or_dry_run_target(
                 if symlinks:
                     raise InstallerError("; ".join(symlinks))
 
+            stale_files, stale_extra = (
+                _plan_stale_ledger_cleanup(d, home, stop_at, "aside", planned_files, set())
+                if not dry_run
+                else ([], [])
+            )
             slugs, files_map = _install_skill_tree(repo_root, meta, d, stop_at, mode, dry_run)
             if dry_run:
                 files_map[ASIDE_ROUTINE_REL] = _sha256_file(routine_src)
@@ -705,7 +867,7 @@ def _apply_or_dry_run_target(
                 files_map[ASIDE_MANIFEST_REL] = _safe_copy_file(
                     manifest_src, d / _validate_rel_path(ASIDE_MANIFEST_REL), stop_at
                 )
-                _cleanup_stale_ledger_files(d, home, set(files_map), set())
+                _execute_stale_ledger_cleanup(stale_files, stale_extra, d, home)
                 _write_ledger(d, stop_at, "aside", mode, repo_root, slugs, files_map, {}, [])
                 # Post-copy zero-symlink verification
                 post_symlinks = _scan_tree_for_symlinks(d, "aside")
@@ -722,6 +884,15 @@ def _apply_or_dry_run_target(
         if not cmd_files:
             raise InstallerError(f"No Claude Code commands found under {cmds_src_dir}")
 
+        planned_slugs = _expected_skills_for_mode(meta, mode)
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
+        planned_extra = {f".claude/commands/{p.name}" for p in cmd_files}
+        stale_files, stale_extra = (
+            _plan_stale_ledger_cleanup(skills_dir, home, home, "claude-code", planned_files, planned_extra)
+            if not dry_run
+            else ([], [])
+        )
+
         slugs, files_map = _install_skill_tree(repo_root, meta, skills_dir, home, mode, dry_run)
         extra_files: dict[str, str] = {}
         for src in cmd_files:
@@ -731,7 +902,7 @@ def _apply_or_dry_run_target(
             else:
                 extra_files[rel_home] = _safe_copy_file(src, home / rel_home, home)
         if not dry_run:
-            _cleanup_stale_ledger_files(skills_dir, home, set(files_map), set(extra_files))
+            _execute_stale_ledger_cleanup(stale_files, stale_extra, skills_dir, home)
             _write_ledger(skills_dir, home, "claude-code", mode, repo_root, slugs, files_map, extra_files, [])
         result["install_roots"].append(str(skills_dir))
         result["file_count"] = len(files_map)
@@ -751,8 +922,11 @@ def _apply_or_dry_run_target(
         files_map = {"rig-marketing-skills.json": _sha256_bytes(hydrated_bytes)}
         skills_in_lib = sorted(s["slug"] for s in lib_data.get("skills", []))
         if not dry_run:
+            stale_files, stale_extra = _plan_stale_ledger_cleanup(
+                lib_dir, home, home, "agentsroom", set(files_map), set()
+            )
             _safe_write_bytes(lib_dir / "rig-marketing-skills.json", hydrated_bytes, home)
-            _cleanup_stale_ledger_files(lib_dir, home, set(files_map), set())
+            _execute_stale_ledger_cleanup(stale_files, stale_extra, lib_dir, home)
             _write_ledger(lib_dir, home, "agentsroom", mode, repo_root, skills_in_lib, files_map, {}, [])
         result["install_roots"].append(str(lib_dir))
         result["file_count"] = len(files_map)
@@ -770,12 +944,57 @@ def _apply_or_dry_run_target(
         for tf in toml_files:
             try:
                 tomllib.loads(tf.read_text(encoding="utf-8"))
-            except (OSError, tomllib.TOMLDecodeError) as exc:
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
                 raise InstallerError(f"Invalid TOML in {tf}: {exc}") from exc
 
         cmd_files = sorted(p for p in cmds_src_dir.glob("*.md") if p.is_file())
         if not cmd_files:
             raise InstallerError(f"No slash commands found under {cmds_src_dir}")
+
+        # Validate AGENTS.md & stale ledger BEFORE mutating disk
+        agents_md_path = home / ".codex" / "AGENTS.md"
+        _assert_safe_confined_path(agents_md_path, home, home)
+        if agents_md_path.is_file():
+            try:
+                existing_text: str | None = agents_md_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise InstallerError(f"Failed reading {agents_md_path}: {exc}") from exc
+        else:
+            existing_text = None
+        block = _build_codex_managed_block(repo_root, mode)
+        new_agents_text, created_now = _upsert_managed_block(existing_text, block)
+
+        planned_slugs = _expected_skills_for_mode(meta, mode)
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
+        planned_extra = (
+            {f".agents/skills/{rel}" for rel in planned_files}
+            | {f".codex/agents/{tf.name}" for tf in toml_files}
+            | {f".codex/commands/{cf.name}" for cf in cmd_files}
+        )
+        stale_files, stale_extra = (
+            _plan_stale_ledger_cleanup(codex_skills_dir, home, home, "codex", planned_files, planned_extra)
+            if not dry_run
+            else ([], [])
+        )
+
+        # Preserve original created_file flag across repeated --apply runs
+        created_file = created_now
+        prev_ledger_path = codex_skills_dir / LEDGER_FILENAME
+        if prev_ledger_path.is_file() and not os.path.islink(prev_ledger_path):
+            try:
+                prev_ledger = _load_json_strict(prev_ledger_path)
+                if isinstance(prev_ledger, dict):
+                    prev_mblocks = prev_ledger.get("managed_blocks", [])
+                    if isinstance(prev_mblocks, list):
+                        for mb in prev_mblocks:
+                            if (
+                                isinstance(mb, dict)
+                                and mb.get("path") == ".codex/AGENTS.md"
+                                and isinstance(mb.get("created_file"), bool)
+                            ):
+                                created_file = mb["created_file"]
+            except InstallerError:
+                pass
 
         # Primary ~/.codex/skills
         slugs, files_map = _install_skill_tree(repo_root, meta, codex_skills_dir, home, mode, dry_run)
@@ -798,26 +1017,6 @@ def _apply_or_dry_run_target(
             else:
                 extra_files[rel_home] = _safe_copy_file(cf, home / rel_home, home)
 
-        # Managed block in ~/.codex/AGENTS.md
-        agents_md_path = home / ".codex" / "AGENTS.md"
-        if os.path.islink(agents_md_path):
-            raise InstallerError(f"Refusing to edit symlinked AGENTS.md: {agents_md_path}")
-        existing_text = agents_md_path.read_text(encoding="utf-8") if agents_md_path.is_file() else None
-        block = _build_codex_managed_block(repo_root, mode)
-        new_agents_text, created_now = _upsert_managed_block(existing_text, block)
-
-        # Preserve original created_file flag across repeated --apply runs
-        created_file = created_now
-        prev_ledger_path = codex_skills_dir / LEDGER_FILENAME
-        if prev_ledger_path.is_file() and not os.path.islink(prev_ledger_path):
-            try:
-                prev_ledger = _load_json_strict(prev_ledger_path)
-                for mb in prev_ledger.get("managed_blocks", []):
-                    if mb.get("path") == ".codex/AGENTS.md" and isinstance(mb.get("created_file"), bool):
-                        created_file = mb["created_file"]
-            except InstallerError:
-                pass
-
         managed_blocks = [
             {
                 "path": ".codex/AGENTS.md",
@@ -830,7 +1029,7 @@ def _apply_or_dry_run_target(
 
         if not dry_run:
             _safe_write_bytes(agents_md_path, new_agents_text.encode("utf-8"), home)
-            _cleanup_stale_ledger_files(codex_skills_dir, home, set(files_map), set(extra_files))
+            _execute_stale_ledger_cleanup(stale_files, stale_extra, codex_skills_dir, home)
             _write_ledger(
                 codex_skills_dir,
                 home,
@@ -854,15 +1053,22 @@ def _apply_or_dry_run_target(
 def _verify_ledger_common(
     install_root: Path,
     home: Path,
+    stop_at: Path,
     expected_target: str,
     explicit_mode: str | None,
     meta: dict[str, Any],
     verify_skills: bool = True,
 ) -> tuple[dict[str, Any] | None, list[str]]:
     errors: list[str] = []
+    try:
+        _assert_no_symlink_components(install_root, stop_at)
+    except InstallerError as exc:
+        return None, [f"{expected_target}: {exc}"]
     ledger_path = install_root / LEDGER_FILENAME
-    if os.path.islink(ledger_path):
-        return None, [f"{expected_target}: ledger is a symlink: {ledger_path}"]
+    try:
+        _assert_safe_confined_path(ledger_path, install_root, stop_at)
+    except InstallerError as exc:
+        return None, [f"{expected_target}: {exc}"]
     if not ledger_path.is_file():
         return None, [f"{expected_target}: missing install ledger {ledger_path}"]
     try:
@@ -889,79 +1095,150 @@ def _verify_ledger_common(
     if not isinstance(gate_d, dict) or gate_d.get("send_executed") is not False:
         errors.append(f"{expected_target}: ledger gate_d.send_executed must be false")
 
-    # Verify files checksums
+    # Verify files checksums with full intermediate symlink + confinement enforcement
     files_map = ledger.get("files")
     if not isinstance(files_map, dict) or not files_map:
         errors.append(f"{expected_target}: ledger files map missing or empty")
     else:
-        for rel, expected_sha in sorted(files_map.items()):
+        for rel, expected_sha in sorted(files_map.items(), key=lambda kv: str(kv[0])):
+            if not isinstance(rel, str) or not isinstance(expected_sha, str):
+                errors.append(f"{expected_target}: ledger files entry must map str -> str: {rel!r}")
+                continue
             try:
                 rel_p = _validate_rel_path(rel)
             except InstallerError as exc:
                 errors.append(f"{expected_target}: {exc}")
                 continue
             fpath = install_root / rel_p
-            if os.path.islink(fpath):
-                errors.append(f"{expected_target}: installed file is a symlink: {fpath}")
+            try:
+                _assert_safe_confined_path(fpath, install_root, stop_at)
+            except InstallerError as exc:
+                errors.append(f"{expected_target}: {exc}")
                 continue
             if not fpath.is_file():
                 errors.append(f"{expected_target}: missing installed file: {fpath}")
                 continue
-            actual_sha = _sha256_file(fpath)
+            try:
+                actual_sha = _sha256_file(fpath)
+            except InstallerError as exc:
+                errors.append(f"{expected_target}: {exc}")
+                continue
             if actual_sha != expected_sha:
                 errors.append(
                     f"{expected_target}: SHA-256 mismatch for {rel} (expected {expected_sha}, got {actual_sha})"
                 )
 
-    # Verify extra_files checksums
-    extra_map = ledger.get("extra_files", {})
+    # Verify extra_files checksums with target-owned prefix + symlink + confinement enforcement
+    extra_map = ledger.get("extra_files", {}) if "extra_files" in ledger else {}
     if not isinstance(extra_map, dict):
         errors.append(f"{expected_target}: ledger extra_files must be an object")
     else:
-        for rel, expected_sha in sorted(extra_map.items()):
+        allowed_prefixes = TARGET_EXTRA_PREFIXES.get(expected_target, ())
+        if extra_map and not allowed_prefixes:
+            errors.append(f"{expected_target}: extra_files not permitted for target '{expected_target}'")
+        for rel, expected_sha in sorted(extra_map.items(), key=lambda kv: str(kv[0])):
+            if not isinstance(rel, str) or not isinstance(expected_sha, str):
+                errors.append(f"{expected_target}: ledger extra_files entry must map str -> str: {rel!r}")
+                continue
             try:
                 rel_p = _validate_rel_path(rel)
             except InstallerError as exc:
                 errors.append(f"{expected_target}: {exc}")
                 continue
+            if not allowed_prefixes:
+                continue
+            if not any(rel.startswith(pfx) for pfx in allowed_prefixes):
+                errors.append(
+                    f"{expected_target}: extra_file path outside allowed prefixes {allowed_prefixes}: {rel!r}"
+                )
+                continue
             fpath = home / rel_p
-            if os.path.islink(fpath):
-                errors.append(f"{expected_target}: installed extra file is a symlink: {fpath}")
+            try:
+                _assert_safe_confined_path(fpath, home, home)
+            except InstallerError as exc:
+                errors.append(f"{expected_target}: {exc}")
                 continue
             if not fpath.is_file():
                 errors.append(f"{expected_target}: missing installed extra file: {fpath}")
                 continue
-            actual_sha = _sha256_file(fpath)
+            try:
+                actual_sha = _sha256_file(fpath)
+            except InstallerError as exc:
+                errors.append(f"{expected_target}: {exc}")
+                continue
             if actual_sha != expected_sha:
                 errors.append(
                     f"{expected_target}: SHA-256 mismatch for extra file {rel} (expected {expected_sha}, got {actual_sha})"
                 )
 
+    # Verify managed_blocks structure & target ownership
+    mblocks = ledger.get("managed_blocks", []) if "managed_blocks" in ledger else []
+    allowed_mb = TARGET_MANAGED_BLOCK_PATHS.get(expected_target, frozenset())
+    if not isinstance(mblocks, list):
+        errors.append(f"{expected_target}: ledger managed_blocks must be a list")
+    else:
+        if mblocks and not allowed_mb:
+            errors.append(f"{expected_target}: managed_blocks not permitted for target '{expected_target}'")
+        for mb in mblocks:
+            if not isinstance(mb, dict):
+                errors.append(f"{expected_target}: managed_blocks entry must be an object")
+                continue
+            mb_rel = mb.get("path")
+            if not isinstance(mb_rel, str):
+                errors.append(f"{expected_target}: managed_blocks entry path must be a string")
+                continue
+            if allowed_mb and mb_rel not in allowed_mb:
+                errors.append(
+                    f"{expected_target}: managed_blocks path not permitted for target '{expected_target}': {mb_rel!r}"
+                )
+            if not isinstance(mb.get("created_file"), bool):
+                errors.append(f"{expected_target}: managed_blocks created_file must be a boolean")
+
     # Verify expected skills and SKILL.md frontmatter
     if verify_skills and ledger_mode in MODE_CHOICES:
         expected_skills = _expected_skills_for_mode(meta, ledger_mode)
         recorded_skills = ledger.get("skills")
-        if recorded_skills != expected_skills:
+        if (
+            not isinstance(recorded_skills, list)
+            or not all(isinstance(s, str) for s in recorded_skills)
+            or recorded_skills != expected_skills
+        ):
             errors.append(
                 f"{expected_target}: recorded skills count/set mismatch for mode '{ledger_mode}' "
                 f"(expected {len(expected_skills)}, got {len(recorded_skills) if isinstance(recorded_skills, list) else 'invalid'})"
             )
         for slug in expected_skills:
-            errors.extend(_verify_skill_md(install_root / slug / "SKILL.md", slug))
+            errors.extend(_verify_skill_md(install_root / slug / "SKILL.md", slug, install_root, stop_at))
         # Verify routing-metadata.json
         rm_path = install_root / _validate_rel_path(ROUTING_META_REL)
-        if not rm_path.is_file() or os.path.islink(rm_path):
-            errors.append(f"{expected_target}: missing or symlinked routing-metadata.json at {rm_path}")
+        try:
+            _assert_safe_confined_path(rm_path, install_root, stop_at)
+        except InstallerError as exc:
+            errors.append(f"{expected_target}: {exc}")
         else:
-            try:
-                rm_data = _load_json_strict(rm_path)
-                counts = rm_data.get("counts", {})
-                if counts.get("skills") != 25 or counts.get("products") != 14 or counts.get("bots") != 7:
-                    errors.append(f"{expected_target}: routing-metadata.json counts mismatch: {counts}")
-                if rm_data.get("gate_d", {}).get("send_executed") is not False:
-                    errors.append(f"{expected_target}: routing-metadata.json gate_d.send_executed must be false")
-            except InstallerError as exc:
-                errors.append(f"{expected_target}: invalid routing-metadata.json: {exc}")
+            if not rm_path.is_file():
+                errors.append(f"{expected_target}: missing routing-metadata.json at {rm_path}")
+            else:
+                try:
+                    rm_data = _load_json_strict(rm_path)
+                    if not isinstance(rm_data, dict):
+                        errors.append(f"{expected_target}: routing-metadata.json root must be an object")
+                    else:
+                        counts = rm_data.get("counts")
+                        if (
+                            not isinstance(counts, dict)
+                            or counts.get("skills") != 25
+                            or counts.get("products") != 14
+                            or counts.get("bots") != 7
+                        ):
+                            errors.append(f"{expected_target}: routing-metadata.json counts mismatch: {counts}")
+                        rm_gd = rm_data.get("gate_d")
+                        if not isinstance(rm_gd, dict) or rm_gd.get("send_executed") is not False:
+                            errors.append(
+                                f"{expected_target}: routing-metadata.json gate_d.send_executed must be false"
+                            )
+                except InstallerError as exc:
+                    errors.append(f"{expected_target}: invalid routing-metadata.json: {exc}")
 
     return ledger, errors
 
@@ -979,7 +1256,7 @@ def _verify_target(
     if target == "antigravity":
         for d in _resolve_antigravity_dirs(home):
             verified_roots.append(str(d))
-            ledger, errs = _verify_ledger_common(d, home, "antigravity", explicit_mode, meta, verify_skills=True)
+            ledger, errs = _verify_ledger_common(d, home, home, "antigravity", explicit_mode, meta, verify_skills=True)
             if ledger and detected_mode is None:
                 detected_mode = ledger.get("mode")
             errors.extend(errs)
@@ -1004,76 +1281,111 @@ def _verify_target(
             except InstallerError as exc:
                 errors.append(f"aside: {exc}")
             errors.extend(_scan_tree_for_symlinks(d, "aside"))
-            ledger, errs = _verify_ledger_common(d, home, "aside", explicit_mode, meta, verify_skills=True)
+            ledger, errs = _verify_ledger_common(d, home, stop_at, "aside", explicit_mode, meta, verify_skills=True)
             if ledger and detected_mode is None:
                 detected_mode = ledger.get("mode")
             errors.extend(errs)
             # Also verify installed ROUTINE.md frontmatter & manifest.json
             routine_p = d / _validate_rel_path(ASIDE_ROUTINE_REL)
-            if routine_p.is_file() and not os.path.islink(routine_p):
-                try:
-                    rfm = parse_frontmatter(routine_p.read_text(encoding="utf-8"))
-                    if rfm.get("name") != "rig-marketing-routine":
-                        errors.append(f"aside: ROUTINE.md unexpected name {rfm.get('name')!r}")
-                except (OSError, FrontmatterError) as exc:
-                    errors.append(f"aside: invalid ROUTINE.md frontmatter: {exc}")
+            try:
+                _assert_safe_confined_path(routine_p, d, stop_at)
+            except InstallerError as exc:
+                errors.append(f"aside: {exc}")
             else:
-                errors.append(f"aside: missing ROUTINE.md at {routine_p}")
+                if routine_p.is_file():
+                    try:
+                        rfm = parse_frontmatter(routine_p.read_text(encoding="utf-8"))
+                        if rfm.get("name") != "rig-marketing-routine":
+                            errors.append(f"aside: ROUTINE.md unexpected name {rfm.get('name')!r}")
+                    except (OSError, UnicodeError, FrontmatterError) as exc:
+                        errors.append(f"aside: invalid ROUTINE.md frontmatter: {exc}")
+                else:
+                    errors.append(f"aside: missing ROUTINE.md at {routine_p}")
             manifest_p = d / _validate_rel_path(ASIDE_MANIFEST_REL)
-            if manifest_p.is_file() and not os.path.islink(manifest_p):
-                try:
-                    mdata = _load_json_strict(manifest_p)
-                    if mdata.get("symlinks_allowed") is not False:
-                        errors.append("aside: aside-manifest.json symlinks_allowed must be false")
-                except InstallerError as exc:
-                    errors.append(f"aside: invalid aside-manifest.json: {exc}")
+            try:
+                _assert_safe_confined_path(manifest_p, d, stop_at)
+            except InstallerError as exc:
+                errors.append(f"aside: {exc}")
             else:
-                errors.append(f"aside: missing aside-manifest.json at {manifest_p}")
+                if manifest_p.is_file():
+                    try:
+                        mdata = _load_json_strict(manifest_p)
+                        if not isinstance(mdata, dict) or mdata.get("symlinks_allowed") is not False:
+                            errors.append("aside: aside-manifest.json symlinks_allowed must be false")
+                    except InstallerError as exc:
+                        errors.append(f"aside: invalid aside-manifest.json: {exc}")
+                else:
+                    errors.append(f"aside: missing aside-manifest.json at {manifest_p}")
 
     elif target == "claude-code":
         skills_dir = home / ".claude" / "skills"
         verified_roots.append(str(skills_dir))
-        ledger, errs = _verify_ledger_common(skills_dir, home, "claude-code", explicit_mode, meta, verify_skills=True)
+        ledger, errs = _verify_ledger_common(
+            skills_dir, home, home, "claude-code", explicit_mode, meta, verify_skills=True
+        )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
         errors.extend(errs)
         if ledger:
-            cmd_entries = [k for k in ledger.get("extra_files", {}) if k.startswith(".claude/commands/")]
-            if not cmd_entries:
-                errors.append("claude-code: no slash commands recorded in ledger extra_files")
+            extra_files = ledger.get("extra_files")
+            if isinstance(extra_files, dict):
+                cmd_entries = [
+                    k for k in extra_files if isinstance(k, str) and k.startswith(".claude/commands/")
+                ]
+                if not cmd_entries:
+                    errors.append("claude-code: no slash commands recorded in ledger extra_files")
 
     elif target == "agentsroom":
         lib_dir = home / ".agentsroom" / "libraries"
         verified_roots.append(str(lib_dir))
-        ledger, errs = _verify_ledger_common(lib_dir, home, "agentsroom", explicit_mode, meta, verify_skills=False)
+        ledger, errs = _verify_ledger_common(
+            lib_dir, home, home, "agentsroom", explicit_mode, meta, verify_skills=False
+        )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
         errors.extend(errs)
         lib_file = lib_dir / "rig-marketing-skills.json"
-        if lib_file.is_file() and not os.path.islink(lib_file):
-            try:
-                ldata = _load_json_strict(lib_file)
-                if ldata.get("skill_count") != 25 or len(ldata.get("skills", [])) != 25:
-                    errors.append("agentsroom: library must contain 25 skills")
-                if ldata.get("bot_count") != 7 or len(ldata.get("bots", [])) != 7:
-                    errors.append("agentsroom: library must contain 7 bots")
-                if ldata.get("product_count") != 14 or len(ldata.get("products", [])) != 14:
-                    errors.append("agentsroom: library must contain 14 products")
-                if ldata.get("vertical_count") != 16 or ldata.get("package_count") != 48:
-                    errors.append("agentsroom: library must contain 16 verticals / 48 packages")
-                gd = ldata.get("gate_d", {})
-                if gd.get("send_executed_default") is not False or gd.get("allow_bypass") is not False:
-                    errors.append("agentsroom: invalid gate_d policy in library JSON")
-            except InstallerError as exc:
-                errors.append(f"agentsroom: invalid library JSON: {exc}")
+        try:
+            _assert_safe_confined_path(lib_file, lib_dir, home)
+        except InstallerError as exc:
+            errors.append(f"agentsroom: {exc}")
         else:
-            errors.append(f"agentsroom: missing library JSON at {lib_file}")
+            if lib_file.is_file():
+                try:
+                    ldata = _load_json_strict(lib_file)
+                    if not isinstance(ldata, dict):
+                        errors.append("agentsroom: library JSON root must be an object")
+                    else:
+                        lskills = ldata.get("skills")
+                        lbots = ldata.get("bots")
+                        lprods = ldata.get("products")
+                        if ldata.get("skill_count") != 25 or not isinstance(lskills, list) or len(lskills) != 25:
+                            errors.append("agentsroom: library must contain 25 skills")
+                        if ldata.get("bot_count") != 7 or not isinstance(lbots, list) or len(lbots) != 7:
+                            errors.append("agentsroom: library must contain 7 bots")
+                        if ldata.get("product_count") != 14 or not isinstance(lprods, list) or len(lprods) != 14:
+                            errors.append("agentsroom: library must contain 14 products")
+                        if ldata.get("vertical_count") != 16 or ldata.get("package_count") != 48:
+                            errors.append("agentsroom: library must contain 16 verticals / 48 packages")
+                        gd = ldata.get("gate_d")
+                        if (
+                            not isinstance(gd, dict)
+                            or gd.get("send_executed_default") is not False
+                            or gd.get("allow_bypass") is not False
+                        ):
+                            errors.append("agentsroom: invalid gate_d policy in library JSON")
+                except InstallerError as exc:
+                    errors.append(f"agentsroom: invalid library JSON: {exc}")
+            else:
+                errors.append(f"agentsroom: missing library JSON at {lib_file}")
 
     elif target == "codex":
         skills_dir = home / ".codex" / "skills"
         agents_skills_dir = home / ".agents" / "skills"
         verified_roots.extend([str(skills_dir), str(agents_skills_dir)])
-        ledger, errs = _verify_ledger_common(skills_dir, home, "codex", explicit_mode, meta, verify_skills=True)
+        ledger, errs = _verify_ledger_common(
+            skills_dir, home, home, "codex", explicit_mode, meta, verify_skills=True
+        )
         if ledger and detected_mode is None:
             detected_mode = ledger.get("mode")
         errors.extend(errs)
@@ -1081,34 +1393,71 @@ def _verify_target(
             lmode = ledger.get("mode")
             if lmode in MODE_CHOICES:
                 for slug in _expected_skills_for_mode(meta, lmode):
-                    errors.extend(_verify_skill_md(agents_skills_dir / slug / "SKILL.md", slug))
-            # Verify all 7 installed Codex TOMLs
-            toml_entries = sorted(
-                k for k in ledger.get("extra_files", {}) if k.startswith(".codex/agents/") and k.endswith(".toml")
-            )
-            if len(toml_entries) != 7:
-                errors.append(f"codex: expected 7 agent TOMLs in ledger, found {len(toml_entries)}")
-            for rel in toml_entries:
-                tpath = home / rel
-                if tpath.is_file() and not os.path.islink(tpath):
+                    errors.extend(
+                        _verify_skill_md(agents_skills_dir / slug / "SKILL.md", slug, agents_skills_dir, home)
+                    )
+            extra_files = ledger.get("extra_files")
+            if isinstance(extra_files, dict):
+                # Verify all 7 installed Codex TOMLs with strict path & symlink confinement
+                agents_dir = home / ".codex" / "agents"
+                toml_entries = sorted(
+                    k
+                    for k in extra_files
+                    if isinstance(k, str) and k.startswith(".codex/agents/") and k.endswith(".toml")
+                )
+                if len(toml_entries) != 7:
+                    errors.append(f"codex: expected 7 agent TOMLs in ledger, found {len(toml_entries)}")
+                for rel in toml_entries:
                     try:
-                        tdata = tomllib.loads(tpath.read_text(encoding="utf-8"))
-                        if tdata.get("gate_d", {}).get("send_executed") is not False:
-                            errors.append(f"codex: {rel} gate_d.send_executed must be false")
-                    except (OSError, tomllib.TOMLDecodeError) as exc:
-                        errors.append(f"codex: invalid TOML {rel}: {exc}")
+                        rel_p = _validate_rel_path(rel)
+                    except InstallerError:
+                        # Already reported by _verify_ledger_common; NEVER open escaped path
+                        continue
+                    tpath = home / rel_p
+                    try:
+                        _assert_safe_confined_path(tpath, agents_dir, home)
+                    except InstallerError as exc:
+                        errors.append(f"codex: {exc}")
+                        continue
+                    if tpath.is_file():
+                        try:
+                            tdata = tomllib.loads(tpath.read_text(encoding="utf-8"))
+                            if not isinstance(tdata, dict):
+                                errors.append(f"codex: {rel} TOML root must be a table")
+                            else:
+                                tgd = tdata.get("gate_d")
+                                if not isinstance(tgd, dict) or tgd.get("send_executed") is not False:
+                                    errors.append(f"codex: {rel} gate_d.send_executed must be false")
+                        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
+                            errors.append(f"codex: invalid TOML {rel}: {exc}")
+
+                # Verify .codex/commands/ parity with claude-code
+                cmd_entries = [
+                    k
+                    for k in extra_files
+                    if isinstance(k, str) and k.startswith(".codex/commands/") and k.endswith(".md")
+                ]
+                if not cmd_entries:
+                    errors.append("codex: no slash commands recorded in ledger extra_files")
+
             # Verify managed block in ~/.codex/AGENTS.md
-            mblocks = ledger.get("managed_blocks", [])
-            if not mblocks:
-                errors.append("codex: missing managed_blocks entry for .codex/AGENTS.md")
-            for mb in mblocks:
-                mb_rel = mb.get("path", "")
-                try:
-                    mb_p = home / _validate_rel_path(mb_rel)
-                except InstallerError as exc:
-                    errors.append(f"codex: {exc}")
-                    continue
-                errors.extend(_verify_managed_block(mb_p, mb))
+            mblocks = ledger.get("managed_blocks")
+            if isinstance(mblocks, list):
+                if not mblocks:
+                    errors.append("codex: missing managed_blocks entry for .codex/AGENTS.md")
+                for mb in mblocks:
+                    if not isinstance(mb, dict):
+                        continue
+                    mb_rel = mb.get("path")
+                    if not isinstance(mb_rel, str) or mb_rel not in TARGET_MANAGED_BLOCK_PATHS["codex"]:
+                        continue
+                    try:
+                        mb_p = home / _validate_rel_path(mb_rel)
+                        _assert_safe_confined_path(mb_p, home, home)
+                    except InstallerError as exc:
+                        errors.append(f"codex: {exc}")
+                        continue
+                    errors.extend(_verify_managed_block(mb_p, mb, home))
 
     return {
         "target": target,
@@ -1121,78 +1470,170 @@ def _verify_target(
     }
 
 
-def _uninstall_from_root(install_root: Path, home: Path, stop_at: Path) -> tuple[int, bool, list[str]]:
+def _uninstall_from_root(
+    install_root: Path,
+    home: Path,
+    stop_at: Path,
+    target: str,
+) -> tuple[int, bool, list[str]]:
+    try:
+        _assert_no_symlink_components(install_root, stop_at)
+    except InstallerError as exc:
+        return 0, False, [f"{target}: {exc}"]
+
     ledger_path = install_root / LEDGER_FILENAME
-    if os.path.islink(ledger_path):
-        return 0, False, [f"Refusing to read symlinked ledger: {ledger_path}"]
+    try:
+        _assert_safe_confined_path(ledger_path, install_root, stop_at)
+    except InstallerError as exc:
+        return 0, False, [f"{target}: {exc}"]
     if not ledger_path.is_file():
         return 0, True, []
 
-    ledger = _load_json_strict(ledger_path)
+    try:
+        ledger = _load_json_strict(ledger_path)
+    except InstallerError as exc:
+        return 0, False, [f"{target}: {exc}"]
+
     if not isinstance(ledger, dict) or ledger.get("pack") != PACK_NAME:
         return 0, False, [f"Ledger at {ledger_path} does not belong to {PACK_NAME}"]
 
-    removed = 0
     errors: list[str] = []
+    if ledger.get("target") != target:
+        errors.append(f"{target}: ledger target {ledger.get('target')!r} != {target!r}")
 
-    # Remove primary files
-    for rel in sorted(ledger.get("files", {})):
+    # Phase 1: Validate ALL ledger fields, paths, symlinks, confinement, and AGENTS.md markers BEFORE mutating
+    files_to_unlink: list[Path] = []
+    extra_to_unlink: list[Path] = []
+    managed_ops: list[tuple[Path, str, bool]] = []
+
+    files_map = ledger.get("files")
+    if not isinstance(files_map, dict):
+        errors.append(f"{target}: ledger files must be an object")
+    else:
+        for rel in sorted(files_map.keys(), key=str):
+            if not isinstance(rel, str):
+                errors.append(f"{target}: invalid non-string file path in ledger: {rel!r}")
+                continue
+            try:
+                rel_p = _validate_rel_path(rel)
+                fpath = install_root / rel_p
+                _assert_safe_confined_path(fpath, install_root, stop_at)
+            except InstallerError as exc:
+                errors.append(f"{target}: {exc}")
+                continue
+            if fpath.is_file():
+                files_to_unlink.append(fpath)
+
+    extra_map = ledger.get("extra_files", {}) if "extra_files" in ledger else {}
+    if not isinstance(extra_map, dict):
+        errors.append(f"{target}: ledger extra_files must be an object")
+    else:
+        allowed_prefixes = TARGET_EXTRA_PREFIXES[target]
+        if extra_map and not allowed_prefixes:
+            errors.append(f"{target}: extra_files not permitted for target '{target}'")
+        else:
+            for rel in sorted(extra_map.keys(), key=str):
+                if not isinstance(rel, str):
+                    errors.append(f"{target}: invalid non-string extra_file path in ledger: {rel!r}")
+                    continue
+                try:
+                    rel_p = _validate_rel_path(rel)
+                    if not any(rel.startswith(pfx) for pfx in allowed_prefixes):
+                        raise InstallerError(
+                            f"extra_file path outside allowed prefixes {allowed_prefixes}: {rel!r}"
+                        )
+                    fpath = home / rel_p
+                    _assert_safe_confined_path(fpath, home, home)
+                except InstallerError as exc:
+                    errors.append(f"{target}: {exc}")
+                    continue
+                if fpath.is_file():
+                    extra_to_unlink.append(fpath)
+
+    mblocks = ledger.get("managed_blocks", []) if "managed_blocks" in ledger else []
+    if not isinstance(mblocks, list):
+        errors.append(f"{target}: ledger managed_blocks must be a list")
+    else:
+        allowed_mb = TARGET_MANAGED_BLOCK_PATHS[target]
+        if mblocks and not allowed_mb:
+            errors.append(f"{target}: managed_blocks not permitted for target '{target}'")
+        else:
+            for mb in mblocks:
+                if not isinstance(mb, dict):
+                    errors.append(f"{target}: managed_blocks entry must be an object")
+                    continue
+                mb_rel = mb.get("path")
+                if not isinstance(mb_rel, str):
+                    errors.append(f"{target}: managed_blocks entry path must be a string")
+                    continue
+                if mb_rel not in allowed_mb:
+                    errors.append(
+                        f"{target}: managed_blocks path not permitted for target '{target}': {mb_rel!r}"
+                    )
+                    continue
+                created_flag = mb.get("created_file", False)
+                if not isinstance(created_flag, bool):
+                    errors.append(f"{target}: managed_blocks created_file must be a boolean")
+                    continue
+                try:
+                    mb_p = home / _validate_rel_path(mb_rel)
+                    _assert_safe_confined_path(mb_p, home, home)
+                except InstallerError as exc:
+                    errors.append(f"{target}: {exc}")
+                    continue
+                if mb_p.is_file():
+                    try:
+                        text = mb_p.read_text(encoding="utf-8")
+                        cleaned, changed = _remove_managed_block(text)
+                    except (InstallerError, OSError, UnicodeError) as exc:
+                        errors.append(f"{target}: {exc}")
+                        continue
+                    if changed:
+                        delete_file = created_flag is True and not cleaned.strip()
+                        managed_ops.append((mb_p, cleaned, delete_file))
+
+    # Abort atomically BEFORE deleting or modifying ANY file or removing ledger
+    if errors:
+        return 0, False, errors
+
+    # Phase 2: Execute validated removals & managed-block cleanup
+    removed = 0
+    for fpath in files_to_unlink:
         try:
-            rel_p = _validate_rel_path(rel)
-        except InstallerError as exc:
-            errors.append(str(exc))
-            continue
-        fpath = install_root / rel_p
-        if os.path.islink(fpath):
-            errors.append(f"Refusing to unlink symlink during uninstall: {fpath}")
-            continue
-        if fpath.is_file():
             fpath.unlink()
             removed += 1
             _prune_empty_dirs(fpath.parent, install_root)
+        except OSError as exc:
+            errors.append(f"{target}: failed removing {fpath}: {exc}")
 
-    # Remove extra_files
-    for rel in sorted(ledger.get("extra_files", {})):
+    for fpath in extra_to_unlink:
         try:
-            rel_p = _validate_rel_path(rel)
-        except InstallerError as exc:
-            errors.append(str(exc))
-            continue
-        fpath = home / rel_p
-        if os.path.islink(fpath):
-            errors.append(f"Refusing to unlink symlink during uninstall: {fpath}")
-            continue
-        if fpath.is_file():
             fpath.unlink()
             removed += 1
             _prune_empty_dirs(fpath.parent, home)
+        except OSError as exc:
+            errors.append(f"{target}: failed removing {fpath}: {exc}")
 
-    # Strip managed blocks
-    for mb in ledger.get("managed_blocks", []):
-        mb_rel = mb.get("path", "")
+    for mb_p, cleaned, delete_file in managed_ops:
         try:
-            mb_p = home / _validate_rel_path(mb_rel)
-        except InstallerError as exc:
-            errors.append(str(exc))
-            continue
-        if os.path.islink(mb_p):
-            errors.append(f"Refusing to edit symlinked managed file: {mb_p}")
-            continue
-        if mb_p.is_file():
-            text = mb_p.read_text(encoding="utf-8")
-            cleaned, changed = _remove_managed_block(text)
-            if changed:
-                if mb.get("created_file") is True and not cleaned.strip():
-                    mb_p.unlink()
-                    _prune_empty_dirs(mb_p.parent, home)
-                else:
-                    mb_p.write_text(cleaned, encoding="utf-8")
-                removed += 1
+            if delete_file:
+                mb_p.unlink()
+                _prune_empty_dirs(mb_p.parent, home)
+            else:
+                mb_p.write_text(cleaned, encoding="utf-8")
+            removed += 1
+        except OSError as exc:
+            errors.append(f"{target}: failed updating managed file {mb_p}: {exc}")
 
-    # Remove ledger itself and prune empty install_root dirs up to stop_at
-    ledger_path.unlink()
-    removed += 1
-    _prune_empty_dirs(install_root, stop_at)
+    # Only remove ledger when zero errors occurred
+    if not errors:
+        try:
+            ledger_path.unlink()
+            removed += 1
+            _prune_empty_dirs(install_root, stop_at)
+        except OSError as exc:
+            errors.append(f"{target}: failed removing ledger {ledger_path}: {exc}")
+
     return removed, False, errors
 
 
@@ -1205,7 +1646,7 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
     if target == "antigravity":
         for d in _resolve_antigravity_dirs(home):
             roots.append(str(d))
-            rem, absent, errs = _uninstall_from_root(d, home, home)
+            rem, absent, errs = _uninstall_from_root(d, home, home, "antigravity")
             removed_total += rem
             all_absent = all_absent and absent
             errors.extend(errs)
@@ -1214,7 +1655,7 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
         dirs, stop_at = _resolve_aside_dirs(home)
         for d in dirs:
             roots.append(str(d))
-            rem, absent, errs = _uninstall_from_root(d, home, stop_at)
+            rem, absent, errs = _uninstall_from_root(d, home, stop_at, "aside")
             removed_total += rem
             all_absent = all_absent and absent
             errors.extend(errs)
@@ -1222,7 +1663,7 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
     elif target == "claude-code":
         d = home / ".claude" / "skills"
         roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home)
+        rem, absent, errs = _uninstall_from_root(d, home, home, "claude-code")
         removed_total += rem
         all_absent = all_absent and absent
         errors.extend(errs)
@@ -1230,7 +1671,7 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
     elif target == "agentsroom":
         d = home / ".agentsroom" / "libraries"
         roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home)
+        rem, absent, errs = _uninstall_from_root(d, home, home, "agentsroom")
         removed_total += rem
         all_absent = all_absent and absent
         errors.extend(errs)
@@ -1238,7 +1679,7 @@ def _uninstall_target(target: str, home: Path) -> dict[str, Any]:
     elif target == "codex":
         d = home / ".codex" / "skills"
         roots.append(str(d))
-        rem, absent, errs = _uninstall_from_root(d, home, home)
+        rem, absent, errs = _uninstall_from_root(d, home, home, "codex")
         removed_total += rem
         all_absent = all_absent and absent
         errors.extend(errs)
@@ -1366,7 +1807,7 @@ def main(argv: list[str] | None = None) -> int:
 
         meta = _load_repo_metadata(repo_root)
         targets = _expand_targets(args.target)
-    except InstallerError as exc:
+    except (InstallerError, OSError, UnicodeError, ValueError) as exc:
         payload = {
             "status": "FAIL",
             "pack": PACK_NAME,
@@ -1394,7 +1835,7 @@ def main(argv: list[str] | None = None) -> int:
                 res = _verify_target(tgt, home, meta, explicit_mode)
             else:
                 res = _uninstall_target(tgt, home)
-        except InstallerError as exc:
+        except (InstallerError, OSError, UnicodeError, ValueError) as exc:
             res = {
                 "target": tgt,
                 "action": action,

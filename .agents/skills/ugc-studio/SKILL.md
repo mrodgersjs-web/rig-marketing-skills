@@ -8,7 +8,7 @@ argument-hint: "[website, e.g. \"https://acme.com\" | a script to render]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ugc-studio/SKILL.md](../../skills/ugc-studio/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ugc-studio/SKILL.md](../../../skills/ugc-studio/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product transformfit --skill ugc-studio --goal "Draft 3 Coach James talking-head scripts from fitness pain points before render approval"
 ```
 
-Read `../../skills/ugc-studio/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ugc-studio/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

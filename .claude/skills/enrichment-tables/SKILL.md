@@ -8,7 +8,7 @@ argument-hint: "[website or ICP, e.g. \"https://acme.com\" or \"heads of growth 
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/enrichment-tables/SKILL.md](../../skills/enrichment-tables/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/enrichment-tables/SKILL.md](../../../skills/enrichment-tables/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-outbound`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-company-os --vertical dental-medspa --skill enrichment-tables --goal "Design 10-account Colorado dental/medspa enrichment table before paid run"
 ```
 
-Read `../../skills/enrichment-tables/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/enrichment-tables/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

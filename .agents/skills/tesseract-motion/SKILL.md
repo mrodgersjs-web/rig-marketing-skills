@@ -7,7 +7,7 @@ description: "When the user wants an editable motion graphic made locally in Tes
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/tesseract-motion/SKILL.md](../../skills/tesseract-motion/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/tesseract-motion/SKILL.md](../../../skills/tesseract-motion/SKILL.md)
 - **Portability Tier**: Tier 1 (`local-pipeline`)
 - **Default Specialist Bot**: `grokobot-social`
 - **Gate-D Risk Class**: `draft` (default action: `draft`, `send_executed: false`)
@@ -18,4 +18,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product rig-bots --skill tesseract-motion --goal "Design local editable .tsrct diagram showing RIG Gate-D drafts-only workflow"
 ```
 
-Read `../../skills/tesseract-motion/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/tesseract-motion/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

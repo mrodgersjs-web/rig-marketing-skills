@@ -7,7 +7,7 @@ description: "When the user wants a daily Google Ads review, budget moves, winni
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/google-ads/SKILL.md](../../skills/google-ads/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/google-ads/SKILL.md](../../../skills/google-ads/SKILL.md)
 - **Portability Tier**: Tier 2 (`kit`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `mutate` (default action: `draft`, `send_executed: false`)
@@ -18,4 +18,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-local-developers --skill google-ads --action draft --goal "Run validateOnly Testing-to-Winners review for Denver local developer search terms"
 ```
 
-Read `../../skills/google-ads/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/google-ads/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

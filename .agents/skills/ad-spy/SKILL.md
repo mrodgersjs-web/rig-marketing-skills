@@ -8,7 +8,7 @@ argument-hint: "[your website] [competitor, competitor, …]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ad-spy/SKILL.md](../../skills/ad-spy/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ad-spy/SKILL.md](../../../skills/ad-spy/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product rig-company-os --vertical cpa-firms --skill ad-spy --goal "Audit competitor Meta, Google, and LinkedIn ads for CPA workflow automation"
 ```
 
-Read `../../skills/ad-spy/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ad-spy/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

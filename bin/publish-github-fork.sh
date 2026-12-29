@@ -77,11 +77,14 @@ FORBIDDEN_COLLISION_SLUGS = frozenset(
     }
 )
 
-REPO_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")
+REPO_SLUG_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?/[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$"
+)
 REMOTE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 BRANCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,96}$")
 FORBIDDEN_CHARS_RE = re.compile(r"[\x00-\x1f\x7f;|&$`<>\\'\"]")
+BUNDLED_SHORT_OPT_RE = re.compile(r"^-[A-Za-z]{2,}$")
 
 
 class PublishError(Exception):
@@ -110,7 +113,20 @@ def _detect_bypass_flags(argv: list[str]) -> list[str]:
         key = tok.split("=", 1)[0].lower()
         if key in FORBIDDEN_BYPASS_FLAGS:
             hits.append(tok)
+        elif BUNDLED_SHORT_OPT_RE.fullmatch(tok) and any(ch in "yf" for ch in tok[1:].lower()):
+            hits.append(tok)
     return hits
+
+
+def _extract_raw_repo(argv: list[str]) -> str:
+    for idx, tok in enumerate(argv):
+        if tok == "--":
+            break
+        if tok == "--repo" and idx + 1 < len(argv):
+            return argv[idx + 1]
+        if tok.startswith("--repo="):
+            return tok.split("=", 1)[1]
+    return DEFAULT_REPO
 
 
 def _detect_bypass_env() -> list[str]:
@@ -125,7 +141,7 @@ def _detect_bypass_env() -> list[str]:
     return blocked
 
 
-def _normalize_repo(raw: str) -> str:
+def _normalize_repo(raw: str, *, strip_query_fragment: bool = False) -> str:
     if not isinstance(raw, str):
         raise PublishError("Repository argument must be a string", "REPO_COLLISION_FORBIDDEN", "BLOCKED_COLLISION", 1)
     if FORBIDDEN_CHARS_RE.search(raw) or any(ch.isspace() for ch in raw.strip()):
@@ -144,6 +160,9 @@ def _normalize_repo(raw: str) -> str:
             1,
         )
 
+    if strip_query_fragment:
+        s = re.split(r"[?#]", s, maxsplit=1)[0]
+
     # Strip schemes
     for prefix in ("https://", "http://", "ssh://", "git://"):
         if s.startswith(prefix):
@@ -156,11 +175,8 @@ def _normalize_repo(raw: str) -> str:
         if "@" in before_slash:
             s = s.split("@", 1)[1]
 
-    # Strip github.com host with : or /
-    for host_prefix in ("www.github.com:", "www.github.com/", "github.com:", "github.com/"):
-        if s.startswith(host_prefix):
-            s = s[len(host_prefix) :]
-            break
+    # Strip github.com / www.github.com host with optional explicit port (:22, :443, etc.) and : or /
+    s = re.sub(r"^(?:www\.)?github\.com(?::\d+)?[:/]+", "", s)
 
     # Collapse repeated slashes & strip leading ./ and / and trailing / and .git
     s = re.sub(r"/+", "/", s)
@@ -173,11 +189,71 @@ def _normalize_repo(raw: str) -> str:
     return s
 
 
+def _collision_canonical(norm: str) -> str:
+    """Canonical form for collision matching (strips trailing dots and repeated .git suffixes)."""
+    c = norm.rstrip("./")
+    while c.endswith(".git"):
+        c = c[:-4].rstrip("./")
+    return "/".join(seg.rstrip(".") for seg in c.split("/"))
+
+
+def _collect_git_repo_dirs(repo_root: Path) -> list[Path]:
+    """Return distinct git repository directories to inspect: repo_root plus Path.cwd() if in a git repo."""
+    dirs: list[Path] = [repo_root]
+    try:
+        cwd = Path.cwd().resolve()
+    except OSError:
+        return dirs
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            cwd_top = Path(proc.stdout.strip()).resolve()
+            if cwd_top not in dirs:
+                dirs.append(cwd_top)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return dirs
+
+
+def _collect_remote_urls(git_dir: Path, remote_name: str) -> list[str]:
+    """Collect both fetch (--all) and push (--push --all) URLs for remote_name in git_dir."""
+    urls: list[str] = []
+    seen: set[str] = set()
+    for cmd in (
+        ["git", "-C", str(git_dir), "remote", "get-url", "--all", remote_name],
+        ["git", "-C", str(git_dir), "remote", "get-url", "--push", "--all", remote_name],
+    ):
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                for line in proc.stdout.splitlines():
+                    u = line.strip()
+                    if u and u not in seen:
+                        seen.add(u)
+                        urls.append(u)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return urls
+
+
 def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: str) -> str:
-    norm = _normalize_repo(raw_repo)
-    if norm in FORBIDDEN_COLLISION_SLUGS:
+    norm = _normalize_repo(raw_repo, strip_query_fragment=False)
+    collision_key = _collision_canonical(norm)
+    if norm in FORBIDDEN_COLLISION_SLUGS or collision_key in FORBIDDEN_COLLISION_SLUGS:
         raise PublishError(
-            f"Hard collision guard blocked target repository {raw_repo!r} (normalized: {norm!r}). "
+            f"Hard collision guard blocked target repository {raw_repo!r} (normalized: {collision_key!r}). "
             f"mrodgersjs-web/marketing-skills is an existing fork of kostja94/marketing-skills; "
             f"use '{DEFAULT_REPO}' instead.",
             "REPO_COLLISION_FORBIDDEN",
@@ -192,31 +268,22 @@ def _check_collision_and_validate(raw_repo: str, repo_root: Path, remote_name: s
             1,
         )
 
-    # Best-effort check of configured git remote URL for collision
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_root), "remote", "get-url", remote_name],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            remote_url = proc.stdout.strip()
+    # Check configured git remote fetch AND push URLs in BOTH repo_root and caller CWD git repo
+    for git_dir in _collect_git_repo_dirs(repo_root):
+        for remote_url in _collect_remote_urls(git_dir, remote_name):
             try:
-                remote_norm = _normalize_repo(remote_url)
+                remote_norm = _normalize_repo(remote_url, strip_query_fragment=True)
             except PublishError:
                 remote_norm = ""
-            if remote_norm in FORBIDDEN_COLLISION_SLUGS:
+            remote_key = _collision_canonical(remote_norm) if remote_norm else ""
+            if remote_norm in FORBIDDEN_COLLISION_SLUGS or remote_key in FORBIDDEN_COLLISION_SLUGS:
                 raise PublishError(
-                    f"Hard collision guard blocked configured git remote '{remote_name}' -> {remote_url!r} "
-                    f"(normalized: {remote_norm!r}). Update remote to '{DEFAULT_REPO}' first.",
+                    f"Hard collision guard blocked configured git remote '{remote_name}' in {git_dir} -> {remote_url!r} "
+                    f"(normalized: {remote_key!r}). Update remote to '{DEFAULT_REPO}' first.",
                     "REPO_COLLISION_FORBIDDEN",
                     "BLOCKED_COLLISION",
                     1,
                 )
-    except (OSError, subprocess.SubprocessError):
-        pass
 
     return norm
 
@@ -253,6 +320,8 @@ def main() -> int:
     raw_argv = sys.argv[2:]
     wants_json = "--json" in raw_argv
 
+    raw_repo_arg = _extract_raw_repo(raw_argv)
+
     # 1. Reject forbidden bypass CLI flags FIRST (before argparse)
     bypass_flags = _detect_bypass_flags(raw_argv)
     if bypass_flags:
@@ -261,7 +330,7 @@ def main() -> int:
             "mode": "blocked",
             "error_code": "GATE_D_BYPASS_FORBIDDEN",
             "message": f"Forbidden Gate-D bypass flag(s) rejected: {', '.join(bypass_flags)}",
-            "repo": DEFAULT_REPO,
+            "repo": raw_repo_arg,
             "upstream": UPSTREAM_REPO,
             "collision_guard_passed": False,
             "run_id": None,
@@ -287,7 +356,7 @@ def main() -> int:
             "mode": "blocked",
             "error_code": "GATE_D_BYPASS_FORBIDDEN",
             "message": f"Forbidden Gate-D bypass environment variable(s) rejected: {', '.join(bypass_env)}",
-            "repo": DEFAULT_REPO,
+            "repo": raw_repo_arg,
             "upstream": UPSTREAM_REPO,
             "collision_guard_passed": False,
             "run_id": None,
@@ -333,7 +402,7 @@ def main() -> int:
             "mode": "blocked",
             "error_code": exc.error_code,
             "message": str(exc),
-            "repo": raw_argv[raw_argv.index("--repo") + 1] if "--repo" in raw_argv and raw_argv.index("--repo") + 1 < len(raw_argv) else DEFAULT_REPO,
+            "repo": raw_repo_arg,
             "upstream": UPSTREAM_REPO,
             "collision_guard_passed": exc.error_code != "REPO_COLLISION_FORBIDDEN",
             "run_id": None,

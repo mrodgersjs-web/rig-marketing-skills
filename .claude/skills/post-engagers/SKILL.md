@@ -8,7 +8,7 @@ argument-hint: "[linkedin post url | linkedin profile url]"
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/post-engagers/SKILL.md](../../skills/post-engagers/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/post-engagers/SKILL.md](../../../skills/post-engagers/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-outbound`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-studios --skill post-engagers --goal "Configure LinkedIn post-engagers tracker for RIG 21 Studios launch announcement"
 ```
 
-Read `../../skills/post-engagers/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/post-engagers/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

@@ -8,7 +8,7 @@ argument-hint: "[company website, e.g. \"https://www.acme.com\"]"
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/tam-map/SKILL.md](../../skills/tam-map/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/tam-map/SKILL.md](../../../skills/tam-map/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-outbound`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-company-os --vertical electrical-contractors --skill tam-map --goal "Build ICP scoring and buying-signal draft Today list for electrical contractors"
 ```
 
-Read `../../skills/tam-map/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/tam-map/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

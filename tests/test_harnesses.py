@@ -10,6 +10,8 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -76,8 +78,9 @@ def _run_json(
     *,
     expected_rc: int,
     env_extra: dict[str, str] | None = None,
+    cwd: Path | None = None,
 ) -> dict[str, Any]:
-    proc = _run_cmd(cmd, env_extra=env_extra)
+    proc = _run_cmd(cmd, env_extra=env_extra, cwd=cwd)
     testcase.assertEqual(
         proc.returncode,
         expected_rc,
@@ -180,10 +183,20 @@ class TestStdlibAndPackagingManifests(unittest.TestCase):
                 ptr_md = ptr_root / slug / "SKILL.md"
                 src_md = REPO_ROOT / "skills" / slug / "SKILL.md"
                 self.assertFalse(ptr_md.is_symlink())
+                ptr_text = ptr_md.read_text(encoding="utf-8")
                 self.assertEqual(
-                    parse_frontmatter(ptr_md.read_text(encoding="utf-8")),
+                    parse_frontmatter(ptr_text),
                     parse_frontmatter(src_md.read_text(encoding="utf-8")),
                 )
+                # Every relative markdown link must resolve to canonical skills/<slug>/SKILL.md (never self-loop)
+                md_links = re.findall(r"\[[^\]]+\]\(([^)]+)\)", ptr_text)
+                self.assertTrue(md_links, f"Expected canonical link in {ptr_md}")
+                for rel_link in md_links:
+                    resolved = (ptr_md.parent / rel_link).resolve()
+                    self.assertNotEqual(resolved, ptr_md.resolve(), f"Self-looping pointer link in {ptr_md}: {rel_link}")
+                    self.assertEqual(resolved, src_md.resolve(), f"Broken pointer link in {ptr_md}: {rel_link}")
+                self.assertIn(f"../../../skills/{slug}/SKILL.md", ptr_text)
+                self.assertNotIn(f"../../skills/{slug}/SKILL.md", ptr_text.replace(f"../../../skills/{slug}/SKILL.md", ""))
 
     def test_aside_adapter_manifest_and_routine(self) -> None:
         m = json.loads((REPO_ROOT / "adapters/aside/manifest.json").read_text(encoding="utf-8"))
@@ -661,6 +674,345 @@ class TestUnifiedHarnessInstaller(unittest.TestCase):
             )
             self.assertTrue(any("missing installed extra file" in e for e in res["errors"]))
 
+    def test_intermediate_directory_symlink_attack_rejected_all_targets(self) -> None:
+        # 1. claude-code: intermediate symlink on files AND extra_files
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            victim_skills = base / "external_victim_skills"
+            victim_cmds = base / "external_victim_cmds"
+            home.mkdir()
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            skill_dir = home / ".claude/skills/grokobot-marketing"
+            shutil.copytree(skill_dir, victim_skills)
+            shutil.rmtree(skill_dir)
+            skill_dir.symlink_to(victim_skills, target_is_directory=True)
+
+            # --verify MUST fail
+            v = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in v["errors"]))
+
+            # --uninstall MUST fail, preserve external victim files AND preserve ledger
+            u = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("symlink" in e.lower() for e in u["errors"]))
+            self.assertTrue((victim_skills / "SKILL.md").is_file())
+            self.assertTrue((victim_skills / "run.py").is_file())
+            self.assertTrue((home / ".claude/skills" / LEDGER_FILENAME).is_file())
+
+            # re---apply MUST fail without touching external victim
+            a = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(a["status"], "FAIL")
+            self.assertTrue((victim_skills / "SKILL.md").is_file())
+
+            # Restore skill_dir and symlink extra_files dir (.claude/commands)
+            skill_dir.unlink()
+            shutil.copytree(victim_skills, skill_dir)
+            cmds_dir = home / ".claude/commands"
+            shutil.copytree(cmds_dir, victim_cmds)
+            shutil.rmtree(cmds_dir)
+            cmds_dir.symlink_to(victim_cmds, target_is_directory=True)
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue((victim_cmds / "rig-marketing.md").is_file())
+            self.assertTrue((home / ".claude/skills" / LEDGER_FILENAME).is_file())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "claude-code", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue((victim_cmds / "rig-marketing.md").is_file())
+
+        # 2. aside: intermediate symlink under skills root during uninstall & stale downgrade re-apply
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            victim = base / "aside_victim"
+            home.mkdir()
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "full", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            seo_dir = home / ".aside/u/default/skills/seo"
+            shutil.copytree(seo_dir, victim)
+            shutil.rmtree(seo_dir)
+            seo_dir.symlink_to(victim, target_is_directory=True)
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue((victim / "SKILL.md").is_file())
+            self.assertTrue((home / ".aside/u/default/skills" / LEDGER_FILENAME).is_file())
+            # Mode downgrade full -> slim must NOT delete victim files via stale cleanup
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue((victim / "SKILL.md").is_file())
+
+        # 3. codex: intermediate symlink on .codex/agents (extra_files) AND managed_blocks confinement
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            victim_agents = base / "codex_agents_victim"
+            home.mkdir()
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            agents_dir = home / ".codex/agents"
+            shutil.copytree(agents_dir, victim_agents)
+            shutil.rmtree(agents_dir)
+            agents_dir.symlink_to(victim_agents, target_is_directory=True)
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(len(list(victim_agents.glob("*.toml"))), 7)
+            self.assertTrue((home / ".codex/skills" / LEDGER_FILENAME).is_file())
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(len(list(victim_agents.glob("*.toml"))), 7)
+
+            # Restore agents_dir; test tampered managed_blocks targeting arbitrary file under --home (.bashrc)
+            agents_dir.unlink()
+            shutil.copytree(victim_agents, agents_dir)
+            bashrc = home / ".bashrc"
+            bashrc.write_text("# user bashrc\n", encoding="utf-8")
+            ledger_p = home / ".codex/skills" / LEDGER_FILENAME
+            ldata = json.loads(ledger_p.read_text(encoding="utf-8"))
+            ldata["managed_blocks"].append(
+                {
+                    "path": ".bashrc",
+                    "start_marker": "<!-- RIG-MARKETING-SKILLS:START -->",
+                    "end_marker": "<!-- RIG-MARKETING-SKILLS:END -->",
+                    "block_sha256": "deadbeef",
+                    "created_file": True,
+                }
+            )
+            ledger_p.write_text(json.dumps(ldata, indent=2), encoding="utf-8")
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(bashrc.read_text(encoding="utf-8"), "# user bashrc\n")
+            self.assertTrue(ledger_p.is_file())
+
+    def test_codex_verify_blocks_toml_traversal_and_missing_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            home.mkdir()
+            outside_toml = base / "outside.toml"
+            outside_toml.write_text("NOT VALID TOML [[[[[\n", encoding="utf-8")
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            ledger_p = home / ".codex/skills" / LEDGER_FILENAME
+            ldata = json.loads(ledger_p.read_text(encoding="utf-8"))
+            ldata["extra_files"][".codex/agents/../../../outside.toml"] = "deadbeef"
+            ledger_p.write_text(json.dumps(ldata, indent=2), encoding="utf-8")
+
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("traversal" in e.lower() for e in res["errors"]))
+            # Must NEVER open or leak parse error from outside.toml
+            self.assertFalse(any("invalid toml" in e.lower() for e in res["errors"]), f"Leaked outside TOML read: {res['errors']}")
+
+            # Missing .codex/commands/ entries in ledger MUST fail verify
+            ldata2 = json.loads(ledger_p.read_text(encoding="utf-8"))
+            ldata2["extra_files"] = {
+                k: v for k, v in ldata2["extra_files"].items() if not k.startswith(".codex/commands/") and ".." not in k
+            }
+            ledger_p.write_text(json.dumps(ldata2, indent=2), encoding="utf-8")
+            res2 = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertTrue(any("no slash commands" in e.lower() for e in res2["errors"]))
+
+    def test_aside_skills_dir_under_home_parent_symlink_and_blank_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            home = base / "home"
+            outside = base / "outside_target"
+            home.mkdir()
+            outside.mkdir()
+            sym_parent = home / "sym_parent"
+            sym_parent.symlink_to(outside, target_is_directory=True)
+            override_dir = sym_parent / "skills"
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--apply", "--home", str(home), "--json"],
+                expected_rc=1,
+                env_extra={"ASIDE_SKILLS_DIR": str(override_dir)},
+            )
+            self.assertFalse((outside / "skills").exists(), "Aside wrote through symlinked parent inside --home!")
+
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "aside", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+                env_extra={"ASIDE_SKILLS_DIR": str(override_dir)},
+            )
+
+            # Empty/whitespace ASIDE_SKILLS_DIR rejected
+            for bad_val in ("", "   "):
+                _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", "aside", "--apply", "--home", str(home), "--json"],
+                    expected_rc=1,
+                    env_extra={"ASIDE_SKILLS_DIR": bad_val},
+                )
+
+    def test_malformed_ledger_metadata_types_and_nonutf8_agents_md_clean_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "all", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+
+            codex_ledger = home / ".codex/skills" / LEDGER_FILENAME
+            orig_codex_ledger = codex_ledger.read_text(encoding="utf-8")
+
+            bad_mutations: list[dict[str, Any]] = [
+                {"files": None},
+                {"files": ["not-a-dict"]},
+                {"files": {".": "abc"}},
+                {"files": {"./": "abc"}},
+                {"extra_files": None},
+                {"extra_files": 123},
+                {"managed_blocks": "bad"},
+                {"managed_blocks": ["not-a-dict"]},
+            ]
+            for mut in bad_mutations:
+                data = json.loads(orig_codex_ledger)
+                data.update(mut)
+                codex_ledger.write_text(json.dumps(data, indent=2), encoding="utf-8")
+                v = _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", "codex", "--verify", "--home", str(home), "--json"],
+                    expected_rc=1,
+                )
+                self.assertEqual(v["status"], "FAIL")
+                u = _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                    expected_rc=1,
+                )
+                self.assertEqual(u["status"], "FAIL")
+                self.assertTrue(codex_ledger.is_file(), f"Ledger deleted on failed uninstall for mutation {mut}")
+
+            # Restore codex ledger; test non-UTF-8 ~/.codex/AGENTS.md on verify, apply, uninstall (clean JSON, empty stderr)
+            codex_ledger.write_text(orig_codex_ledger, encoding="utf-8")
+            agents_md = home / ".codex/AGENTS.md"
+            agents_md.write_bytes(b"\xff\xfe\x00\x80invalid-utf8")
+            for flag in ("--verify", "--apply", "--uninstall"):
+                res = _run_json(
+                    self,
+                    [str(INSTALL_SH), "--target", "codex", flag, "--home", str(home), "--json"],
+                    expected_rc=1,
+                )
+                self.assertEqual(res["status"], "FAIL")
+
+            # AgentsRoom library JSON with gate_d: null -> clean JSON failure, empty stderr
+            ar_lib = home / ".agentsroom/libraries/rig-marketing-skills.json"
+            ar_data = json.loads(ar_lib.read_text(encoding="utf-8"))
+            ar_data["gate_d"] = None
+            ar_lib.write_text(json.dumps(ar_data, indent=2), encoding="utf-8")
+            res_ar = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "agentsroom", "--verify", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_ar["status"], "FAIL")
+
+    def test_failed_uninstall_is_atomic_and_preserves_ledger_on_corrupt_agents_md(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--mode", "slim", "--apply", "--home", str(home), "--json"],
+                expected_rc=0,
+            )
+            agents_md = home / ".codex/AGENTS.md"
+            # Corrupt markers (duplicate START)
+            agents_md.write_text(
+                "<!-- RIG-MARKETING-SKILLS:START -->\nfoo\n<!-- RIG-MARKETING-SKILLS:START -->\n<!-- RIG-MARKETING-SKILLS:END -->\n",
+                encoding="utf-8",
+            )
+            res = _run_json(
+                self,
+                [str(INSTALL_SH), "--target", "codex", "--uninstall", "--home", str(home), "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res["status"], "FAIL")
+            self.assertTrue(any("corrupt agents.md" in e.lower() for e in res["errors"]))
+            # Atomic validate-before-mutate: ledger AND installed files MUST remain intact
+            self.assertTrue((home / ".codex/skills" / LEDGER_FILENAME).is_file())
+            self.assertTrue((home / ".codex/skills/grokobot-marketing/SKILL.md").is_file())
+            self.assertEqual(len(list((home / ".codex/agents").glob("*.toml"))), 7)
+
 
 class TestGateDPublishGithubFork(unittest.TestCase):
     """Test bin/publish-github-fork.sh collision guard, bypass rejection, Gate-D hold, and dormant approval."""
@@ -787,6 +1139,83 @@ class TestGateDPublishGithubFork(unittest.TestCase):
         self.assertEqual(ok2["run_id"], "publish-test-002")
         self.assertIs(ok2["gate_d"]["approved"], True)
         self.assertIs(ok2["gate_d"]["send_executed"], False)
+
+    def test_publish_hardening_trailing_dot_eq_flag_bundled_short_and_cwd_pushurl_remotes(self) -> None:
+        # 1. Trailing dot collision guard bypass MUST be blocked with REPO_COLLISION_FORBIDDEN
+        res_dot = _run_json(
+            self,
+            [str(PUBLISH_SH), "--dry-run", "--repo", "mrodgersjs-web/marketing-skills.", "--json"],
+            expected_rc=1,
+        )
+        self.assertEqual(res_dot["error_code"], "REPO_COLLISION_FORBIDDEN")
+        self.assertIs(res_dot["collision_guard_passed"], False)
+        self.assertIs(res_dot["gate_d"]["send_executed"], False)
+
+        # 2. --repo=<value> equals-syntax MUST accurately report rejected repo in JSON payload
+        res_eq = _run_json(
+            self,
+            [str(PUBLISH_SH), "--dry-run", "--repo=mrodgersjs-web/marketing-skills", "--json"],
+            expected_rc=1,
+        )
+        self.assertEqual(res_eq["error_code"], "REPO_COLLISION_FORBIDDEN")
+        self.assertEqual(res_eq["repo"], "mrodgersjs-web/marketing-skills")
+        self.assertIs(res_eq["collision_guard_passed"], False)
+
+        # 3. Bundled short bypass flags (-yf, -fy, -YF) MUST be rejected as GATE_D_BYPASS_FORBIDDEN
+        for bundled in ("-yf", "-fy", "-YF"):
+            res_b = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", bundled, "--json"],
+                expected_rc=1,
+            )
+            self.assertEqual(res_b["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"Failed classifying {bundled}")
+            self.assertEqual(res_b["gate_d"]["status"], "BLOCKED_BYPASS_ATTEMPT")
+            self.assertIs(res_b["gate_d"]["send_executed"], False)
+
+        # 4. CWD git repo with colliding origin (standard, explicit port :22/:443, query ?tab=readme)
+        colliding_remote_urls = [
+            "https://github.com/mrodgersjs-web/marketing-skills.git",
+            "git@github.com:mrodgersjs-web/marketing-skills.git",
+            "ssh://git@github.com:22/mrodgersjs-web/marketing-skills.git",
+            "https://github.com:443/mrodgersjs-web/marketing-skills.git",
+            "https://github.com/mrodgersjs-web/marketing-skills?tab=readme",
+        ]
+        for remote_url in colliding_remote_urls:
+            with tempfile.TemporaryDirectory() as td:
+                tmp_repo = Path(td)
+                subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+                subprocess.run(["git", "-C", str(tmp_repo), "remote", "add", "origin", remote_url], check=True)
+                res_r = _run_json(
+                    self,
+                    [str(PUBLISH_SH), "--dry-run", "--json"],
+                    expected_rc=1,
+                    cwd=tmp_repo,
+                )
+                self.assertEqual(res_r["error_code"], "REPO_COLLISION_FORBIDDEN", f"Missed remote {remote_url!r}")
+                self.assertIs(res_r["collision_guard_passed"], False)
+                self.assertIs(res_r["gate_d"]["send_executed"], False)
+
+        # 5. Safe fetch URL + colliding remote.origin.pushurl MUST be blocked
+        with tempfile.TemporaryDirectory() as td:
+            tmp_repo = Path(td)
+            subprocess.run(["git", "init", "-q", str(tmp_repo)], check=True)
+            subprocess.run(
+                ["git", "-C", str(tmp_repo), "remote", "add", "origin", "https://github.com/mrodgersjs-web/rig-marketing-skills.git"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(tmp_repo), "remote", "set-url", "--push", "origin", "https://github.com/mrodgersjs-web/marketing-skills.git"],
+                check=True,
+            )
+            res_push = _run_json(
+                self,
+                [str(PUBLISH_SH), "--dry-run", "--json"],
+                expected_rc=1,
+                cwd=tmp_repo,
+            )
+            self.assertEqual(res_push["error_code"], "REPO_COLLISION_FORBIDDEN")
+            self.assertIs(res_push["collision_guard_passed"], False)
+            self.assertIs(res_push["gate_d"]["send_executed"], False)
 
 
 class TestDocsAndHygiene(unittest.TestCase):

@@ -7,7 +7,7 @@ description: "When a Graphed command, the platform or the docs fail, or a capabi
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/feedback/SKILL.md](../../skills/feedback/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/feedback/SKILL.md](../../../skills/feedback/SKILL.md)
 - **Portability Tier**: Tier 4 (`workflow`)
 - **Default Specialist Bot**: `grokobot-analytics`
 - **Gate-D Risk Class**: `send` (default action: `draft`, `send_executed: false`)
@@ -18,4 +18,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing list-skills --json # feedback is Graphed-only and disallowed on RIG commercial products
 ```
 
-Read `../../skills/feedback/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/feedback/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

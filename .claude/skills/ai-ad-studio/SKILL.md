@@ -8,7 +8,7 @@ argument-hint: "[product images + brief, e.g. \"~/Desktop/wallet.jpg, Ridge Face
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-ad-studio/SKILL.md](../../skills/ai-ad-studio/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-ad-studio/SKILL.md](../../../skills/ai-ad-studio/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product transformfit --skill ai-ad-studio --goal "Draft 3 layered 4:5 static ads highlighting Coach James zero-tracker privacy"
 ```
 
-Read `../../skills/ai-ad-studio/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-ad-studio/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

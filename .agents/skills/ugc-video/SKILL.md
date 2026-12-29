@@ -8,7 +8,7 @@ argument-hint: "<script text or .txt> [--avatar <name>] [--caps Brand1,Brand2]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ugc-video/SKILL.md](../../skills/ugc-video/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ugc-video/SKILL.md](../../../skills/ugc-video/SKILL.md)
 - **Portability Tier**: Tier 2 (`local-pipeline`)
 - **Default Specialist Bot**: `grokobot-social`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product recruittrek --skill ugc-video --goal "Dry-run a 30s parent-targeted RecruitTrek explainer script with non-NCAA disclaimers"
 ```
 
-Read `../../skills/ugc-video/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ugc-video/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

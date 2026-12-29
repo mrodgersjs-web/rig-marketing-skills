@@ -8,7 +8,7 @@ argument-hint: "[your domain and competitors, e.g. \"acme.com vs rival.com, othe
 
 Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/ai-seo-tool/SKILL.md](../../skills/ai-seo-tool/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/ai-seo-tool/SKILL.md](../../../skills/ai-seo-tool/SKILL.md)
 - **Portability Tier**: Tier 2 (`hosted-app`)
 - **Default Specialist Bot**: `grokobot-seo`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Cloud Room — Claude Code & AgentsRoom (`.claude/skills
 bin/grokobot-marketing run --product rig-company-os --vertical construction --skill ai-seo-tool --goal "Find keyword and backlink gaps for Denver construction AI operations"
 ```
 
-Read `../../skills/ai-seo-tool/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/ai-seo-tool/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).

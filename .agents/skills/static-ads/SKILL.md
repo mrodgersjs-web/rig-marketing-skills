@@ -8,7 +8,7 @@ argument-hint: "<brand url> [ad library url or page id]"
 
 Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink).
 
-- **Canonical Skill Spec**: [../../skills/static-ads/SKILL.md](../../skills/static-ads/SKILL.md)
+- **Canonical Skill Spec**: [../../../skills/static-ads/SKILL.md](../../../skills/static-ads/SKILL.md)
 - **Portability Tier**: Tier 2 (`workflow`)
 - **Default Specialist Bot**: `grokobot-ads`
 - **Gate-D Risk Class**: `spend` (default action: `draft`, `send_executed: false`)
@@ -19,4 +19,4 @@ Workspace pointer for **Antigravity & Codex (`.agents/skills/`)** (zero-symlink)
 bin/grokobot-marketing run --product denver-ai-class --skill static-ads --goal "Dry-run 5 gap-targeted 1080x1350 static Meta ads for Jan 2027 Denver AI Classes"
 ```
 
-Read `../../skills/static-ads/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
+Read `../../../skills/static-ads/SKILL.md` for the full skill runbook and always enforce `AGENTS.md` Gate-D rules (no outward send, publish, spend, or mutation without exact typed `APPROVE <run_id>`).
