@@ -294,7 +294,9 @@ class TestLiveRegistry(unittest.TestCase):
                 dt.get("expect_exit", 0),
                 f"done_test {dt['id']} failed: {proc.stderr}",
             )
-            for snippet in dt.get("expect_stdout_contains", []):
+            expected_out = dt.get("expect_stdout_contains")
+            snippets = [expected_out] if isinstance(expected_out, str) else list(expected_out or [])
+            for snippet in snippets:
                 self.assertIn(snippet, proc.stdout, f"done_test {dt['id']} missing snippet {snippet!r}")
 
 
@@ -716,6 +718,46 @@ class TestPlantedFailures(unittest.TestCase):
             self.assertEqual(stderr, "")
             self.assertEqual(data["status"], "FAIL")
             self.assertFalse(data["checks"]["pack_json"])
+
+        # 1b. pack.json done_tests[].run repo-relative script path passes; unsafe paths fail
+        with self.subTest(case="pack_relative_script_pass"), self._with_repo() as td:
+            root = Path(td)
+            make_minimal_valid_repo(root)
+            pack = json.loads((root / "pack.json").read_text(encoding="utf-8"))
+            pack["done_tests"][0]["run"] = ["{python}", "scripts/validate_registry.py", "--json"]
+            pack["done_tests"][0]["expect_stdout_contains"] = '"status": "PASS"'
+            (root / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+            rc, _, stderr, data = run_validator(root, "--json")
+            self.assertEqual(rc, 0)
+            self.assertEqual(stderr, "")
+            self.assertEqual(data["status"], "PASS")
+            self.assertTrue(data["checks"]["pack_json"])
+
+        for bad_target in ("/etc/evil.py", "../evil.py", "{other}/evil.py", "scripts/evil.sh"):
+            with self.subTest(case=f"pack_bad_script_{bad_target}"), self._with_repo() as td:
+                root = Path(td)
+                make_minimal_valid_repo(root)
+                pack = json.loads((root / "pack.json").read_text(encoding="utf-8"))
+                pack["done_tests"][0]["run"] = ["{python}", bad_target]
+                (root / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+                rc, _, stderr, data = run_validator(root, "--json")
+                self.assertEqual(rc, 1)
+                self.assertEqual(stderr, "")
+                self.assertEqual(data["status"], "FAIL")
+                self.assertFalse(data["checks"]["pack_json"])
+
+        for bad_esc in ("", [], [""], 123):
+            with self.subTest(case=f"pack_bad_esc_{bad_esc!r}"), self._with_repo() as td:
+                root = Path(td)
+                make_minimal_valid_repo(root)
+                pack = json.loads((root / "pack.json").read_text(encoding="utf-8"))
+                pack["done_tests"][0]["expect_stdout_contains"] = bad_esc
+                (root / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+                rc, _, stderr, data = run_validator(root, "--json")
+                self.assertEqual(rc, 1)
+                self.assertEqual(stderr, "")
+                self.assertEqual(data["status"], "FAIL")
+                self.assertFalse(data["checks"]["pack_json"])
 
         # 2. index.json scaffolds[].path absolute / traversal
         for bad_path in ("/tmp", "../outside"):

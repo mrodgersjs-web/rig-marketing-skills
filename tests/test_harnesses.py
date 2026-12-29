@@ -263,9 +263,9 @@ class TestStdlibAndPackagingManifests(unittest.TestCase):
             self.assertIs(parsed["gate_d"]["allow_bypass"], False)
             self.assertIs(parsed["gate_d"]["require_typed_approval"], True)
             if bot["bot_id"] == "grokobot-ads":
-                self.assertEqual(len(parsed["compatible_products"]), 13)
-                self.assertNotIn("transformfit", parsed["compatible_products"])
-                self.assertEqual(parsed["restricted_product_skills"]["transformfit"], ["google-ads", "ai-ad-manager"])
+                self.assertEqual(len(parsed["compatible_products"]), 14)
+                self.assertIn("transformfit", parsed["compatible_products"])
+                self.assertEqual(parsed["restricted_product_skills"]["transformfit"], ["google-ads"])
             if bot["bot_id"] == "grokobot-analytics":
                 self.assertEqual(parsed["gate_d"]["default_action"], "read")
 
@@ -316,6 +316,16 @@ class TestUnifiedHarnessInstaller(unittest.TestCase):
             # routing-metadata.json present with exact counts
             rm = json.loads((home / ".gemini/config/skills/grokobot-marketing/routing-metadata.json").read_text(encoding="utf-8"))
             self.assertEqual(rm["counts"], {"skills": 25, "bots": 7, "products": 14, "verticals": 16, "packages": 48, "exclusions": 31})
+
+            # Verify slim installed all 25 lightweight SKILL.md + grokobot-marketing/run.py without full-only heavy assets
+            ag_root = home / ".gemini/config/skills"
+            ag_ledger = json.loads((ag_root / LEDGER_FILENAME).read_text(encoding="utf-8"))
+            self.assertEqual(ag_ledger["skill_count"], 25)
+            self.assertEqual(ag_ledger["mode"], "slim")
+            self.assertTrue((ag_root / "seo/SKILL.md").is_file())
+            self.assertTrue((ag_root / "grokobot-marketing/run.py").is_file())
+            self.assertTrue((ag_root / "grokobot-marketing/routing-metadata.json").is_file())
+            self.assertFalse((ag_root / "static-ads/generate.sh").exists())
 
             # Verify without --mode (auto-reads ledger mode = slim)
             verified = _run_json(
@@ -444,13 +454,26 @@ class TestUnifiedHarnessInstaller(unittest.TestCase):
                 [str(INSTALL_SH), "--target", "aside", "--mode", "full", "--verify", "--home", str(home), "--json"],
                 expected_rc=0,
             )
-            # Downgrade full -> slim removes stale skills cleanly
+            # Downgrade full -> slim retains all 25 lightweight SKILL.md while pruning full-only heavy assets
+            full_bytes = sum(
+                p.stat().st_size for p in alice_root.rglob("*") if p.is_file() and not p.is_symlink()
+            )
             _run_json(
                 self,
                 [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--apply", "--home", str(home), "--json"],
                 expected_rc=0,
             )
-            self.assertFalse((alice_root / "seo").exists())
+            slim_ledger = json.loads((alice_root / LEDGER_FILENAME).read_text(encoding="utf-8"))
+            self.assertEqual(slim_ledger["mode"], "slim")
+            self.assertEqual(slim_ledger["skill_count"], 25)
+            self.assertTrue((alice_root / "seo/SKILL.md").is_file())
+            self.assertFalse((alice_root / "seo/thumbnails").exists())
+            self.assertFalse((alice_root / "seo/manifest.yaml").exists())
+            self.assertFalse((alice_root / "static-ads/generate.sh").exists())
+            slim_bytes = sum(
+                p.stat().st_size for p in alice_root.rglob("*") if p.is_file() and not p.is_symlink()
+            )
+            self.assertLess(slim_bytes, full_bytes)
             _run_json(
                 self,
                 [str(INSTALL_SH), "--target", "aside", "--mode", "slim", "--verify", "--home", str(home), "--json"],

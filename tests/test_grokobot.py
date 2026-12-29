@@ -165,7 +165,7 @@ class TestSkillMapAndBotRoster(unittest.TestCase):
         self.assertEqual(map_by_slug["feedback"]["compatible_products"], [])
         self.assertEqual(set(map_by_slug["feedback"]["disallowed_products"]), all_products)
         self.assertIn("transformfit", map_by_slug["google-ads"]["disallowed_products"])
-        self.assertIn("transformfit", map_by_slug["ai-ad-manager"]["disallowed_products"])
+        self.assertIn("transformfit", map_by_slug["ai-ad-manager"]["compatible_products"])
 
     def test_bot_roster_and_spec_files(self) -> None:
         roster = load_bot_roster(REPO_ROOT)
@@ -177,6 +177,8 @@ class TestSkillMapAndBotRoster(unittest.TestCase):
 
         skill_slugs = {s["slug"] for s in load_skill_map(REPO_ROOT)["skills"]}
         for bot in roster["bots"]:
+            self.assertEqual(bot["slug"], bot["bot_id"])
+            self.assertEqual(bot["skills"], bot["assigned_skills"])
             spec_path = REPO_ROOT / bot["spec_path"]
             self.assertTrue(spec_path.is_file(), f"missing SPEC.md: {spec_path}")
             self.assertFalse(spec_path.is_symlink())
@@ -189,9 +191,8 @@ class TestSkillMapAndBotRoster(unittest.TestCase):
             self.assertTrue(bot["output_artifact_contract"])
 
         ads_bot = next(b for b in roster["bots"] if b["bot_id"] == "grokobot-ads")
-        self.assertNotIn("transformfit", ads_bot["compatible_products"])
-        self.assertIn("google-ads", ads_bot["restricted_product_skills"]["transformfit"])
-        self.assertIn("ai-ad-manager", ads_bot["restricted_product_skills"]["transformfit"])
+        self.assertIn("transformfit", ads_bot["compatible_products"])
+        self.assertEqual(ads_bot["restricted_product_skills"]["transformfit"], ["google-ads"])
 
 
 class TestDualModeSixPrimitiveAdapters(unittest.TestCase):
@@ -407,15 +408,16 @@ class TestCLISubcommandsAndRouting(unittest.TestCase):
         sk_data = loads_strict_json(out)
         self.assertEqual(sk_data["skill_count"], 25)
 
-        # list-skills filtered for transformfit excludes feedback, google-ads, ai-ad-manager
+        # list-skills filtered for transformfit excludes feedback and google-ads, allows tracker-free ai-ad-manager & static-ads
         rc, out, err = _run_cli(["list-skills", "--product", "transformfit", "--json"])
         self.assertEqual(rc, 0)
         self.assertEqual(err, "")
         tf_slugs = {s["slug"] for s in loads_strict_json(out)["skills"]}
-        self.assertEqual(len(tf_slugs), 22)
+        self.assertEqual(len(tf_slugs), 23)
         self.assertNotIn("feedback", tf_slugs)
         self.assertNotIn("google-ads", tf_slugs)
-        self.assertNotIn("ai-ad-manager", tf_slugs)
+        self.assertIn("ai-ad-manager", tf_slugs)
+        self.assertIn("static-ads", tf_slugs)
 
         # list-skills filtered by theme
         rc, out, err = _run_cli(["list-skills", "--theme", "SEO", "--json"])
@@ -424,13 +426,18 @@ class TestCLISubcommandsAndRouting(unittest.TestCase):
         seo_slugs = {s["slug"] for s in loads_strict_json(out)["skills"]}
         self.assertEqual(seo_slugs, {"seo", "ai-seo-tool", "ai-search"})
 
-        # list-bots all 7
+        # list-bots all 7 with canonical slug & skills keys
         rc, out, err = _run_cli(["list-bots", "--json"])
         self.assertEqual(rc, 0)
         self.assertEqual(err, "")
         bot_data = loads_strict_json(out)
         self.assertEqual(bot_data["bot_count"], 7)
         self.assertEqual({b["bot_id"] for b in bot_data["bots"]}, set(CANONICAL_7_BOTS))
+        self.assertEqual({b["slug"] for b in bot_data["bots"]}, set(CANONICAL_7_BOTS))
+        for bot in bot_data["bots"]:
+            self.assertEqual(bot["slug"], bot["bot_id"])
+            self.assertEqual(bot["skills"], bot["assigned_skills"])
+            self.assertGreater(len(bot["skills"]), 0)
 
     def test_route_verticals_and_transformfit_lock(self) -> None:
         # CPA firms outbound routing
@@ -456,7 +463,7 @@ class TestCLISubcommandsAndRouting(unittest.TestCase):
         self.assertNotIn("feedback", rec_slugs)
         self.assertTrue(any("Filing or tax advice" in n for n in data["compliance_notes"]))
 
-        # TransformFit ads goal MUST NEVER recommend google-ads, ai-ad-manager, or grokobot-ads!
+        # TransformFit ads goal MUST NEVER recommend google-ads or feedback and MUST inject privacy lock note
         rc, out, err = _run_cli(
             [
                 "route",
@@ -472,9 +479,8 @@ class TestCLISubcommandsAndRouting(unittest.TestCase):
         tf_data = loads_strict_json(out)
         tf_rec = [s["slug"] for s in tf_data["recommended_skills"]]
         self.assertNotIn("google-ads", tf_rec)
-        self.assertNotIn("ai-ad-manager", tf_rec)
         self.assertNotIn("feedback", tf_rec)
-        self.assertNotEqual(tf_data["recommended_bot"]["bot_id"], "grokobot-ads")
+        self.assertTrue(any("privacy lock" in n.lower() for n in tf_data["compliance_notes"]))
 
         # Invalid vertical & vertical on non-rig-company-os fail closed
         rc, out, err = _run_cli(
@@ -757,6 +763,10 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
             approval_doc = loads_strict_json((run_dir / "approval.json").read_text(encoding="utf-8"))
             self.assertTrue(approval_doc["phrase_verified"])
             self.assertEqual(approval_doc["dormant_sha256"], sha256_file(run_dir / "dormant.json"))
+            self.assertIsInstance(approval_doc.get("timestamp"), str)
+            self.assertGreaterEqual(len(approval_doc["timestamp"]), 10)
+            self.assertEqual(approval_doc["timestamp"], approval_doc["approved_at"])
+            self.assertEqual(approval_doc["timestamp"], approval_doc["approved_at_utc"])
             execute_doc = loads_strict_json((run_dir / "execute.json").read_text(encoding="utf-8"))
             self.assertEqual(execute_doc["execution_status"], "UNAVAILABLE")
             self.assertFalse(execute_doc["send_executed"])
@@ -1356,13 +1366,99 @@ class TestProductComplianceEnforcement(unittest.TestCase):
         self.assertEqual(err, "")
         self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
 
-        for disallowed_skill in ("google-ads", "ai-ad-manager"):
+        rc, out, err = _run_cli(
+            ["run", "--product", "transformfit", "--skill", "google-ads", "--json"]
+        )
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, "")
+        self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+
+        # Tracker-free transformfit + ai-ad-manager: draft exits 0 with disclosures, spend exits 2 & approves, pixel goal exits 1
+        with tempfile.TemporaryDirectory() as td:
             rc, out, err = _run_cli(
-                ["run", "--product", "transformfit", "--skill", disallowed_skill, "--json"]
+                [
+                    "run",
+                    "--product",
+                    "transformfit",
+                    "--skill",
+                    "ai-ad-manager",
+                    "--action",
+                    "draft",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
             )
-            self.assertEqual(rc, 1)
+            self.assertEqual(rc, 0, out)
             self.assertEqual(err, "")
-            self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+            draft_res = loads_strict_json(out)
+            self.assertEqual(draft_res["gate_d"]["status"], "DRAFT_ONLY_AWAITING_APPROVAL")
+            self.assertFalse(draft_res["gate_d"]["send_executed"])
+            draft_text = (Path(draft_res["run_dir"]) / "hydrated_prompt.md").read_text(encoding="utf-8").lower()
+            self.assertIn("zero third-party ad trackers", draft_text)
+            self.assertIn("not medical advice", draft_text)
+
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "transformfit",
+                    "--skill",
+                    "ai-ad-manager",
+                    "--action",
+                    "spend",
+                    "--goal",
+                    "Launch tracker-free acquisition campaign for TransformFit",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 2, out)
+            self.assertEqual(err, "")
+            spend_res = loads_strict_json(out)
+            self.assertEqual(spend_res["gate_d"]["status"], "HELD_REQUIRES_APPROVAL")
+            self.assertFalse(spend_res["gate_d"]["send_executed"])
+
+            rc, out, err = _run_cli(
+                [
+                    "approve",
+                    "--run-dir",
+                    spend_res["run_dir"],
+                    "--phrase",
+                    f"APPROVE {spend_res['run_id']}",
+                    "--approver",
+                    "Mike Rodgers",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            app_res = loads_strict_json(out)
+            self.assertEqual(app_res["gate_d"]["status"], "APPROVED_READY_FOR_EXECUTION")
+            self.assertFalse(app_res["gate_d"]["send_executed"])
+
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "transformfit",
+                    "--skill",
+                    "ai-ad-manager",
+                    "--action",
+                    "draft",
+                    "--goal",
+                    "Install Meta Pixel and Google Ads retargeting tracker on transformfit.app",
+                    "--out-dir",
+                    td,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 1, out)
+            self.assertEqual(err, "")
+            pix_res = loads_strict_json(out)
+            self.assertEqual(pix_res["error_code"], "COMPLIANCE_VIOLATION")
+            self.assertFalse(pix_res["gate_d"]["send_executed"])
 
         # Pixel injection goals (including paraphrases NOT in playbooks.json — kills Mutant M3!)
         for pixel_goal in (

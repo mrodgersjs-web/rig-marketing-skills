@@ -192,7 +192,7 @@ COMPLIANCE_CHECK_NAMES: tuple[str, ...] = (
 )
 
 TRANSFORMFIT_DISALLOWED_AD_SKILLS: frozenset[str] = frozenset(
-    {"google-ads", "ai-ad-manager"}
+    {"google-ads"}
 )
 
 _PIXEL_RE = re.compile(
@@ -1572,7 +1572,7 @@ def validate_products(root: Path) -> dict[str, Any]:
         if not (_is_strict_int(meta.get("free_program_count")) and meta.get("free_program_count") == 20):
             record("transformfit_privacy_compliance", "transformfit metadata.free_program_count must be 20")
 
-        # Enforce pixel-ad skills (google-ads, ai-ad-manager) are never recommended and are explicitly disallowed
+        # Enforce disallowed pixel-ad skills (google-ads) are never recommended and are explicitly disallowed
         tf_rec = tf.get("recommended_skills")
         if isinstance(tf_rec, list):
             bad_tf_rec = sorted({s for s in tf_rec if isinstance(s, str) and s in TRANSFORMFIT_DISALLOWED_AD_SKILLS})

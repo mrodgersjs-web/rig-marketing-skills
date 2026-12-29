@@ -22,9 +22,6 @@ Guardrails:
 - Label all synthetic sample records strictly as 'Demonstration, not a client result'.
 """
 
-[restricted_product_skills]
-transformfit = ["ai-ad-manager"]
-
 [gate_d]
 default_mode = "strict_drafts_only"
 default_action = "read"

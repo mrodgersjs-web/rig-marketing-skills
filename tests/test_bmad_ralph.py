@@ -88,7 +88,7 @@ def _rehash_layer_json(output_path: Path, data: dict[str, Any]) -> str:
     new_hash = verify_order.compute_payload_hash(data)
     data["payload_hash"] = new_hash
     output_path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return new_hash
+    return verify_order.compute_chain_hash(data)
 
 
 class TestLiveBmadEstate(unittest.TestCase):
@@ -667,10 +667,11 @@ class TestLiveRalphLoopPro(unittest.TestCase):
             self.assertEqual(out_data["prev_hash"], expected_prev)
             self.assertIs(out_data["gate_d"]["send_executed"], False)
             body = {k: v for k, v in out_data.items() if k != "payload_hash"}
-            canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-            recomputed = hashlib.sha256(canonical).hexdigest()
-            self.assertEqual(out_data["payload_hash"], recomputed)
-            expected_prev = recomputed
+            canonical_body = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+            recomputed_payload = hashlib.sha256(canonical_body).hexdigest()
+            self.assertEqual(out_data["payload_hash"], recomputed_payload)
+            canonical_full = json.dumps(out_data, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+            expected_prev = hashlib.sha256(canonical_full).hexdigest()
 
     def test_live_record_step_isolated_out_root_and_chaining(self) -> None:
         live_contract_before = (REPO_ROOT / "PATH_CONTRACT.json").read_bytes()
@@ -717,12 +718,37 @@ class TestLiveRalphLoopPro(unittest.TestCase):
             )
             self.assertEqual(r2["status"], "PASS")
             self.assertEqual(r2["layer_count"], 5)
-            self.assertEqual(r2["prev_hash"], r1["payload_hash"])
+            self.assertEqual(r2["prev_hash"], r1["chain_hash"])
 
             # Verify both verify_order.py AND ralph_loop.py --verify pass on out_root
             vo = _run_json(self, VERIFY_ORDER, ["--root", str(out_root)], expected_rc=0)
             self.assertEqual(vo["layer_count"], 5)
-            self.assertEqual(vo["final_hash"], r2["payload_hash"])
+            self.assertEqual(vo["final_hash"], r2["chain_hash"])
+
+            # Tip-overwrite on r2 must preserve prev_hash == full canonical chain_hash of r1
+            r2_upd = _run_json(
+                self,
+                RALPH_LOOP,
+                [
+                    "--record-step",
+                    "--layer",
+                    "04_multi_harness",
+                    "--summary",
+                    "Tip overwrite regression check for canonical chain_hash.",
+                    "--task",
+                    "T06",
+                    "--out-root",
+                    str(out_root),
+                ],
+                expected_rc=0,
+            )
+            self.assertEqual(r2_upd["status"], "PASS")
+            self.assertEqual(r2_upd["prev_hash"], r1["chain_hash"])
+            r1_obj = json.loads((out_root / "ralph/layers/03_grokobot_runtime/out/output.json").read_text(encoding="utf-8"))
+            r1_canon_full = hashlib.sha256(
+                json.dumps(r1_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+            ).hexdigest()
+            self.assertEqual(r2_upd["prev_hash"], r1_canon_full)
 
             rl = _run_json(self, RALPH_LOOP, ["--verify", "--root", str(out_root)], expected_rc=0)
             self.assertEqual(rl["status"], "PASS")
@@ -731,7 +757,7 @@ class TestLiveRalphLoopPro(unittest.TestCase):
             # Verify append-only progress.txt preserved every original line verbatim
             orig_lines = live_progress_before.decode("utf-8").splitlines()
             new_lines = (out_root / "ralph/progress.txt").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(new_lines), len(orig_lines) + 2)
+            self.assertEqual(len(new_lines), len(orig_lines) + 3)
             self.assertEqual(new_lines[: len(orig_lines)], orig_lines)
 
             # Verify PRD.md byte-identical and zero symlinks created in out_root

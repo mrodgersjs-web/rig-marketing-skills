@@ -23,7 +23,7 @@ Guardrails:
 """
 
 [restricted_product_skills]
-transformfit = ["google-ads", "ai-ad-manager"]
+transformfit = ["google-ads"]
 
 [gate_d]
 default_mode = "strict_drafts_only"

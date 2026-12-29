@@ -20,6 +20,6 @@ bin/grokobot-marketing run \
 
 ## Hard Product & Gate-D Locks
 
-- **TransformFit Privacy Lock**: `google-ads` and `ai-ad-manager` are HARD BLOCKED on `transformfit`; zero third-party ad pixels or retargeting trackers are allowed.
+- **TransformFit Privacy Lock**: `google-ads` and any third-party ad pixels or retargeting trackers are HARD BLOCKED on `transformfit`; tracker-free creative/campaign drafts (`static-ads`, `ai-ad-studio`, `ad-spy`, `ai-ad-manager`) require mandatory zero-pixel and non-medical disclosures.
 - **RecruitTrek Pre-Checkout Lock**: Hold direct-checkout "Buy Now" spend while `checkoutEnabled: false`; target 18+ adult parents/coaches only.
 - **Double-Lock**: `ACTUATOR_LIVE` and `PAUSER_LIVE` are neutralized; all spend/mutate actions exit `2` (`HELD_REQUIRES_APPROVAL`) until verified with exact `APPROVE <run_id>`.

@@ -29,9 +29,9 @@ bin/install-harnesses.sh \
 ### Install Modes (`--mode slim` vs `--mode full`)
 
 - **`--mode slim` (default for `--dry-run` / `--apply`)**:
-  - Installs the `grokobot-marketing` router skill (`SKILL.md` + `run.py`) plus a generated `grokobot-marketing/routing-metadata.json` indexing all **25 skills**, **14 products**, **16 verticals / 48 packages**, and **7 specialist bots** — plus all harness-native adapter assets (Aside `ROUTINE.md` + `aside-manifest.json`, Claude Code/Codex 8 slash commands, AgentsRoom library JSON, Codex 7 `.toml` subagents + `AGENTS.md` managed block).
+  - Installs lightweight `SKILL.md` files for all **25 skills** + `grokobot-marketing/run.py` + generated `grokobot-marketing/routing-metadata.json` indexing all **25 skills**, **14 products**, **16 verticals / 48 packages**, and **7 specialist bots** — plus all harness-native adapter assets (Aside `ROUTINE.md` + `aside-manifest.json`, Claude Code/Codex 8 slash commands, AgentsRoom library JSON, Codex 7 `.toml` subagents + `AGENTS.md` managed block).
 - **`--mode full`**:
-  - Hard-copies all **25 skills** (`skills/<slug>/**` — 24 upstream skills + `grokobot-marketing` + `routing-metadata.json`) with `symlinks=False`, plus all harness-native adapter assets.
+  - Hard-copies complete skill trees for all **25 skills** (`skills/<slug>/**` including bundled apps, scripts, and thumbnails + `routing-metadata.json`) with `symlinks=False`, plus all harness-native adapter assets.
 - **`--verify` mode detection**:
   - When `--mode` is omitted on `--verify`, the verifier reads `mode` from `.rig-marketing-skills-ledger.json` and validates against that mode.
   - When `--mode` IS passed on `--verify` and disagrees with the ledger, verification fails closed (exit `1`).

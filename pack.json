@@ -7,9 +7,9 @@
     "runtime": "grokobot + agent-skills runtime (Gate-D drafts-only; zero network in done_tests)",
     "doctrine": "gate-d",
     "provides": {
-      "agents": 0,
-      "harnesses": 0,
-      "skills": 24
+      "agents": 7,
+      "harnesses": 4,
+      "skills": 25
     },
     "agent_sections": []
   },
@@ -26,13 +26,11 @@
       "description": "Verify index.json, catalog-copy.json, skills/*/SKILL.md frontmatter, AGENTS.md line count (<60), CLAUDE.md/GEMINI.md aliases, and MIT LICENSE attribution with zero network access.",
       "run": [
         "{python}",
-        "{pack}/scripts/validate_registry.py",
+        "scripts/validate_registry.py",
         "--json"
       ],
       "expect_exit": 0,
-      "expect_stdout_contains": [
-        "\"status\": \"PASS\""
-      ],
+      "expect_stdout_contains": "\"status\": \"PASS\"",
       "timeout_s": 30
     }
   ]

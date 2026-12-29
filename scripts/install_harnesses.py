@@ -14,11 +14,11 @@ Targets:
   - all:         antigravity + aside + claude-code + agentsroom + codex
 
 Modes:
-  - slim (default for --dry-run/--apply): installs grokobot-marketing router skill
-    (SKILL.md + run.py) + generated routing-metadata.json (25 skills, 14 products,
-    16 verticals / 48 packages, 7 bots) + harness-native adapter assets.
-  - full: installs all 25 skills (skills/<slug>/**) + routing-metadata.json +
-    harness-native adapter assets via strict hard copy (symlinks=False).
+  - slim (default for --dry-run/--apply): installs lightweight SKILL.md for all 25
+    skills + grokobot-marketing/run.py + generated routing-metadata.json (25 skills,
+    14 products, 16 verticals / 48 packages, 7 bots) + harness-native adapter assets.
+  - full: installs complete skill trees for all 25 skills (skills/<slug>/**) +
+    routing-metadata.json + harness-native adapter assets via strict hard copy (symlinks=False).
 """
 
 from __future__ import annotations
@@ -397,18 +397,26 @@ def _build_routing_metadata_bytes(meta: dict[str, Any], mode: str, repo_root: Pa
 
 
 def _expected_skills_for_mode(meta: dict[str, Any], mode: str) -> list[str]:
-    if mode == "slim":
-        return ["grokobot-marketing"]
-    if mode == "full":
+    if mode in MODE_CHOICES:
         return list(meta["all_slugs"])
     raise InstallerError(f"Unsupported mode: {mode!r}")
 
 
-def _collect_source_skill_files(repo_root: Path, slugs: list[str]) -> list[tuple[str, Path]]:
+def _collect_source_skill_files(
+    repo_root: Path,
+    slugs: list[str],
+    mode: str = "full",
+) -> list[tuple[str, Path]]:
     """Collect (relative_path_under_skills, src_path) for every file to install.
 
-    Aborts if any symlink exists anywhere in the source skill directories.
+    In 'slim' mode, installs lightweight SKILL.md for every skill slug plus
+    grokobot-marketing/run.py so all 25 skills are natively discoverable with a
+    minimal footprint. In 'full' mode, installs every non-bytecode file under
+    skills/<slug>/**. Aborts if any symlink exists anywhere in the source skill
+    directories.
     """
+    if mode not in MODE_CHOICES:
+        raise InstallerError(f"Unsupported mode: {mode!r}")
     collected: list[tuple[str, Path]] = []
     skills_root = repo_root / "skills"
     for slug in slugs:
@@ -418,6 +426,17 @@ def _collect_source_skill_files(repo_root: Path, slugs: list[str]) -> list[tuple
         symlinks = _scan_tree_for_symlinks(sdir, f"source skills/{slug}")
         if symlinks:
             raise InstallerError("; ".join(symlinks))
+        if mode == "slim":
+            skill_md = sdir / "SKILL.md"
+            if os.path.islink(skill_md) or not skill_md.is_file():
+                raise InstallerError(f"Source SKILL.md missing or symlinked: {skill_md}")
+            collected.append((f"{slug}/SKILL.md", skill_md))
+            if slug == "grokobot-marketing":
+                run_py = sdir / "run.py"
+                if os.path.islink(run_py) or not run_py.is_file():
+                    raise InstallerError(f"Source grokobot-marketing/run.py missing or symlinked: {run_py}")
+                collected.append((f"{slug}/run.py", run_py))
+            continue
         for dirpath, dirnames, filenames in os.walk(sdir, followlinks=False):
             dirnames.sort()
             filenames.sort()
@@ -742,7 +761,7 @@ def _install_skill_tree(
 ) -> tuple[list[str], dict[str, str]]:
     """Install skills (slim or full) + routing-metadata.json into install_root."""
     slugs = _expected_skills_for_mode(meta, mode)
-    src_files = _collect_source_skill_files(repo_root, slugs)
+    src_files = _collect_source_skill_files(repo_root, slugs, mode=mode)
     routing_bytes = _build_routing_metadata_bytes(meta, mode, repo_root)
 
     files_map: dict[str, str] = {}
@@ -823,7 +842,7 @@ def _apply_or_dry_run_target(
     if target == "antigravity":
         dirs = _resolve_antigravity_dirs(home)
         planned_slugs = _expected_skills_for_mode(meta, mode)
-        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         for d in dirs:
             stale_files, stale_extra = (
                 _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
@@ -849,7 +868,7 @@ def _apply_or_dry_run_target(
 
         planned_slugs = _expected_skills_for_mode(meta, mode)
         planned_files = (
-            {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)}
+            {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)}
             | {ROUTING_META_REL, ASIDE_ROUTINE_REL, ASIDE_MANIFEST_REL}
         )
 
@@ -894,7 +913,7 @@ def _apply_or_dry_run_target(
             raise InstallerError(f"No Claude Code commands found under {cmds_src_dir}")
 
         planned_slugs = _expected_skills_for_mode(meta, mode)
-        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         planned_extra = {f".claude/commands/{p.name}" for p in cmd_files}
         stale_files, stale_extra = (
             _plan_stale_ledger_cleanup(skills_dir, home, home, "claude-code", planned_files, planned_extra)
@@ -974,7 +993,7 @@ def _apply_or_dry_run_target(
         new_agents_text, created_now = _upsert_managed_block(existing_text, block)
 
         planned_slugs = _expected_skills_for_mode(meta, mode)
-        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs)} | {ROUTING_META_REL}
+        planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         planned_extra = (
             {f".agents/skills/{rel}" for rel in planned_files}
             | {f".codex/agents/{tf.name}" for tf in toml_files}
@@ -1223,8 +1242,14 @@ def _verify_ledger_common(
                 f"{expected_target}: recorded skills count/set mismatch for mode '{ledger_mode}' "
                 f"(expected {len(expected_skills)}, got {len(recorded_skills) if isinstance(recorded_skills, list) else 'invalid'})"
             )
+        files_map_recorded = ledger.get("files") if isinstance(ledger.get("files"), dict) else {}
         for slug in expected_skills:
+            skill_rel = f"{slug}/SKILL.md"
+            if skill_rel not in files_map_recorded:
+                errors.append(f"{expected_target}: ledger files missing required entry '{skill_rel}'")
             errors.extend(_verify_skill_md(install_root / slug / "SKILL.md", slug, install_root, stop_at))
+        if ROUTING_META_REL not in files_map_recorded:
+            errors.append(f"{expected_target}: ledger files missing required entry '{ROUTING_META_REL}'")
         # Verify routing-metadata.json
         rm_path = install_root / _validate_rel_path(ROUTING_META_REL)
         try:
@@ -1761,7 +1786,7 @@ def _build_parser() -> _SilentArgumentParser:
         "--mode",
         choices=MODE_CHOICES,
         default=None,
-        help="Install mode: slim (default for dry-run/apply) or full (all 25 skills).",
+        help="Install mode: slim (default for dry-run/apply; lightweight SKILL.md for all 25 skills) or full (complete skills/<slug>/** trees).",
     )
     action_group = parser.add_mutually_exclusive_group()
     action_group.add_argument("--dry-run", action="store_true", help="Preview changes without modifying disk (default).")

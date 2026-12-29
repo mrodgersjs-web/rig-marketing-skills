@@ -57,7 +57,7 @@ bin/grokobot-marketing run \
 Draft positioning and creative checks across RIG's standalone and companion offerings while preserving hard compliance locks:
 
 ```bash
-# TransformFit (HARD PRIVACY LOCK: google-ads & ai-ad-manager disallowed; zero 3P ad pixels)
+# TransformFit (HARD PRIVACY LOCK: google-ads disallowed; zero 3P ad pixels)
 bin/grokobot-marketing run \
   --product transformfit \
   --skill seo \

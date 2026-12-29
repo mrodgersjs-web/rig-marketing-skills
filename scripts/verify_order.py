@@ -43,6 +43,7 @@ CANONICAL_CHECKS: tuple[str, ...] = (
 REQUIRED_PROMPT_GUARDRAILS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("one task per iteration", ("one task per iteration",)),
     ("never rewrite prd.md", ("never rewrite prd.md",)),
+    ("Gate-D", ("gate-d",)),
     ("send_executed=false", ("send_executed=false",)),
     ("unittest", ("unittest",)),
     ("human approval gate (APPROVE <run_id> or SEAL_APPROVE)", ("approve <run_id>", "seal_approve")),
@@ -76,6 +77,11 @@ def compute_payload_hash(output_data: dict[str, Any]) -> str:
     """Recompute SHA-256 over output_data excluding 'payload_hash'."""
     body = {k: v for k, v in output_data.items() if k != "payload_hash"}
     return hashlib.sha256(canonical_json_bytes(body)).hexdigest()
+
+
+def compute_chain_hash(output_data: dict[str, Any]) -> str:
+    """Compute canonical SHA-256 over the full output.json object (including payload_hash) for prev_hash chaining."""
+    return hashlib.sha256(canonical_json_bytes(output_data)).hexdigest()
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -461,9 +467,10 @@ def verify(root: Path) -> dict[str, Any]:
                     f"(declared {declared_hash}, recomputed {recomputed_hash})"
                 )
 
-            # Advance chain using genuine recomputed hash
-            expected_prev = recomputed_hash
-            final_hash = recomputed_hash
+            # Advance chain using full canonical SHA-256 of output_data (including payload_hash)
+            recomputed_chain_hash = compute_chain_hash(out_data)
+            expected_prev = recomputed_chain_hash
+            final_hash = recomputed_chain_hash
             layers_verified.append(str(lid))
             chain_records.append(
                 {
@@ -471,6 +478,7 @@ def verify(root: Path) -> dict[str, Any]:
                     "layer": str(lid),
                     "prev_hash": actual_prev,
                     "payload_hash": recomputed_hash,
+                    "chain_hash": recomputed_chain_hash,
                 }
             )
 

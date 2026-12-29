@@ -27,7 +27,6 @@
   ],
   "disallowed_skills": [
     "feedback",
-    "ai-ad-manager",
     "google-ads"
   ],
   "preflight_compliance_checks": [

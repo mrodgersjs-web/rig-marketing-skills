@@ -548,7 +548,7 @@ def record_step(
         if order_idx == 0:
             prev_hash = contract["genesis_hash"]
         else:
-            prev_hash = target_check["chain"][order_idx - 1]["payload_hash"]
+            prev_hash = target_check["chain"][order_idx - 1]["chain_hash"]
     else:
         order_idx = len(layers)
         prev_hash = target_check["final_hash"] or contract["genesis_hash"]
@@ -599,6 +599,7 @@ def record_step(
 
     payload_hash = verify_order.compute_payload_hash(output_body)
     output_body["payload_hash"] = payload_hash
+    chain_hash = verify_order.compute_chain_hash(output_body)
 
     output_file = target_root / output_rel
     output_file.write_text(json.dumps(output_body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -608,6 +609,7 @@ def record_step(
         f"# {layer_id} Check\n"
         f"- order: {order_idx}\n"
         f"- payload_hash: `{payload_hash[:16]}`\n"
+        f"- chain_hash: `{chain_hash[:16]}`\n"
         f"- prev_hash: `{prev_hash[:16]}`\n"
         f"- send_executed: false\n"
     )
@@ -654,6 +656,7 @@ def record_step(
         "order": order_idx,
         "prev_hash": prev_hash,
         "payload_hash": payload_hash,
+        "chain_hash": chain_hash,
         "layer_count": post_check["layer_count"],
         "hash_chain_valid": post_check["hash_chain_ok"],
         "prd_integrity_valid": post_check["prd_integrity_ok"],
@@ -730,7 +733,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.record_step and result.get("recorded"):
             print(
                 f"  Recorded layer {result['layer']} (order={result['order']}, "
-                f"payload_hash={result['payload_hash'][:16]}...)"
+                f"payload_hash={result['payload_hash'][:16]}..., "
+                f"chain_hash={result['chain_hash'][:16]}...)"
             )
         for err in result.get("errors", []):
             print(f"  ERROR: {err}", file=sys.stderr)

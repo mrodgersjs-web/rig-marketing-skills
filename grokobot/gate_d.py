@@ -494,14 +494,14 @@ def check_product_compliance(
     disclosures: list[str] = list(guardrails.get("mandatory_disclosures", []))
     exclusions: list[str] = list(prod.get("written_exclusions", []))
 
-    # 1. Disallowed skill enforcement (feedback on all products; google-ads & ai-ad-manager on transformfit).
+    # 1. Disallowed skill enforcement (feedback on all products; google-ads on transformfit).
     disallowed_skills = set(playbooks.get("disallowed_skills", []))
     if skill_slug in disallowed_skills:
         reason = (
             f"Skill {skill_slug!r} is strictly disallowed for product {product_ctx.slug!r} "
             f"(playbooks.json disallowed_skills: {sorted(disallowed_skills)})."
         )
-        if product_ctx.slug == "transformfit" and skill_slug in ("google-ads", "ai-ad-manager"):
+        if product_ctx.slug == "transformfit" and skill_slug == "google-ads":
             reason = (
                 f"HARD PRIVACY LOCK (transformfit-zero-third-party-ad-trackers): "
                 f"Skill {skill_slug!r} is disallowed on 'transformfit' because "
@@ -1478,6 +1478,8 @@ def verify_and_approve_run(
         "schema_version": "1.0.0",
         "stage": "approve",
         "run_id": run_id,
+        "timestamp": now,
+        "approved_at": now,
         "approved_at_utc": now,
         "approver": approver_clean,
         "phrase_verified": True,

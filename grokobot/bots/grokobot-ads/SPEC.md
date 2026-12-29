@@ -23,8 +23,8 @@ Deliver competitor ad-library teardowns, layered static ad concepts, validate-on
 | `grokobot-marketing` | `meta` | 1 | `draft` |
 
 ## Product Coverage & Hard Restrictions
-- **Compatible Products:** 13 RIG offerings (`rig-company-os`, `rig-bots`, `rig-factories`, `rig-studios`, `strategy-with-mike`, `rig-web-design`, `rig-career-services`, `rig-local-developers`, `denver-ai-class`, `recruittrek`, `rungaroo`, `rig-studios-chrome-extension`, `rig-oss-suite`).
-- **HARD PRIVACY LOCK (`transformfit`):** `google-ads` and `ai-ad-manager` are **STRICTLY DISALLOWED** on `transformfit` (`allow_third_party_ad_pixels: false`, `zero_third_party_ad_trackers: true`). Any goal proposing Meta, Facebook, Google Ads, TikTok, or retargeting pixels on `transformfit` fails closed with exit `1`.
+- **Compatible Products:** All 14 RIG offerings (`rig-company-os`, `rig-bots`, `rig-factories`, `rig-studios`, `strategy-with-mike`, `rig-web-design`, `rig-career-services`, `rig-local-developers`, `denver-ai-class`, `transformfit`, `recruittrek`, `rungaroo`, `rig-studios-chrome-extension`, `rig-oss-suite`).
+- **HARD PRIVACY LOCK (`transformfit`):** `google-ads` is **STRICTLY DISALLOWED** on `transformfit` (`allow_third_party_ad_pixels: false`, `zero_third_party_ad_trackers: true`). Tracker-free creative and campaign drafts (`static-ads`, `ai-ad-studio`, `ad-spy`, `ai-ad-manager`) are permitted only with mandatory zero-pixel and non-medical disclosures; any goal proposing Meta, Facebook, Google Ads, TikTok, or retargeting pixels on `transformfit` fails closed with exit `1`.
 - **Pre-Checkout Lock (`recruittrek`):** Direct-checkout "Buy Now" spend is held while `checkoutEnabled: false`; all paid targeting must be strictly 18+ adult parents/coaches (COPPA compliant).
 - **Disallowed Skills:** `feedback` is blocked on all 14 products; all 31 `products/exclusions.json` slugs are rejected.
 

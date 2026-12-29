@@ -55,7 +55,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B skills/grokobot-marketing/run.py \
 # Preview all 4 harnesses (zero filesystem modifications)
 bin/install-harnesses.sh --target all --mode slim --dry-run --json
 
-# Install all 4 harnesses (use --mode full to hard-copy all 25 skills)
+# Install all 4 harnesses (--mode slim installs lightweight SKILL.md for all 25 skills; --mode full copies complete skill trees)
 bin/install-harnesses.sh --target all --mode full --apply --json
 
 # Verify SHA-256 ledgers, SKILL.md frontmatter, Codex TOMLs, AGENTS.md block, and Aside zero-symlink guarantee
@@ -248,7 +248,7 @@ Master catalog: [`products/catalog.json`](products/catalog.json) | 16 verticals 
 
 **Compliance Highlights**:
 - **`rig-company-os`**: All 16 verticals carry exact written exclusions, `Proposed USD` labels, 100% Firm-to-Partner 60-day credit, `"Guarantee: No receipt, no invoice."`, zero fabricated testimonials, and `"Demonstration, not a client result"` on synthetic samples.
-- **`transformfit`**: Hard privacy lock (`google-ads` and `ai-ad-manager` disallowed; zero third-party ad pixels; non-medical disclaimer; 4 Coach James voices `Spark`, `Iron`, `Pulse`, `Edge`; 20 programs).
+- **`transformfit`**: Hard privacy lock (`google-ads` and any third-party ad pixels/retargeting trackers hard-blocked; tracker-free drafts allowed with mandatory zero-pixel and non-medical disclosures; 4 Coach James voices `Spark`, `Iron`, `Pulse`, `Edge`; 20 programs).
 - **`recruittrek`**: COPPA adult parent/coach targeting (18+), non-NCAA/NAIA/NJCAA affiliation, zero scholarship/roster guarantee, `checkoutEnabled: false`.
 - **`rungaroo`**: `"Rungaroo™ is a trademark of Loehr Impact Ventures LLC."`, `$0` free PWA, COPPA-safe Kids mode.
 - **`denver-ai-class`**: `$0` free ("nothing to buy"), Jan 2027 6:30–7:30 PM `America/Denver`, co-hosted by Rodgers Intelligence Group LLC + Loehr Impact Ventures LLC.
@@ -263,7 +263,7 @@ Master catalog: [`products/catalog.json`](products/catalog.json) | 16 verticals 
 | Bot ID | Specialist | Products | Assigned Skills | Spec & Codex TOML |
 |---|---|---|---|---|
 | `grokobot-seo` | Grokobot SEO & AI-Search Specialist | 14 | `seo`, `ai-seo-tool`, `ai-search`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-seo/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-seo.toml) |
-| `grokobot-ads` | Grokobot Paid Media & Ad Creative Specialist | 13 | `google-ads`, `ai-ad-manager`, `ad-spy`, `static-ads`, `ai-ad-studio`, `ugc-studio`, `ugc-video`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-ads/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-ads.toml) |
+| `grokobot-ads` | Grokobot Paid Media & Ad Creative Specialist | 14 | `google-ads`, `ai-ad-manager`, `ad-spy`, `static-ads`, `ai-ad-studio`, `ugc-studio`, `ugc-video`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-ads/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-ads.toml) |
 | `grokobot-outbound` | Grokobot TAM, Enrichment & Outbound Specialist | 14 | `outbound`, `tam-map`, `tam-database`, `enrichment-tables`, `enrich-linkedin-engagers`, `post-engagers`, `ai-crm`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-outbound/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-outbound.toml) |
 | `grokobot-content` | Grokobot Editorial, Technical & Video Content Specialist | 14 | `seo`, `ai-story-shorts`, `ai-video-editor`, `post-to-video`, `tesseract-motion`, `enrich-linkedin-engagers`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-content/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-content.toml) |
 | `grokobot-social` | Grokobot Social Growth & Short-Form Motion Specialist | 14 | `post-to-video`, `tesseract-motion`, `ugc-video`, `ugc-studio`, `ai-story-shorts`, `post-engagers`, `enrich-linkedin-engagers`, `grokobot-marketing` | [SPEC.md](grokobot/bots/grokobot-social/SPEC.md) &middot; [TOML](adapters/codex/agents/grokobot-social.toml) |

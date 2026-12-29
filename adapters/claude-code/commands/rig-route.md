@@ -22,6 +22,6 @@ Add `--vertical <slug>` when `--product rig-company-os` (e.g., `cpa-firms`, `con
 ## Guardrails
 
 - `feedback` is disallowed across all 14 RIG commercial products.
-- `google-ads` and `ai-ad-manager` are hard-blocked on `transformfit` (zero third-party ad pixel privacy lock).
+- `google-ads` and any third-party ad pixels/retargeting trackers are hard-blocked on `transformfit` (zero third-party ad pixel privacy lock).
 - Reject all 31 excluded slugs in `products/exclusions.json`.
 - Routing is read-only (`gate_d.send_executed: false`).

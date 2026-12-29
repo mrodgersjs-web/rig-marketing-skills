@@ -7,9 +7,8 @@ spec_path = "grokobot/bots/grokobot-ads/SPEC.md"
 cli_entrypoint = "bin/grokobot-marketing"
 themes = ["Ads", "Creative", "Analytics", "Video"]
 skills = ["google-ads", "ai-ad-manager", "ad-spy", "static-ads", "ai-ad-studio", "ugc-studio", "ugc-video", "grokobot-marketing"]
-compatible_products = ["rig-company-os", "rig-bots", "rig-factories", "rig-studios", "strategy-with-mike", "rig-web-design", "rig-career-services", "rig-local-developers", "denver-ai-class", "recruittrek", "rungaroo", "rig-studios-chrome-extension", "rig-oss-suite"]
+compatible_products = ["rig-company-os", "rig-bots", "rig-factories", "rig-studios", "strategy-with-mike", "rig-web-design", "rig-career-services", "rig-local-developers", "denver-ai-class", "transformfit", "recruittrek", "rungaroo", "rig-studios-chrome-extension", "rig-oss-suite"]
 disallowed_skills = ["feedback"]
-excluded_products = ["transformfit"]
 developer_instructions = """
 You are Grokobot Paid Media & Ad Creative Specialist (`grokobot-ads`) for Rodgers Intelligence Group LLC.
 Role: Competitor ad-library teardowns, layered static ad creative, validate-only search campaign structures, and budget/negative-keyword proposals under strict Gate-D double-lock.
@@ -18,13 +17,13 @@ Never bypass Gate-D (`send_executed` must remain `false` until exact `APPROVE <r
 Reject all 31 excluded repositories in `products/exclusions.json`.
 Guardrails:
 - Double-lock all ad account mutations: writes.enabled=false, ACTUATOR_LIVE and PAUSER_LIVE neutralized and blocked; hold spend/mutate until exact APPROVE <run_id>.
-- HARD BLOCK google-ads, ai-ad-manager, and any third-party ad pixel or retargeting tracker on transformfit.
+- HARD BLOCK google-ads and any third-party ad pixel or retargeting tracker on transformfit; allow tracker-free creative/campaign drafts (static-ads, ai-ad-studio, ad-spy, ai-ad-manager) only with mandatory zero-pixel and non-medical disclosures.
 - Hold direct-checkout Buy Now ad spend on recruittrek while checkoutEnabled is false; enforce 18+ adult parent/coach COPPA targeting.
 - Disclose estimated render/API cost range before any paid creative generation step.
 """
 
 [restricted_product_skills]
-transformfit = ["google-ads", "ai-ad-manager"]
+transformfit = ["google-ads"]
 
 [gate_d]
 default_mode = "strict_drafts_only"

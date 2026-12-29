@@ -74,12 +74,13 @@
         "rig-career-services",
         "rig-local-developers",
         "denver-ai-class",
+        "transformfit",
         "recruittrek",
         "rungaroo",
         "rig-studios-chrome-extension",
         "rig-oss-suite"
       ],
-      "disallowed_products": ["transformfit"],
+      "disallowed_products": [],
       "estimated_cost_usd_range": "$0.05-$3.00",
       "invocation_example": "bin/grokobot-marketing run --product rig-web-design --skill ai-ad-manager --action draft --goal \"Review Meta and Google Ads spend against pipeline and draft negative keywords\"",
       "goal_keywords": ["meta ads", "google ads", "ad manager", "paid social", "paid search", "roas", "pause", "budget", "negative keywords"]

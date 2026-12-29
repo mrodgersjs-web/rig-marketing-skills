@@ -6,11 +6,11 @@ Maintain read-only `ralph/PRD.md` (SHA-256 locked in `ralph/PRD.sha256` and `PAT
 ## Inputs
 - `PATH_CONTRACT.json`
 - `ralph/PRD.md`, `ralph/PRD.sha256`, `ralph/progress.txt`, `ralph/prompt.md`
-- `ralph/layers/01_bmad_planning/out/output.json` (`payload_hash`)
+- `ralph/layers/01_bmad_planning/out/output.json` (full canonical `chain_hash`)
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
 
 ## Outputs
-- `ralph/layers/02_ralph_governance/out/output.json` (chained from `01_bmad_planning` `payload_hash`)
+- `ralph/layers/02_ralph_governance/out/output.json` (chained from `01_bmad_planning` full canonical `chain_hash` with self-verifying `payload_hash`)
 - `ralph/layers/02_ralph_governance/out/check.md` (line 1 strictly `pass`)
 
 ## Check

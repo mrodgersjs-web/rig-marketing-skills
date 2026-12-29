@@ -1205,23 +1205,23 @@ def _validate_pack_json(root: Path) -> list[str]:
                         errors.append(f"pack.json: done_tests[{idx}] disallowed python flag {run[1]!r}")
                     else:
                         target = run[1]
-                        if not (target.startswith("{pack}/") and target.endswith(".py")):
+                        rel_str = target.removeprefix("{pack}/") if target.startswith("{pack}/") else target
+                        rel_path = Path(rel_str)
+                        if (
+                            not target.endswith(".py")
+                            or "{" in rel_str
+                            or "}" in rel_str
+                            or not rel_str
+                            or rel_str.startswith(("/", "\\"))
+                            or "\\" in rel_str
+                            or rel_path.is_absolute()
+                            or ".." in rel_path.parts
+                            or not rel_path.stem
+                            or rel_path.name == ".py"
+                        ):
                             errors.append(
-                                f"pack.json: done_tests[{idx}] python script must match '{{pack}}/.../*.py' (got {target!r})"
+                                f"pack.json: done_tests[{idx}] unsafe or invalid python script path {target!r}"
                             )
-                        else:
-                            rel_str = target.removeprefix("{pack}/")
-                            rel_path = Path(rel_str)
-                            if (
-                                not rel_str
-                                or rel_str.startswith(("/", "\\"))
-                                or "\\" in rel_str
-                                or rel_path.is_absolute()
-                                or ".." in rel_path.parts
-                                or not rel_path.stem
-                                or rel_path.name == ".py"
-                            ):
-                                errors.append(f"pack.json: done_tests[{idx}] unsafe script path in {target!r}")
                 for arg in run[1:]:
                     low_arg = arg.lower()
                     if "http://" in low_arg or "https://" in low_arg:
@@ -1236,8 +1236,16 @@ def _validate_pack_json(root: Path) -> list[str]:
 
             if "expect_stdout_contains" in item:
                 esc = item["expect_stdout_contains"]
-                if not isinstance(esc, list) or not all(isinstance(s, str) and len(s) >= 1 for s in esc):
-                    errors.append(f"pack.json: done_tests[{idx}].expect_stdout_contains must be list of non-empty strings")
+                valid_str = isinstance(esc, str) and len(esc) >= 1
+                valid_list = (
+                    isinstance(esc, list)
+                    and len(esc) >= 1
+                    and all(isinstance(s, str) and len(s) >= 1 for s in esc)
+                )
+                if not (valid_str or valid_list):
+                    errors.append(
+                        f"pack.json: done_tests[{idx}].expect_stdout_contains must be a non-empty string or non-empty list of non-empty strings"
+                    )
 
             if "timeout_s" in item:
                 to = item["timeout_s"]

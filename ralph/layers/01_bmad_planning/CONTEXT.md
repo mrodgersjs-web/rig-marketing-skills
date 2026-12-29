@@ -7,10 +7,10 @@ Verify `_bmad/config.yaml`, `_bmad/workflows/marketing-skills-delivery.yaml`, al
 - `_bmad/config.yaml`, `_bmad/workflows/marketing-skills-delivery.yaml`
 - `_bmad-output/planning-artifacts/*.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `ralph/layers/00_foundation/out/output.json` (`payload_hash`)
+- `ralph/layers/00_foundation/out/output.json` (full canonical `chain_hash`)
 
 ## Outputs
-- `ralph/layers/01_bmad_planning/out/output.json` (chained from `00_foundation` `payload_hash`)
+- `ralph/layers/01_bmad_planning/out/output.json` (chained from `00_foundation` full canonical `chain_hash` with self-verifying `payload_hash`)
 - `ralph/layers/01_bmad_planning/out/check.md` (line 1 strictly `pass`)
 
 ## Check

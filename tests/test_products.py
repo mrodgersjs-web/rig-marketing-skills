@@ -1014,12 +1014,12 @@ class TestPlantedFailures(unittest.TestCase):
             write_json(pb_path, pb)
             self._assert_fails(repo, "transformfit_privacy_compliance")
 
-        # Adding google-ads & ai-ad-manager to transformfit/product.json recommended_skills MUST FAIL both checks
+        # Adding google-ads to transformfit/product.json recommended_skills MUST FAIL both checks
         with tempfile.TemporaryDirectory() as td:
             repo = clone_products_fixture(td)
             tf_path = repo / "products" / "transformfit" / "product.json"
             tf = read_json(tf_path)
-            tf["recommended_skills"].extend(["google-ads", "ai-ad-manager"])
+            tf["recommended_skills"].append("google-ads")
             write_json(tf_path, tf)
             data = self._assert_fails(repo, "transformfit_privacy_compliance")
             self.assertIs(data["compliance_checks"]["skill_references_valid"], False)

@@ -117,7 +117,7 @@ def route_goal(
         if slug in disallowed or product_slug in sk.get("disallowed_products", []):
             reason = (
                 "TransformFit zero-third-party-ad-tracker privacy lock"
-                if product_slug == "transformfit" and slug in ("google-ads", "ai-ad-manager")
+                if product_slug == "transformfit" and slug == "google-ads"
                 else f"Disallowed for product '{product_slug}'"
             )
             excluded_skills.append({"slug": slug, "reason": reason})
@@ -177,19 +177,12 @@ def route_goal(
     )
     ranked = scored_skills[: max(1, top_k)]
 
-    # 3. Determine recommended specialist bot (avoiding pixel-ad bot on transformfit).
+    # 3. Determine recommended specialist bot.
     bots_by_id = {b["bot_id"]: b for b in roster["bots"]}
     for idx, sk in enumerate(ranked[:3]):
         weight = max(1.0, sk["score"]) / (idx + 1)
         bot_id = sk["default_bot"]
-        if product_slug == "transformfit" and bot_id == "grokobot-ads":
-            # Prefer non-pixel specialist (grokobot-cro / grokobot-social / grokobot-seo).
-            alt = next((b for b in sk["assigned_bots"] if b != "grokobot-ads"), "grokobot-cro")
-            bot_id = alt
         bot_scores[bot_id] = bot_scores.get(bot_id, 0.0) + weight
-
-    if product_slug == "transformfit":
-        bot_scores.pop("grokobot-ads", None)
 
     if bot_scores:
         best_bot_id = sorted(bot_scores.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
@@ -204,7 +197,7 @@ def route_goal(
     if product_slug == "transformfit":
         compliance_notes.insert(
             0,
-            "TransformFit privacy lock active: pixel-tracking ad skills (google-ads, ai-ad-manager) are strictly excluded from routing recommendations.",
+            "TransformFit privacy lock active: zero third-party ad pixels or retargeting trackers permitted on transformfit.app (google-ads disallowed; tracker-free ad drafts must honor GPC/DNT and HeyCatch privacy-first analytics).",
         )
     if product_ctx.vertical is not None:
         v = product_ctx.vertical

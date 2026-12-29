@@ -107,11 +107,19 @@ def list_skills(
 def list_bots(root: Path) -> dict[str, Any]:
     """List all 7 canonical marketing specialist Grokobots."""
     roster = load_bot_roster(root)
+    bots = [
+        {
+            **bot,
+            "slug": bot.get("slug") or bot["bot_id"],
+            "skills": list(bot.get("skills") or bot.get("assigned_skills", [])),
+        }
+        for bot in roster["bots"]
+    ]
     return {
         "status": "PASS",
-        "bot_count": len(roster["bots"]),
+        "bot_count": len(bots),
         "gate_d_invariant": roster.get("gate_d_invariant", {}),
-        "bots": roster["bots"],
+        "bots": bots,
         "gate_d": {
             "status": "DRAFT_ONLY_AWAITING_APPROVAL",
             "send_executed": False,
@@ -150,8 +158,6 @@ def _select_bot_for_skill(
     candidates = [skill_meta.get("default_bot")] + list(skill_meta.get("assigned_bots", []))
     for bot_id in candidates:
         if not bot_id or bot_id not in bots_by_id:
-            continue
-        if product_slug == "transformfit" and bot_id == "grokobot-ads":
             continue
         return bots_by_id[bot_id]
     return bots_by_id["grokobot-cro"]
