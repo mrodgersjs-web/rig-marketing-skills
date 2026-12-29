@@ -156,6 +156,14 @@ def _bootstrap_out_root(source_root: Path, out_root: Path) -> None:
         if not out_root.is_dir():
             raise OSError(f"out_root exists and is not a directory: {out_root}")
         _assert_no_symlinks_tree(out_root)
+        for fname in required_files:
+            dst_f = out_root / fname
+            if dst_f.exists() and not dst_f.is_file():
+                raise OSError(f"out_root collision: expected file, found non-file at {dst_f}")
+        for dirname in dir_names:
+            dst_d = out_root / dirname
+            if dst_d.exists() and not dst_d.is_dir():
+                raise OSError(f"out_root collision: expected directory, found non-directory at {dst_d}")
 
     first_created: Path | None = None
     if not out_root.exists():

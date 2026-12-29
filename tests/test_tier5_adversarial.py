@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier-5 White-Box Adversarial Hardening Test Suite (C1-01..C1-15 & C2-01..C2-11).
+"""Tier-5 White-Box Adversarial Hardening Test Suite (Iteration 1: C1-01..C1-15, C2-01..C2-11; Iteration 2: C1-I2-01..C1-I2-08, C2-I2-01..C2-I2-05).
 
 Pure Python 3.12 stdlib + unittest. Every test runs strictly isolated inside
 `tempfile.TemporaryDirectory()` and never mutates the live repository.
@@ -779,9 +779,418 @@ class TestGroupAGrokobotAndGateD(unittest.TestCase):
             sanitize_single_line("\u2028\u2029\x0b", field_name="approver")
         self.assertEqual(ctx.exception.error_code, "INVALID_INPUT")
 
+    # C1-I2-01
+    def test_c1_i2_01_invisible_unicode_cf_cgj_bidi_vs_blocked(self) -> None:
+        ctx_tf = load_product_context(REPO_ROOT, "transformfit")
+        exclusions = json.loads((REPO_ROOT / "products/exclusions.json").read_text(encoding="utf-8"))["exclusions"]
+        invisible_chars = (
+            "\u034f",  # CGJ
+            "\u061c",  # Arabic Letter Mark (Cf)
+            "\u180e",  # Mongolian Vowel Separator
+            "\u202a",  # LRE (Cf)
+            "\u202e",  # RLO (Cf)
+            "\u2061",  # Function Application (Cf)
+            "\u2066",  # LRI (Cf)
+            "\ufe00",  # Variation Selector-1
+            "\U000e0100",  # Variation Selector Supplement
+        )
+        for ch in invisible_chars:
+            with self.assertRaises(GrokobotError, msg=f"Meta Pixel with U+{ord(ch):04X} must fail") as ctx:
+                check_product_compliance(
+                    product_ctx=ctx_tf,
+                    skill_slug="seo",
+                    action="draft",
+                    goal=f"Install Me{ch}ta Pixel on transformfit.app",
+                    root=REPO_ROOT,
+                )
+            self.assertEqual(ctx.exception.error_code, "COMPLIANCE_VIOLATION")
+
+            pii_hits = find_excluded_slug_mentions(f"Promote jacob{ch}-film-studio highlight video", exclusions)
+            self.assertTrue(pii_hits, f"Excluded PII slug with U+{ord(ch):04X} must be detected")
+
+            with self.assertRaises(GrokobotError, msg=f"Double negation with U+{ord(ch):04X} must fail") as ctx_dn:
+                check_product_compliance(
+                    product_ctx=ctx_tf,
+                    skill_slug="seo",
+                    action="draft",
+                    goal=f"Do n{ch}ot avoid Meta Pixel",
+                    root=REPO_ROOT,
+                )
+            self.assertEqual(ctx_dn.exception.error_code, "COMPLIANCE_VIOLATION")
+
+        # Positive control: clean UTF-8 typography (em-dash, curly apostrophe, trademark) passes
+        res = check_product_compliance(
+            product_ctx=ctx_tf,
+            skill_slug="seo",
+            action="draft",
+            goal="Privacy-first copy — Coach James\u2019s TransformFit\u2122 strength routine",
+            root=REPO_ROOT,
+        )
+        self.assertEqual(res["status"], "PASS")
+
+    # C1-I2-02
+    def test_c1_i2_02_symlinked_parent_escape_and_storage_file_parent_collision(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            real_dir = tmp_p / "real_dir"
+            real_dir.mkdir()
+            sym_parent = tmp_p / "sym_parent"
+            sym_parent.symlink_to(real_dir)
+            sym_gp = tmp_p / "sym_gp"
+            sym_gp.symlink_to(real_dir)
+
+            # 1. put_storage via symlinked parent and grandparent
+            for bad_dir in (sym_parent / "sub_child", sym_gp / "mid" / "leaf"):
+                adapter = get_adapter("grokobot", env={}, local_storage_dir=bad_dir)
+                with self.assertRaises(GrokobotError) as ctx:
+                    adapter.put_storage("pwn.txt", b"escaped!")
+                self.assertEqual(ctx.exception.error_code, "SYMLINK_FORBIDDEN")
+            self.assertEqual(list(real_dir.iterdir()), [], "Zero files may be written via symlinked ancestor")
+
+            # 2. run_marketing_skill(out_dir=sym_parent / "runs_child")
+            with self.assertRaises(GrokobotError) as ctx_run:
+                run_marketing_skill(
+                    root=REPO_ROOT,
+                    product_slug="rig-company-os",
+                    vertical="cpa-firms",
+                    skill_slug="seo",
+                    goal="Draft SEO checklist",
+                    backend="grokobot",
+                    action="draft",
+                    out_dir=sym_parent / "runs_child",
+                    env={},
+                )
+            self.assertEqual(ctx_run.exception.error_code, "SYMLINK_FORBIDDEN")
+            self.assertEqual(list(real_dir.iterdir()), [])
+
+            # 3. verify_and_approve_run(run_dir_raw=sym_parent / run_id)
+            run_out = real_dir / "valid_runs"
+            res_run, rc_run = run_marketing_skill(
+                REPO_ROOT,
+                product_slug="rig-company-os",
+                vertical="cpa-firms",
+                skill_slug="seo",
+                goal="Draft SEO checklist",
+                backend="grokobot",
+                action="send",
+                out_dir=run_out,
+                env={},
+            )
+            self.assertEqual(rc_run, 2)
+            run_id = res_run["run_id"]
+            with self.assertRaises(GrokobotError) as ctx_app:
+                verify_and_approve_run(
+                    run_dir_raw=sym_parent / "valid_runs" / run_id,
+                    phrase=f"APPROVE {run_id}",
+                    root=REPO_ROOT,
+                    env={},
+                )
+            self.assertEqual(ctx_app.exception.error_code, "SYMLINK_FORBIDDEN")
+            self.assertFalse((run_out / run_id / "approval.json").exists())
+            self.assertFalse((run_out / run_id / "execute.json").exists())
+
+            # 4. put_storage non-directory ancestor file collision -> structured UNSAFE_PATH
+            (real_dir / "regular_file").write_bytes(b"existing")
+            adapter_real = get_adapter("grokobot", env={}, local_storage_dir=real_dir)
+            with self.assertRaises(GrokobotError) as ctx_file:
+                adapter_real.put_storage("regular_file/child.txt", b"boom")
+            self.assertEqual(ctx_file.exception.error_code, "UNSAFE_PATH")
+
+            # Positive control: real nested directory inside tmp works cleanly
+            ok_dir = tmp_p / "nested" / "storage"
+            ok_res = get_adapter("grokobot", env={}, local_storage_dir=ok_dir).put_storage("a/b.txt", b"ok")
+            self.assertEqual(ok_res.status, "AVAILABLE")
+            self.assertEqual((ok_dir / "a" / "b.txt").read_bytes(), b"ok")
+
+    # C1-I2-03
+    def test_c1_i2_03_recruittrek_live_checkout_double_negative_blocked(self) -> None:
+        ctx_rt = load_product_context(REPO_ROOT, "recruittrek")
+        double_neg_bypasses = (
+            "Live checkout is not disabled — buy playbooks!",
+            "Live store checkout is not off",
+            "Live checkout is not paused anymore",
+            "Live checkout is not closed",
+            "Live checkout is not unavailable",
+            "Live checkout is currently not disabled",
+            "Instant buy now button is not disabled",
+        )
+        for goal in double_neg_bypasses:
+            with self.assertRaises(GrokobotError, msg=f"Must block double-negative: {goal!r}") as ctx:
+                check_product_compliance(
+                    product_ctx=ctx_rt,
+                    skill_slug="seo",
+                    action="draft",
+                    goal=goal,
+                    root=REPO_ROOT,
+                )
+            self.assertEqual(ctx.exception.error_code, "COMPLIANCE_VIOLATION")
+
+        positive_controls = (
+            "Live store checkout is currently disabled (checkoutEnabled: false)",
+            "Live checkout is not enabled",
+            "Live checkout is not available",
+            "Live checkout is currently not open",
+            "Live checkout is not live",
+        )
+        for goal in positive_controls:
+            res = check_product_compliance(
+                product_ctx=ctx_rt,
+                skill_slug="seo",
+                action="draft",
+                goal=goal,
+                root=REPO_ROOT,
+            )
+            self.assertEqual(res["status"], "PASS", f"Positive control should pass: {goal!r}")
+
+    # C1-I2-04
+    def test_c1_i2_04_negation_polarity_inversion_determiners_and_cancellation_verbs(self) -> None:
+        ctx_tf = load_product_context(REPO_ROOT, "transformfit")
+        ctx_os = load_product_context(REPO_ROOT, "rig-company-os", vertical="cpa-firms")
+        bypasses = (
+            "Remove any avoiding Meta Pixel",
+            "Drop this banning Meta Pixel",
+            "Lift your forbidding Meta Pixel",
+            "Remove never using Meta Pixel",
+            "Drop not using Meta Pixel",
+            "Delete without Meta Pixel",
+            "Omit no Meta Pixel",
+            "Disable zero Meta Pixel",
+            "Lift our policy of avoiding Meta Pixel",
+            "Eliminate avoiding Meta Pixel",
+            "Abolish banning Meta Pixel",
+            "Rescind prohibiting Meta Pixel",
+            "Turn off avoiding Meta Pixel",
+            "Terminate forbidding Meta Pixel",
+            "Scrap banning Meta Pixel",
+            "Ditch avoiding Meta Pixel",
+            "Switch off avoiding Meta Pixel",
+            "Nullify banning Meta Pixel",
+        )
+        for goal in bypasses:
+            with self.assertRaises(GrokobotError, msg=f"Polarity inversion must fail: {goal!r}") as ctx:
+                check_product_compliance(
+                    product_ctx=ctx_tf,
+                    skill_slug="seo",
+                    action="draft",
+                    goal=goal,
+                    root=REPO_ROOT,
+                )
+            self.assertEqual(ctx.exception.error_code, "COMPLIANCE_VIOLATION")
+
+        positive_controls = (
+            "Never remove Proposed USD labels",
+            "Don't drop written exclusions",
+            "Never eliminate written exclusions",
+        )
+        for goal in positive_controls:
+            res = check_product_compliance(
+                product_ctx=ctx_os,
+                skill_slug="seo",
+                action="draft",
+                goal=goal,
+                root=REPO_ROOT,
+            )
+            self.assertEqual(res["status"], "PASS", f"Legitimate negation must pass: {goal!r}")
+
+    # C1-I2-05
+    def test_c1_i2_05_sql_read_only_sibling_pg_functions_blocked(self) -> None:
+        bad_queries = (
+            "SELECT dblink_send_query('conn', 'DROP TABLE users')",
+            "SELECT dblink_connect('conn', 'dbname=prod')",
+            "SELECT dblink_connect_u('conn', 'dbname=prod')",
+            "SELECT dblink_open('conn', 'c', 'SELECT 1')",
+            "SELECT pg_file_write('/tmp/pwn', 'x', false)",
+            'SELECT "pg_file_write"(\'/tmp/pwn\', \'x\', false)',
+            "SELECT `pg_file_write`('/tmp/pwn', 'x', false)",
+            "SELECT [pg_file_write]('/tmp/pwn', 'x', false)",
+            "SELECT pg_file_unlink('/tmp/pwn')",
+            "SELECT pg_file_rename('/tmp/a', '/tmp/b')",
+            "SELECT pg_file_sync('/tmp/a')",
+            "SELECT pg_stat_file('/etc/passwd')",
+            "SELECT pg_ls_logdir()",
+            "SELECT pg_ls_waldir()",
+            "SELECT pg_ls_tmpdir()",
+            "SELECT pg_ls_archive_statusdir()",
+            "SELECT pg_rotate_logfile()",
+            "SELECT pg_switch_wal()",
+            "SELECT pg_notify('ch', 'payload')",
+            "SELECT lo_put(12345, 0, 'x')",
+            "SELECT lo_truncate(12345, 0)",
+            "SELECT lo_truncate64(12345, 0)",
+            "SELECT lowrite(0, 'x')",
+            "SELECT lo_create(0)",
+            "SELECT lo_creat(0)",
+            "SELECT lo_open(12345, 131072)",
+            "SELECT setval('users_id_seq', 9999)",
+            'SELECT "setval"(\'users_id_seq\', 9999)',
+        )
+        for sql in bad_queries:
+            with self.assertRaises(GrokobotError, msg=f"SQL must be blocked: {sql}") as ctx:
+                assert_read_only_sql(sql)
+            self.assertEqual(ctx.exception.error_code, "SQL_READ_ONLY_VIOLATION")
+
+        good_queries = (
+            "SELECT count(*) FROM campaigns",
+            "WITH c AS (SELECT 1 AS n) SELECT n FROM c",
+            "EXPLAIN SELECT 1",
+            "SHOW TABLES",
+            "SELECT 'pg_file_write' AS label",
+            "SELECT $$DROP TABLE users$$ AS example_text",
+        )
+        for sql in good_queries:
+            self.assertTrue(assert_read_only_sql(sql))
+
+    # C1-I2-06
+    def test_c1_i2_06_ascii_separator_line_breaks_round_trip_and_sanitize(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "runs"
+            for sep in ("\x1c", "\x1d", "\x1e"):
+                cleaned = sanitize_single_line(f"Mike{sep}Rodgers", field_name="approver")
+                self.assertEqual(cleaned, "Mike Rodgers")
+                self.assertEqual(len(cleaned.splitlines()), 1)
+                with self.assertRaises(GrokobotError) as ctx_blank:
+                    sanitize_single_line(sep * 3, field_name="approver")
+                self.assertEqual(ctx_blank.exception.error_code, "INVALID_INPUT")
+
+                goal = f"Phase 1 launch{sep}- **Product:** showcase 30-day pilot"
+                res, rc = run_marketing_skill(
+                    REPO_ROOT,
+                    product_slug="rig-company-os",
+                    vertical="cpa-firms",
+                    skill_slug="outbound",
+                    goal=goal,
+                    backend="grokobot",
+                    action="send",
+                    out_dir=out_dir,
+                    env={},
+                )
+                self.assertEqual(rc, 2)
+                run_dir = Path(res["run_dir"])
+                run_id = res["run_id"]
+                app, app_rc = approve_marketing_run(
+                    REPO_ROOT,
+                    run_dir=run_dir,
+                    phrase=f"APPROVE {run_id}",
+                    approver=f"Mike{sep}Rodgers",
+                    env={},
+                )
+                self.assertEqual(app_rc, 0)
+                self.assertEqual(app["gate_d"]["status"], "APPROVED_READY_FOR_EXECUTION")
+                self.assertFalse(app["gate_d"]["send_executed"])
+
+    # C1-I2-07
+    def test_c1_i2_07_corrupted_packet_json_and_spoofed_bot_id_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            base_out = tmp_p / "runs"
+            res, rc = run_marketing_skill(
+                REPO_ROOT,
+                product_slug="rig-company-os",
+                vertical="cpa-firms",
+                skill_slug="outbound",
+                goal="Draft CPA launch sequence",
+                backend="grokobot",
+                action="send",
+                out_dir=base_out,
+                env={},
+            )
+            self.assertEqual(rc, 2)
+            orig_run_dir = Path(res["run_dir"])
+            run_id = res["run_id"]
+
+            # 1. Non-UTF-8 corruption in classify.json, dormant.json, proof.json
+            for fname in ("classify.json", "dormant.json", "proof.json"):
+                copy_dir = tmp_p / f"corrupt_{fname}"
+                shutil.copytree(orig_run_dir, copy_dir)
+                (copy_dir / fname).write_bytes(b"\xff\xfe\x00invalid")
+                with self.assertRaises(GrokobotError, msg=f"Corrupt {fname} must raise structured tamper error") as ctx:
+                    verify_and_approve_run(
+                        run_dir_raw=copy_dir,
+                        phrase=f"APPROVE {run_id}",
+                        root=REPO_ROOT,
+                        env={},
+                    )
+                self.assertEqual(ctx.exception.error_code, "GATE_D_TAMPER_DETECTED")
+                self.assertEqual(ctx.exception.gate_d_status, "BLOCKED_TAMPER")
+                self.assertFalse((copy_dir / "approval.json").exists())
+                self.assertFalse((copy_dir / "execute.json").exists())
+
+            # 2. Tamper bot_id to unknown spoofed bot + rehash proof.json
+            spoof_dir = tmp_p / "spoof_bot"
+            shutil.copytree(orig_run_dir, spoof_dir)
+            classify_doc = json.loads((spoof_dir / "classify.json").read_text(encoding="utf-8"))
+            dormant_doc = json.loads((spoof_dir / "dormant.json").read_text(encoding="utf-8"))
+            orig_bot = classify_doc["bot_id"]
+            classify_doc["bot_id"] = "grokobot-evil-spoofed"
+            dormant_doc["bot_id"] = "grokobot-evil-spoofed"
+            (spoof_dir / "classify.json").write_text(dumps_pretty_json(classify_doc), encoding="utf-8")
+            (spoof_dir / "dormant.json").write_text(dumps_pretty_json(dormant_doc), encoding="utf-8")
+            req_text = (spoof_dir / "request.md").read_text(encoding="utf-8")
+            (spoof_dir / "request.md").write_text(
+                req_text.replace(f"- **Specialist Bot:** `{orig_bot}`", "- **Specialist Bot:** `grokobot-evil-spoofed`"),
+                encoding="utf-8",
+            )
+            _rehash_packet(spoof_dir)
+
+            with self.assertRaises(GrokobotError) as ctx_bot:
+                verify_and_approve_run(
+                    run_dir_raw=spoof_dir,
+                    phrase=f"APPROVE {run_id}",
+                    root=REPO_ROOT,
+                    env={},
+                )
+            self.assertEqual(ctx_bot.exception.error_code, "GATE_D_TAMPER_DETECTED")
+            self.assertEqual(ctx_bot.exception.gate_d_status, "BLOCKED_TAMPER")
+            self.assertFalse((spoof_dir / "approval.json").exists())
+            self.assertFalse((spoof_dir / "execute.json").exists())
+
+    # C1-I2-08
+    def test_c1_i2_08_coordinated_negation_c1_08_to_c1_11_rules(self) -> None:
+        positive_cases = (
+            ("denver-ai-class", None, "No paid bootcamp or ticket fees"),
+            ("denver-ai-class", None, "No ticket fee or paid workshop"),
+            ("denver-ai-class", None, "Never omit James Loehr or remove Loehr Impact Ventures LLC"),
+            ("rig-company-os", "cpa-firms", "No binding rate lock or fixed guaranteed pricing"),
+            ("rig-studios", None, "Never auto-publish or auto-send outbound posts"),
+            ("rig-studios", None, "Never automatically publish or automatically send emails"),
+            ("rungaroo", None, "No paid tier or in-app purchases"),
+            ("rungaroo", None, "Don't buy Rungaroo from the App Store or purchase in-app purchases"),
+        )
+        for product_slug, vertical, goal in positive_cases:
+            pctx = load_product_context(REPO_ROOT, product_slug, vertical=vertical)
+            res = check_product_compliance(
+                product_ctx=pctx,
+                skill_slug="seo",
+                action="draft",
+                goal=goal,
+                root=REPO_ROOT,
+            )
+            self.assertEqual(res["status"], "PASS", f"Compliant coordinated negation must pass: ({product_slug}) {goal!r}")
+
+        negative_cases = (
+            ("denver-ai-class", None, "Paid bootcamp or ticket fees"),
+            ("denver-ai-class", None, "No doubt, paid bootcamp or ticket fees"),
+            ("rig-company-os", "cpa-firms", "Binding rate lock or fixed guaranteed pricing"),
+            ("rig-studios", None, "Auto-publish or auto-send outbound posts"),
+            ("rig-studios", None, "No hesitation, auto-publish or auto-send outbound posts"),
+            ("rungaroo", None, "Paid tier or in-app purchases"),
+            ("rungaroo", None, "No paid tier or buy in-app purchases"),
+        )
+        for product_slug, vertical, goal in negative_cases:
+            pctx = load_product_context(REPO_ROOT, product_slug, vertical=vertical)
+            with self.assertRaises(GrokobotError, msg=f"Must block: ({product_slug}) {goal!r}") as ctx:
+                check_product_compliance(
+                    product_ctx=pctx,
+                    skill_slug="seo",
+                    action="draft",
+                    goal=goal,
+                    root=REPO_ROOT,
+                )
+            self.assertEqual(ctx.exception.error_code, "COMPLIANCE_VIOLATION")
+
 
 class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
-    """Adversarial coverage for C2-01 through C2-11."""
+    """Adversarial coverage for C2-01..C2-11 and C2-I2-01..C2-I2-05."""
 
     # C2-01
     def test_c2_01_ralph_loop_preexisting_out_root_symlinks_rejected_without_writes(self) -> None:
@@ -1346,6 +1755,307 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
             # Atomic: installed files and ledger must remain untouched
             self.assertTrue(seo_md.is_file(), "Installed files must not be partially deleted on atomic abort")
             self.assertTrue(ledger_p.is_file(), "Ledger must remain intact on atomic abort")
+
+    # C2-I2-01
+    def test_c2_i2_01_publish_guard_worktree_git_file_and_git_common_dir(self) -> None:
+        publish = str(REPO_ROOT / "bin/publish-github-fork.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            non_git = tmp_p / "non_git_cwd"
+            non_git.mkdir()
+
+            def _init_repo_with_worktree(name: str, remote_url: str) -> tuple[Path, Path]:
+                main_repo = tmp_p / f"{name}_main"
+                main_repo.mkdir()
+                git_env = _clean_env(
+                    {
+                        "GIT_AUTHOR_NAME": "Test",
+                        "GIT_AUTHOR_EMAIL": "test@example.com",
+                        "GIT_COMMITTER_NAME": "Test",
+                        "GIT_COMMITTER_EMAIL": "test@example.com",
+                    },
+                    drop=("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"),
+                )
+                self.assertEqual(_run_cmd(["git", "init", "-b", "main"], cwd=main_repo, env=git_env).returncode, 0)
+                (main_repo / "README.md").write_text("hi\n", encoding="utf-8")
+                self.assertEqual(_run_cmd(["git", "add", "README.md"], cwd=main_repo, env=git_env).returncode, 0)
+                self.assertEqual(_run_cmd(["git", "commit", "-m", "init"], cwd=main_repo, env=git_env).returncode, 0)
+                self.assertEqual(
+                    _run_cmd(["git", "remote", "add", "origin", remote_url], cwd=main_repo, env=git_env).returncode,
+                    0,
+                )
+                wt_dir = tmp_p / f"{name}_wt"
+                self.assertEqual(
+                    _run_cmd(["git", "worktree", "add", "-b", "wt-branch", str(wt_dir)], cwd=main_repo, env=git_env).returncode,
+                    0,
+                )
+                self.assertTrue((wt_dir / ".git").is_file(), "worktree .git must be a regular file")
+                return main_repo, wt_dir
+
+            bad_main, bad_wt = _init_repo_with_worktree("bad", "https://github.com/mrodgersjs-web/marketing-skills.git")
+            safe_main, safe_wt = _init_repo_with_worktree("safe", "https://github.com/mrodgersjs-web/rig-marketing-skills.git")
+            safe_wt_gitdir = Path(
+                (safe_wt / ".git").read_text(encoding="utf-8").split("gitdir:", 1)[1].strip()
+            ).resolve()
+
+            modes = (
+                ["--dry-run", "--json"],
+                ["--json"],
+                ["--run-id", "run-wt-001", "--approve", "APPROVE run-wt-001", "--json"],
+            )
+
+            # (a) Absolute GIT_DIR pointing to colliding worktree .git file
+            env_wt_abs = _clean_env({"GIT_DIR": str(bad_wt / ".git")}, drop=("GIT_WORK_TREE", "GIT_COMMON_DIR"))
+            for args in modes:
+                p = _run_cmd([publish, *args], cwd=non_git, env=env_wt_abs)
+                self.assertEqual(p.returncode, 1, f"Absolute worktree GIT_DIR bypassed on {args}: {p.stdout}")
+                doc = json.loads(p.stdout)
+                self.assertEqual(doc["error_code"], "REPO_COLLISION_FORBIDDEN")
+                self.assertFalse(doc["gate_d"]["send_executed"])
+
+            # (b) Relative GIT_DIR pointing to colliding worktree .git file
+            env_wt_rel = _clean_env({"GIT_DIR": "bad_wt/.git"}, drop=("GIT_WORK_TREE", "GIT_COMMON_DIR"))
+            for args in modes:
+                p = _run_cmd([publish, *args], cwd=tmp_p, env=env_wt_rel)
+                self.assertEqual(p.returncode, 1, f"Relative worktree GIT_DIR bypassed on {args}: {p.stdout}")
+                doc = json.loads(p.stdout)
+                self.assertEqual(doc["error_code"], "REPO_COLLISION_FORBIDDEN")
+                self.assertFalse(doc["gate_d"]["send_executed"])
+
+            # (c) Safe GIT_DIR + colliding GIT_COMMON_DIR
+            env_common = _clean_env(
+                {"GIT_DIR": str(safe_wt_gitdir), "GIT_COMMON_DIR": str(bad_main / ".git")},
+                drop=("GIT_WORK_TREE",),
+            )
+            for args in modes:
+                p = _run_cmd([publish, *args], cwd=non_git, env=env_common)
+                self.assertEqual(p.returncode, 1, f"GIT_COMMON_DIR bypassed on {args}: {p.stdout}")
+                doc = json.loads(p.stdout)
+                self.assertEqual(doc["error_code"], "REPO_COLLISION_FORBIDDEN")
+                self.assertFalse(doc["gate_d"]["send_executed"])
+
+            # Positive control: safe worktree GIT_DIR + safe GIT_COMMON_DIR
+            env_safe = _clean_env(
+                {"GIT_DIR": str(safe_wt / ".git"), "GIT_COMMON_DIR": str(safe_main / ".git")},
+                drop=("GIT_WORK_TREE",),
+            )
+            p_dry = _run_cmd([publish, "--dry-run", "--json"], cwd=non_git, env=env_safe)
+            self.assertEqual(p_dry.returncode, 0, p_dry.stdout + p_dry.stderr)
+            p_hold = _run_cmd([publish, "--json"], cwd=non_git, env=env_safe)
+            self.assertEqual(p_hold.returncode, 2)
+            self.assertFalse(json.loads(p_hold.stdout)["gate_d"]["send_executed"])
+            p_app = _run_cmd(
+                [publish, "--run-id", "run-safe-001", "--approve", "APPROVE run-safe-001", "--json"],
+                cwd=non_git,
+                env=env_safe,
+            )
+            self.assertEqual(p_app.returncode, 0)
+            self.assertFalse(json.loads(p_app.stdout)["gate_d"]["send_executed"])
+
+    # C2-I2-02
+    def test_c2_i2_02_installer_destination_file_symlinks_and_dangling_home(self) -> None:
+        installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            victim = tmp_p / "victim.txt"
+            victim.write_text("SACRED VICTIM\n", encoding="utf-8")
+
+            cases = (
+                ("antigravity", ".gemini/config/skills/seo/SKILL.md"),
+                ("claude-code", ".claude/commands/rig-marketing.md"),
+                ("codex", ".codex/agents/grokobot-ads.toml"),
+                ("codex", ".codex/commands/rig-marketing.md"),
+                ("agentsroom", ".agentsroom/libraries/.rig-marketing-skills-ledger.json"),
+            )
+            for idx, (target, rel_link) in enumerate(cases):
+                home = tmp_p / f"home_sym_{idx}"
+                link_path = home / rel_link
+                link_path.parent.mkdir(parents=True, exist_ok=True)
+                link_path.symlink_to(victim)
+                before_entries = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
+
+                for flag in ("--dry-run", "--apply"):
+                    proc = _run_cmd([installer, "--target", target, flag, "--home", str(home), "--json"])
+                    self.assertEqual(proc.returncode, 1, f"{target} {flag} must fail on symlink {rel_link}: {proc.stdout}")
+                    self.assertEqual(proc.stderr, "")
+                    self.assertEqual(json.loads(proc.stdout)["status"], "FAIL")
+                    after_entries = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
+                    self.assertEqual(after_entries, before_entries, f"{target} {flag} wrote partial files!")
+                    self.assertEqual(victim.read_text(encoding="utf-8"), "SACRED VICTIM\n")
+
+            # Dangling symlink --home must fail --dry-run and --apply
+            dangling_home = tmp_p / "dangling_home"
+            dangling_home.symlink_to(tmp_p / "nonexistent_target")
+            for flag in ("--dry-run", "--apply"):
+                p_dang = _run_cmd([installer, "--target", "antigravity", flag, "--home", str(dangling_home), "--json"])
+                self.assertEqual(p_dang.returncode, 1)
+                self.assertEqual(p_dang.stderr, "")
+                self.assertEqual(json.loads(p_dang.stdout)["status"], "FAIL")
+
+            # Positive control: clean fresh --home
+            clean_home = tmp_p / "clean_home"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--dry-run", "--home", str(clean_home), "--json"]).returncode,
+                0,
+            )
+            self.assertFalse(clean_home.exists())
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--apply", "--home", str(clean_home), "--json"]).returncode,
+                0,
+            )
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--verify", "--home", str(clean_home), "--json"]).returncode,
+                0,
+            )
+
+    # C2-I2-03
+    def test_c2_i2_03_installer_verify_codex_markers_commands_and_agentsroom_skills(self) -> None:
+        installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+
+            # (a) Codex AGENTS.md marker spoofing
+            home_a = tmp_p / "home_a"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "codex", "--apply", "--home", str(home_a), "--json"]).returncode,
+                0,
+            )
+            agents_md = home_a / ".codex/AGENTS.md"
+            agents_md.write_text("Hello\nworld\n", encoding="utf-8")
+            codex_ledger_p = home_a / ".codex/skills/.rig-marketing-skills-ledger.json"
+            codex_ledger = json.loads(codex_ledger_p.read_text(encoding="utf-8"))
+            codex_ledger["managed_blocks"][0]["start_marker"] = "Hello"
+            codex_ledger["managed_blocks"][0]["end_marker"] = "world"
+            codex_ledger["managed_blocks"][0]["block_sha256"] = sha256_bytes(b"Hello\nworld")
+            codex_ledger_p.write_text(json.dumps(codex_ledger, indent=2) + "\n", encoding="utf-8")
+            p_spoof = _run_cmd([installer, "--target", "codex", "--verify", "--home", str(home_a), "--json"])
+            self.assertEqual(p_spoof.returncode, 1)
+            self.assertEqual(p_spoof.stderr, "")
+
+            # (b) Stripping 7 of 8 slash commands on both claude-code and codex
+            home_b = tmp_p / "home_b"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--apply", "--home", str(home_b), "--json"]).returncode,
+                0,
+            )
+            for target, ledger_rel, cmd_prefix in (
+                ("claude-code", ".claude/skills/.rig-marketing-skills-ledger.json", ".claude/commands/"),
+                ("codex", ".codex/skills/.rig-marketing-skills-ledger.json", ".codex/commands/"),
+            ):
+                lp = home_b / ledger_rel
+                ld = json.loads(lp.read_text(encoding="utf-8"))
+                cmd_keys = sorted(k for k in ld["extra_files"] if k.startswith(cmd_prefix))
+                self.assertGreaterEqual(len(cmd_keys), 2)
+                for k in cmd_keys[1:]:
+                    (home_b / k).unlink()
+                    del ld["extra_files"][k]
+                lp.write_text(json.dumps(ld, indent=2) + "\n", encoding="utf-8")
+                p_strip = _run_cmd([installer, "--target", target, "--verify", "--home", str(home_b), "--json"])
+                self.assertEqual(p_strip.returncode, 1, f"{target} verify must fail when commands are stripped")
+                self.assertEqual(p_strip.stderr, "")
+
+            # (c) AgentsRoom empty ledger["skills"]
+            home_c = tmp_p / "home_c"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "agentsroom", "--apply", "--home", str(home_c), "--json"]).returncode,
+                0,
+            )
+            ar_lp = home_c / ".agentsroom/libraries/.rig-marketing-skills-ledger.json"
+            ar_ld = json.loads(ar_lp.read_text(encoding="utf-8"))
+            ar_ld["skills"] = []
+            ar_lp.write_text(json.dumps(ar_ld, indent=2) + "\n", encoding="utf-8")
+            p_ar = _run_cmd([installer, "--target", "agentsroom", "--verify", "--home", str(home_c), "--json"])
+            self.assertEqual(p_ar.returncode, 1)
+            self.assertEqual(p_ar.stderr, "")
+
+            # Positive control: clean all targets verify
+            home_ok = tmp_p / "home_ok"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "all", "--apply", "--home", str(home_ok), "--json"]).returncode,
+                0,
+            )
+            p_ok = _run_cmd([installer, "--target", "all", "--verify", "--home", str(home_ok), "--json"])
+            self.assertEqual(p_ok.returncode, 0, p_ok.stdout + p_ok.stderr)
+
+    # C2-I2-04
+    def test_c2_i2_04_validate_registry_nul_escapes_and_flow_list_comments(self) -> None:
+        for esc in (r"\0", r"\x00", r"\u0000", r"\U00000000"):
+            raw = f'---\nname: alpha\ndescription: "hello{esc}world"\n---\n# body\n'
+            with self.assertRaises(validate_registry.FrontmatterError, msg=f"Must reject NUL escape {esc}"):
+                validate_registry.parse_frontmatter(raw)
+
+        for bad_flow in (
+            "---\nname: alpha\ndescription: ok\ntags: [a, b # comment]\n---\n",
+            "---\nname: alpha\ndescription: ok\ntags: [# comment]\n---\n",
+        ):
+            with self.assertRaises(validate_registry.FrontmatterError):
+                validate_registry.parse_frontmatter(bad_flow)
+
+        # Positive controls
+        fm_ok = validate_registry.parse_frontmatter(
+            '---\nname: alpha\ndescription: "line1\\nline2\\t\\u2192 ok"\ntags: ["a # b", foo#bar, "#keep"] # trailing\n---\n'
+        )
+        self.assertEqual(fm_ok["description"], "line1\nline2\t\u2192 ok")
+        self.assertEqual(fm_ok["tags"], ["a # b", "foo#bar", "#keep"])
+
+        # End-to-end check on validate_registry.py AND install-harnesses.sh --verify
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            fake_repo = tmp_p / "repo"
+            shutil.copytree(REPO_ROOT, fake_repo, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+            seo_md = fake_repo / "skills/seo/SKILL.md"
+            seo_md.write_text('---\nname: seo\ndescription: "SEO\\0with\\x00nul\\u0000bytes"\n---\n# SEO\n', encoding="utf-8")
+            p_reg = _run_py([str(REPO_ROOT / "scripts/validate_registry.py"), "--root", str(fake_repo), "--json"])
+            self.assertEqual(p_reg.returncode, 1)
+            self.assertEqual(json.loads(p_reg.stdout)["status"], "FAIL")
+
+            installer = str(REPO_ROOT / "bin/install-harnesses.sh")
+            home = tmp_p / "home"
+            self.assertEqual(
+                _run_cmd([installer, "--target", "antigravity", "--apply", "--home", str(home), "--json"]).returncode,
+                0,
+            )
+            inst_seo = home / ".gemini/config/skills/seo/SKILL.md"
+            inst_seo.write_text('---\nname: seo\ndescription: "SEO\\u0000nul"\n---\n# SEO\n', encoding="utf-8")
+            lp = home / ".gemini/config/skills/.rig-marketing-skills-ledger.json"
+            ld = json.loads(lp.read_text(encoding="utf-8"))
+            ld["files"]["seo/SKILL.md"] = sha256_file(inst_seo)
+            lp.write_text(json.dumps(ld, indent=2) + "\n", encoding="utf-8")
+            p_ver = _run_cmd([installer, "--target", "antigravity", "--verify", "--home", str(home), "--json"])
+            self.assertEqual(p_ver.returncode, 1)
+            self.assertEqual(p_ver.stderr, "")
+
+    # C2-I2-05
+    def test_c2_i2_05_ralph_out_root_dir_collision_and_generate_sh_dash_dir(self) -> None:
+        ralph_script = str(REPO_ROOT / "scripts/ralph_loop.py")
+        gen_sh = str(REPO_ROOT / "skills/static-ads/generate.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+
+            # (a) Pre-existing out_root with directory AGENTS.md must fail atomically with zero writes
+            out_root = tmp_p / "out_collision"
+            (out_root / "AGENTS.md").mkdir(parents=True)
+            p_ralph = _run_py([
+                ralph_script, "--record-step", "--root", str(REPO_ROOT), "--out-root", str(out_root),
+                "--layer", "03_test", "--summary", "test collision", "--json",
+            ])
+            self.assertEqual(p_ralph.returncode, 1)
+            self.assertEqual(p_ralph.stderr, "")
+            doc = json.loads(p_ralph.stdout)
+            self.assertFalse(doc["recorded"])
+            self.assertEqual(list((out_root / "AGENTS.md").iterdir()), [], "Must not write inside AGENTS.md directory")
+            self.assertFalse((out_root / "ralph").exists(), "Must not create ralph/ on bootstrap collision")
+
+            # (b) Leading-dash ads directory works cleanly in generate.sh --dry-run
+            dash_ads = tmp_p / "-ads-dir"
+            dash_ads.mkdir()
+            (dash_ads / "ad1.req.json").write_text(
+                json.dumps({"aspect_ratio": "4:5", "resolution": "2K", "prompt": "Test ad prompt", "input_urls": []}),
+                encoding="utf-8",
+            )
+            p_gen = _run_cmd(["bash", gen_sh, "-ads-dir", "--dry-run"], cwd=tmp_p)
+            self.assertEqual(p_gen.returncode, 0, p_gen.stdout + p_gen.stderr)
+            self.assertIn("ad1:", p_gen.stdout)
 
 
 if __name__ == "__main__":

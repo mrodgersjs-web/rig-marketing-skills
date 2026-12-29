@@ -105,7 +105,6 @@ DOUBLE_QUOTE_ESCAPES = {
     "t": "\t",
     "b": "\b",
     "f": "\f",
-    "0": "\0",
     "a": "\a",
     "v": "\v",
     "e": "\x1b",
@@ -156,18 +155,23 @@ def _parse_double_quoted(lines: list[str], start_idx: int, raw: str) -> tuple[st
                 if esc in DOUBLE_QUOTE_ESCAPES:
                     out.append(DOUBLE_QUOTE_ESCAPES[esc])
                     pos += 1
+                elif esc == "0":
+                    raise FrontmatterError(f"line {idx + 2}: NUL escape '\\0' not allowed in frontmatter")
                 elif esc == "x":
                     hex_str = cur[pos + 1 : pos + 3]
                     if len(hex_str) != 2 or not re.fullmatch(r"[0-9A-Fa-f]{2}", hex_str):
                         raise FrontmatterError(f"line {idx + 2}: invalid \\x escape")
-                    out.append(chr(int(hex_str, 16)))
+                    cp = int(hex_str, 16)
+                    if cp == 0:
+                        raise FrontmatterError(f"line {idx + 2}: NUL code point U+0000 not allowed in \\x escape")
+                    out.append(chr(cp))
                     pos += 3
                 elif esc == "u":
                     hex_str = cur[pos + 1 : pos + 5]
                     if len(hex_str) != 4 or not re.fullmatch(r"[0-9A-Fa-f]{4}", hex_str):
                         raise FrontmatterError(f"line {idx + 2}: invalid \\u escape")
                     cp = int(hex_str, 16)
-                    if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
+                    if cp == 0 or cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
                         raise FrontmatterError(f"line {idx + 2}: invalid Unicode code point U+{cp:04X} in \\u escape")
                     out.append(chr(cp))
                     pos += 5
@@ -176,7 +180,7 @@ def _parse_double_quoted(lines: list[str], start_idx: int, raw: str) -> tuple[st
                     if len(hex_str) != 8 or not re.fullmatch(r"[0-9A-Fa-f]{8}", hex_str):
                         raise FrontmatterError(f"line {idx + 2}: invalid \\U escape")
                     cp = int(hex_str, 16)
-                    if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
+                    if cp == 0 or cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
                         raise FrontmatterError(f"line {idx + 2}: invalid Unicode code point U+{cp:04X} in \\U escape")
                     out.append(chr(cp))
                     pos += 9
@@ -293,6 +297,8 @@ def _parse_flow_list(raw: str, line_no: int) -> list[Any]:
                 in_dq = True
             elif ch == "'":
                 in_sq = True
+            elif ch == "#" and (i == 1 or raw[i - 1] in (" ", "\t")):
+                break
             elif ch == "]":
                 close_idx = i
                 break

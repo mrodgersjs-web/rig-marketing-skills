@@ -387,7 +387,7 @@ PY
     echo "pass --account and --project to use a different one"
   fi
 
-  cd "$DIR" || exit 1
+  cd -- "$DIR" || exit 1
   local TOOL="kie:gpt-image-2-image-to-image"
 
   gen() {

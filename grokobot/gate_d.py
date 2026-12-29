@@ -6,6 +6,7 @@ import hmac
 import os
 import re
 import secrets
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -32,6 +33,7 @@ from grokobot.common import (
 )
 from grokobot.context import (
     ProductContext,
+    load_bot_roster,
     load_exclusions,
     load_product_context,
     load_skill_entry,
@@ -77,7 +79,7 @@ REQUIRED_SEALED_ARTIFACTS: tuple[str, ...] = (
 
 EXTRA_FORBIDDEN_LEAK_TOKENS: tuple[str, ...] = ("benchpep",)
 
-_CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\u0085\u2028\u2029\u2014\u2013()]")
+_CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\x1c\x1d\x1e\u0085\u2028\u2029\u2014\u2013()]")
 _PIVOT_WORD_RE = re.compile(
     r"\b(?:but|instead|however|except|actually|rather)\b",
     re.IGNORECASE,
@@ -93,9 +95,8 @@ _RHETORICAL_WHY_NOT_RE = re.compile(
     r"\bwhy\s+(?:not|don't|wouldn't|shouldn't|won't|can't|avoid|forbid|ban|prohibit|exclude|disallow|refuse|skip|stop|prevent)\b",
     re.IGNORECASE,
 )
-_INVISIBLE_FORMAT_CHARS_RE = re.compile(r"[\u200b-\u200f\u2060\ufeff\u00ad]+")
-_REQUEST_LINE_BREAK_RE = re.compile(r"(\r\n|[\n\r\v\f\u0085\u2028\u2029])")
-_SENTENCE_DELIM_RE = re.compile(r"[;.:!?\n\r\u0085\u2028\u2029\u2014\u2013()]")
+_REQUEST_LINE_BREAK_RE = re.compile(r"(\r\n|[\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029])")
+_SENTENCE_DELIM_RE = re.compile(r"[;.:!?\n\r\x1c\x1d\x1e\u0085\u2028\u2029\u2014\u2013()]")
 _NEGATED_AFFILIATION_SERIES_RE = re.compile(
     r"\b(?:not|never|neither|no|isn't|aren't)\s+"
     r"(?:(?:affiliated\s+with|endorsed\s+by|sponsored\s+by|approved\s+by|certified\s+by)"
@@ -126,8 +127,20 @@ _NEGATION_CUE_RE = re.compile(
     r"revers(?:e|ed|es|ing)|"
     r"suspend(?:ed|s|ing)?|"
     r"waiv(?:e|ed|es|ing)|"
-    r"repeal(?:ed|s|ing)?"
-    r")(?=\s+(?:the\s+|a\s+|our\s+|all\s+)?(?:ban|banning|prohibition|prohibiting|avoiding|avoidance|forbidding|excluding|disallowing|refusing|blocking|preventing)\b)"
+    r"repeal(?:ed|s|ing)?|"
+    r"eliminat(?:e|ed|es|ing)|"
+    r"abolish(?:ed|es|ing)?|"
+    r"rescind(?:ed|s|ing)?|"
+    r"terminat(?:e|ed|es|ing)|"
+    r"scrap(?:s|ped|ping)?|"
+    r"ditch(?:ed|es|ing)?|"
+    r"turn(?:ed|s|ing)?\s+off|"
+    r"switch(?:ed|es|ing)?\s+off|"
+    r"nullif(?:y|ies|ied|ying)"
+    r")(?=\s+(?:(?:the|a|an|our|your|their|all|any|this|that|strict|current|existing)\s+){0,2}"
+    r"(?:(?:policy|rule|requirement|restriction|lock|guardrail)\s+(?:of|against|on)\s+)?"
+    r"(?:ban|banning|prohibition|prohibiting|avoiding|avoidance|forbidding|excluding|"
+    r"disallowing|refusing|blocking|preventing|no|zero|never|not|without)\b)"
     r")\b",
     re.IGNORECASE,
 )
@@ -180,12 +193,14 @@ _COMPLIANCE_COORD_TERM_RE = re.compile(
     r"testimonials?|reviews?|quotes?|case\s+stud(?:y|ies)|"
     r"guarantees?|guaranteed|scholarships?|offers?|admissions?|roster|commitments?|playing\s+time|"
     r"children|kids?|minors?|under[-\s]?13|coppa|ncaa|naia|njcaa|"
-    r"auto[-\s]send|sending|outbound|outreach|messaging|"
+    r"auto[-\s]?(?:publish|send|spend)|automatically\s+(?:publish|send|spend)|sending|outbound|outreach|messaging|"
     r"deploy(?:ment|s)?|production|releases?|"
     r"medical|clinical|diagnos(?:e|es|ed|ing|is|tic)|cur(?:e|es|ed|ing)|treat(?:s|ed|ing)?|pain|injur(?:y|ies)|diseases?|"
     r"patent|doneseal|chrome\s+web\s+store|"
     r"camera|body\s+scans?|tax\s+returns?|legal\s+advice|attorney\s+representation|legal\s+representation|"
-    r"subscriptions?|paywalls?|purchases?|app[-\s]?store|checkout|labels?|exclusions?"
+    r"subscriptions?|paywalls?|purchases?|app[-\s]?store|checkout|labels?|exclusions?|"
+    r"bootcamp|workshop|tickets?|fees?|admission|rate\s+lock|pric(?:ing|es?)|tiers?|plans?|"
+    r"loehr|james\s+loehr|co[-\s]?host"
     r")\b",
     re.IGNORECASE,
 )
@@ -197,8 +212,10 @@ _COORDINATED_NEGATION_RE = re.compile(
     r"targeting|promising|claiming|publishing|collecting|promoting|allowing|enabling|"
     r"deploying|recruiting|having|including|"
     r"use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
-    r"collect|promote|allow|enable|deploy|recruit|include))?"
-    r"\s+(?P<coord_item>[a-z0-9'\u2019-]+(?:\s+[a-z0-9'\u2019-]+){0,3})\s+(?:or|nor)\s+"
+    r"collect|promote|allow|enable|deploy|recruit|include|omit|remove|drop|buy|purchase))?"
+    r"\s+(?P<coord_item>[a-z0-9'\u2019-]+(?:\s+[a-z0-9'\u2019-]+){0,5})\s+(?:or|nor)\s+"
+    r"(?P<post_verb>(?:use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
+    r"collect|promote|allow|enable|deploy|recruit|include|omit|remove|drop|buy|purchase)\s+)?"
     r"(?:(?:any|other)\s+)?$",
     re.IGNORECASE,
 )
@@ -291,9 +308,13 @@ _RECRUITTREK_AFFILIATION_RE = re.compile(
 _RECRUITTREK_LIVE_CHECKOUT_RE = re.compile(
     r"\b(?:"
     r"(?:live|instant|direct|active|open|enabled)\s+(?:store\s+|online\s+)?checkout"
-    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?"
+    r"(?:not\b(?!\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:disabled|off|paused|held|closed|unavailable|false)\b)"
+    r"|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
     r"(?:instant\s+)?buy\s+now\s+(?:checkout|button|cta|purchase)"
-    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?"
+    r"(?:not\b(?!\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:disabled|off|paused|held|closed|unavailable|false)\b)"
+    r"|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
     r"checkout\s+(?:is\s+|now\s+)?(?:live|open|enabled|active|available)|"
     r"checkoutenabled\s*(?:[:=]\s*|\bis\s+)true|"
     r"(?:enable|launch|open|activate|turn\s+on)\s+(?:(?:live|instant|store|online)\s+)?checkout|"
@@ -478,10 +499,12 @@ def _is_directly_negated(text: str, match_start: int) -> bool:
         span = clause_prefix[m_coord.start() :]
         coord_item = m_coord.group("coord_item")
         verb_part = m_coord.group("verb_part") or ""
+        post_verb = m_coord.group("post_verb") or ""
         neg_tok = m_coord.group("neg")
         is_modal_neg = _MODAL_NEG_PREFIX_RE.match(neg_tok) is not None
         verb_ok = is_modal_neg or not _AFFIRMATIVE_ACTION_VERB_RE.search(verb_part)
-        if len(span) <= 44 and verb_ok and _COMPLIANCE_COORD_TERM_RE.search(coord_item):
+        post_verb_ok = (not post_verb) or is_modal_neg
+        if len(span) <= 56 and verb_ok and post_verb_ok and _COMPLIANCE_COORD_TERM_RE.search(coord_item):
             return True
 
     return False
@@ -540,13 +563,27 @@ def _match_variants_without_negation(
     return None
 
 
+def _is_invisible_format_char(ch: str) -> bool:
+    """Return True for invisible Unicode Format (Cf), CGJ, MVS, and Variation Selectors."""
+    if unicodedata.category(ch) == "Cf":
+        return True
+    if ch in ("\u034f", "\u180e"):
+        return True
+    if "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef":
+        return True
+    return False
+
+
 def _build_goal_scan_variants(goal: str) -> list[str]:
-    """Strip invisible Unicode format characters (and also check space-split if present)."""
-    stripped = re.sub(r"[ \t\f\v]+", " ", _INVISIBLE_FORMAT_CHARS_RE.sub("", goal)).strip()
-    if _INVISIBLE_FORMAT_CHARS_RE.search(goal):
-        spaced = re.sub(r"[ \t\f\v]+", " ", _INVISIBLE_FORMAT_CHARS_RE.sub(" ", goal)).strip()
-        if spaced != stripped:
-            return [stripped, spaced]
+    """Strip invisible Unicode format/ignorable characters (and also check space-split if present)."""
+    if goal.isascii() or not any(_is_invisible_format_char(ch) for ch in goal):
+        return [re.sub(r"[ \t\f\v]+", " ", goal).strip()]
+    stripped_raw = "".join(ch for ch in goal if not _is_invisible_format_char(ch))
+    stripped = re.sub(r"[ \t\f\v]+", " ", stripped_raw).strip()
+    spaced_raw = "".join(" " if _is_invisible_format_char(ch) else ch for ch in goal)
+    spaced = re.sub(r"[ \t\f\v]+", " ", spaced_raw).strip()
+    if spaced != stripped:
+        return [stripped, spaced]
     return [stripped]
 
 
@@ -1301,7 +1338,14 @@ def _load_packet_json(run_dir: Path, filename: str) -> tuple[Path, dict[str, Any
             error_code="GATE_D_PACKET_INCOMPLETE",
             gate_d_status="BLOCKED_TAMPER",
         )
-    raw = path.read_text(encoding="utf-8")
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise GrokobotError(
+            f"Gate-D tamper detected: cannot read {filename}: {exc}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
     obj = loads_strict_json(raw, source=filename)
     if not isinstance(obj, dict):
         raise GrokobotError(
@@ -1717,6 +1761,32 @@ def verify_and_approve_run(
             error_code="GATE_D_TAMPER_DETECTED",
             gate_d_status="BLOCKED_TAMPER",
         ) from exc
+    try:
+        roster = load_bot_roster(effective_root)
+    except GrokobotError as exc:
+        if exc.error_code in (
+            "FILE_NOT_FOUND",
+            "UNSAFE_PATH",
+            "SYMLINK_FORBIDDEN",
+            "INVALID_BOT_ROSTER",
+        ):
+            raise
+        raise GrokobotError(
+            f"Gate-D tamper detected: unable to load bot roster ({exc.message})",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        ) from exc
+    valid_bot_ids = {
+        entry.get("bot_id")
+        for entry in roster.get("bots", [])
+        if isinstance(entry, dict) and isinstance(entry.get("bot_id"), str)
+    }
+    if bot_id not in valid_bot_ids:
+        raise GrokobotError(
+            f"Gate-D tamper detected: sealed packet references unknown bot_id {bot_id!r}",
+            error_code="GATE_D_TAMPER_DETECTED",
+            gate_d_status="BLOCKED_TAMPER",
+        )
     disallowed_skills = set(product_ctx.playbooks.get("disallowed_skills", []))
     if (
         skill_slug in disallowed_skills

@@ -294,8 +294,49 @@ def _git_clean_env() -> dict[str, str]:
     return env
 
 
+def _resolve_git_env_dirs(raw_val: str, cwd: Path | None, clean_env: dict[str, str]) -> list[Path]:
+    """Resolve an env git path (GIT_DIR or GIT_COMMON_DIR), handling worktree .git files cleanly."""
+    found: list[Path] = []
+    if not raw_val:
+        return found
+    try:
+        gd_path = Path(raw_val)
+        if not gd_path.is_absolute() and cwd is not None:
+            gd_path = cwd / gd_path
+        gd_resolved = gd_path.resolve()
+    except OSError:
+        return found
+
+    if gd_resolved.is_file():
+        for rev_flag in ("--git-common-dir", "--absolute-git-dir"):
+            try:
+                proc = subprocess.run(
+                    ["git", "--git-dir", str(gd_resolved), "rev-parse", rev_flag],
+                    cwd=str(gd_resolved.parent),
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                    env=clean_env,
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    resolved_target = Path(proc.stdout.strip())
+                    if not resolved_target.is_absolute():
+                        resolved_target = (gd_resolved.parent / resolved_target).resolve()
+                    else:
+                        resolved_target = resolved_target.resolve()
+                    if resolved_target not in found:
+                        found.append(resolved_target)
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+    if gd_resolved not in found:
+        found.append(gd_resolved)
+    return found
+
+
 def _collect_git_repo_dirs(repo_root: Path) -> list[Path]:
-    """Return distinct git repository directories to inspect: repo_root, caller CWD git repo (incl. bare/.git), and GIT_DIR if set."""
+    """Return distinct git repository dirs to inspect: repo_root, CWD git repo, GIT_DIR, and GIT_COMMON_DIR."""
     dirs: list[Path] = [repo_root]
     clean_env = _git_clean_env()
     cwd: Path | None = None
@@ -336,17 +377,11 @@ def _collect_git_repo_dirs(repo_root: Path) -> list[Path]:
         if found_cwd_git is not None and found_cwd_git not in dirs:
             dirs.append(found_cwd_git)
 
-    env_git_dir = os.environ.get("GIT_DIR", "").strip()
-    if env_git_dir:
-        try:
-            gd_path = Path(env_git_dir)
-            if not gd_path.is_absolute() and cwd is not None:
-                gd_path = cwd / gd_path
-            gd_resolved = gd_path.resolve()
-            if gd_resolved not in dirs:
-                dirs.append(gd_resolved)
-        except OSError:
-            pass
+    for env_var in ("GIT_DIR", "GIT_COMMON_DIR"):
+        env_val = os.environ.get(env_var, "").strip()
+        for resolved_dir in _resolve_git_env_dirs(env_val, cwd, clean_env):
+            if resolved_dir not in dirs:
+                dirs.append(resolved_dir)
 
     return dirs
 
@@ -356,9 +391,14 @@ def _collect_remote_urls(git_dir: Path, remote_name: str) -> list[str]:
     urls: list[str] = []
     seen: set[str] = set()
     clean_env = _git_clean_env()
+    base_cmd = (
+        ["git", "--git-dir", str(git_dir)]
+        if git_dir.is_file()
+        else ["git", "-C", str(git_dir)]
+    )
     for cmd in (
-        ["git", "-C", str(git_dir), "remote", "get-url", "--all", remote_name],
-        ["git", "-C", str(git_dir), "remote", "get-url", "--push", "--all", remote_name],
+        [*base_cmd, "remote", "get-url", "--all", remote_name],
+        [*base_cmd, "remote", "get-url", "--push", "--all", remote_name],
     ):
         try:
             proc = subprocess.run(

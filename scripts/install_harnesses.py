@@ -32,7 +32,7 @@ import shutil
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 # Sibling import for strict stdlib SKILL.md frontmatter parser
 _SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -181,6 +181,20 @@ def _assert_no_symlink_components(path: Path, stop_at: Path) -> None:
         cur = cur / part
         if os.path.islink(cur):
             raise InstallerError(f"Symlink component forbidden: {cur}")
+
+
+def _assert_planned_destinations_safe(
+    base_dir: Path,
+    rel_paths: Iterable[str],
+    stop_at: Path,
+) -> None:
+    """Preflight EVERY planned destination path and its ancestors before dry-run or apply writes."""
+    _assert_no_symlink_components(base_dir, stop_at)
+    for rel in sorted(rel_paths):
+        dst = base_dir / _validate_rel_path(rel)
+        _assert_no_symlink_components(dst, stop_at)
+        if not os.path.islink(dst) and dst.is_dir():
+            raise InstallerError(f"Planned destination file exists as a directory: {dst}")
 
 
 def _assert_safe_confined_path(path: Path, base_dir: Path, stop_at: Path) -> None:
@@ -575,13 +589,17 @@ def _verify_managed_block(agents_md: Path, entry: dict[str, Any], home: Path) ->
         text = agents_md.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         return [f"Failed reading {agents_md}: {exc}"]
-    start_marker = entry.get("start_marker", MANAGED_START)
-    end_marker = entry.get("end_marker", MANAGED_END)
+    start_marker = entry.get("start_marker")
+    end_marker = entry.get("end_marker")
     expected_sha = entry.get("block_sha256")
-    if not isinstance(start_marker, str) or not start_marker:
-        return [f"{agents_md}: invalid managed block start_marker"]
-    if not isinstance(end_marker, str) or not end_marker:
-        return [f"{agents_md}: invalid managed block end_marker"]
+    if start_marker != MANAGED_START:
+        return [
+            f"{agents_md}: invalid managed block start_marker (expected {MANAGED_START!r}, got {start_marker!r})"
+        ]
+    if end_marker != MANAGED_END:
+        return [
+            f"{agents_md}: invalid managed block end_marker (expected {MANAGED_END!r}, got {end_marker!r})"
+        ]
     if not isinstance(expected_sha, str) or not expected_sha:
         return [f"{agents_md}: invalid managed block block_sha256"]
     sc = text.count(start_marker)
@@ -857,7 +875,8 @@ def _apply_or_dry_run_target(
         planned_slugs = _expected_skills_for_mode(meta, mode)
         planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         for d in dirs:
-            _assert_no_symlink_components(d, home)
+            _assert_planned_destinations_safe(d, planned_files | {LEDGER_FILENAME}, home)
+        for d in dirs:
             stale_files, stale_extra = (
                 _plan_stale_ledger_cleanup(d, home, home, "antigravity", planned_files, set())
                 if not dry_run
@@ -887,12 +906,13 @@ def _apply_or_dry_run_target(
         )
 
         for d in dirs:
-            _assert_no_symlink_components(d, stop_at)
+            _assert_planned_destinations_safe(d, planned_files | {LEDGER_FILENAME}, stop_at)
             if d.exists():
                 symlinks = _scan_tree_for_symlinks(d, "aside")
                 if symlinks:
                     raise InstallerError("; ".join(symlinks))
 
+        for d in dirs:
             stale_files, stale_extra = (
                 _plan_stale_ledger_cleanup(d, home, stop_at, "aside", planned_files, set())
                 if not dry_run
@@ -932,6 +952,8 @@ def _apply_or_dry_run_target(
         planned_slugs = _expected_skills_for_mode(meta, mode)
         planned_files = {rel for rel, _ in _collect_source_skill_files(repo_root, planned_slugs, mode=mode)} | {ROUTING_META_REL}
         planned_extra = {f".claude/commands/{p.name}" for p in cmd_files}
+        _assert_planned_destinations_safe(skills_dir, planned_files | {LEDGER_FILENAME}, home)
+        _assert_planned_destinations_safe(home, planned_extra, home)
         stale_files, stale_extra = (
             _plan_stale_ledger_cleanup(skills_dir, home, home, "claude-code", planned_files, planned_extra)
             if not dry_run
@@ -956,8 +978,7 @@ def _apply_or_dry_run_target(
 
     if target == "agentsroom":
         lib_dir = home / ".agentsroom" / "libraries"
-        _assert_no_symlink_components(lib_dir, home)
-        _assert_no_symlink_components(lib_dir / "rig-marketing-skills.json", home)
+        _assert_planned_destinations_safe(lib_dir, {"rig-marketing-skills.json", LEDGER_FILENAME}, home)
         src_lib = repo_root / "adapters/agentsroom/agentsroom-library.json"
         lib_data = _load_json_strict(src_lib)
         hydrated = dict(lib_data)
@@ -1026,6 +1047,9 @@ def _apply_or_dry_run_target(
             | {f".codex/agents/{tf.name}" for tf in toml_files}
             | {f".codex/commands/{cf.name}" for cf in cmd_files}
         )
+        _assert_planned_destinations_safe(codex_skills_dir, planned_files | {LEDGER_FILENAME}, home)
+        _assert_planned_destinations_safe(agents_skills_dir, planned_files, home)
+        _assert_planned_destinations_safe(home, planned_extra, home)
         stale_files, stale_extra = (
             _plan_stale_ledger_cleanup(codex_skills_dir, home, home, "codex", planned_files, planned_extra)
             if not dry_run
@@ -1444,6 +1468,19 @@ def _verify_target(
                 ]
                 if not cmd_entries:
                     errors.append("claude-code: no slash commands recorded in ledger extra_files")
+                cmds_src_dir = repo_root / "adapters/claude-code/commands"
+                expected_cmd_names = sorted(
+                    p.name for p in cmds_src_dir.glob("*.md") if p.is_file()
+                )
+                if not expected_cmd_names:
+                    errors.append(f"claude-code: no canonical slash commands found in {cmds_src_dir}")
+                else:
+                    for cname in expected_cmd_names:
+                        expected_key = f".claude/commands/{cname}"
+                        if expected_key not in extra_files:
+                            errors.append(
+                                f"claude-code: missing required slash command in ledger extra_files: {expected_key}"
+                            )
 
     elif target == "agentsroom":
         lib_dir = home / ".agentsroom" / "libraries"
@@ -1455,6 +1492,8 @@ def _verify_target(
             detected_mode = ledger.get("mode")
         errors.extend(errs)
         if ledger:
+            if ledger.get("skills") != meta["all_slugs"]:
+                errors.append("agentsroom: ledger skills list mismatch with canonical 25 skills")
             ar_files = ledger.get("files") if isinstance(ledger.get("files"), dict) else {}
             if "rig-marketing-skills.json" not in ar_files:
                 errors.append("agentsroom: ledger files missing required entry 'rig-marketing-skills.json'")
@@ -1563,7 +1602,7 @@ def _verify_target(
                         except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
                             errors.append(f"codex: invalid TOML {rel}: {exc}")
 
-                # Verify .codex/commands/ parity with claude-code
+                # Verify .codex/commands/ parity with canonical claude-code slash commands
                 cmd_entries = [
                     k
                     for k in extra_files
@@ -1571,6 +1610,19 @@ def _verify_target(
                 ]
                 if not cmd_entries:
                     errors.append("codex: no slash commands recorded in ledger extra_files")
+                cmds_src_dir = repo_root / "adapters/claude-code/commands"
+                expected_cmd_names = sorted(
+                    p.name for p in cmds_src_dir.glob("*.md") if p.is_file()
+                )
+                if not expected_cmd_names:
+                    errors.append(f"codex: no canonical slash commands found in {cmds_src_dir}")
+                else:
+                    for cname in expected_cmd_names:
+                        expected_key = f".codex/commands/{cname}"
+                        if expected_key not in extra_files:
+                            errors.append(
+                                f"codex: missing required slash command in ledger extra_files: {expected_key}"
+                            )
 
             # Verify managed block in ~/.codex/AGENTS.md
             mblocks = ledger.get("managed_blocks")
@@ -1937,6 +1989,8 @@ def main(argv: list[str] | None = None) -> int:
             raise InstallerError("Home directory not set or whitespace-only (--home or $HOME required)")
         _reject_nul(home_raw, "--home")
         home = Path(home_raw)
+        if os.path.islink(home) and not home.exists():
+            raise InstallerError(f"Home path is a dangling symlink: {home}")
         if home.exists() and not home.is_dir():
             raise InstallerError(f"Home path exists and is not a directory: {home}")
 

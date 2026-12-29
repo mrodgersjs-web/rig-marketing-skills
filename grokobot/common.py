@@ -14,6 +14,21 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,96}$")
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
+_OS_SYSTEM_ANCESTOR_DIRS: frozenset[Path] = frozenset(
+    {
+        Path("/var"),
+        Path("/tmp"),
+        Path("/etc"),
+        Path("/private"),
+        Path("/home"),
+        Path("/Users"),
+        Path("/bin"),
+        Path("/lib"),
+        Path("/lib64"),
+        Path("/sbin"),
+    }
+)
+
 
 class GrokobotError(Exception):
     """Structured error carrying an error code and deterministic exit code."""
@@ -153,6 +168,15 @@ def validate_safe_external_dir(
             f"{field_name} must not be a symlink: {raw_str}",
             error_code="SYMLINK_FORBIDDEN",
         )
+    abs_candidate = candidate if candidate.is_absolute() else (Path.cwd() / candidate)
+    cur = Path(abs_candidate.anchor) if abs_candidate.anchor else Path("/")
+    for part in (abs_candidate.parts[1:] if abs_candidate.anchor else abs_candidate.parts):
+        cur = cur / part
+        if cur not in _OS_SYSTEM_ANCESTOR_DIRS and cur.is_symlink():
+            raise GrokobotError(
+                f"{field_name} ancestor or target component must not be a symlink: {cur}",
+                error_code="SYMLINK_FORBIDDEN",
+            )
     try:
         resolved = candidate.resolve(strict=must_exist)
     except (OSError, RuntimeError, ValueError) as exc:
@@ -294,7 +318,7 @@ def assert_dir_has_no_symlinks(directory: Path) -> None:
 def sanitize_single_line(value: str, *, field_name: str, max_len: int = 160) -> str:
     """Sanitize metadata strings (e.g., approver) into clean single-line text."""
     reject_nul(value, field_name)
-    cleaned = re.sub(r"[\r\n\t\v\f\u0085\u2028\u2029]+", " ", value).strip()
+    cleaned = re.sub(r"[\r\n\t\v\f\x1c\x1d\x1e\u0085\u2028\u2029]+", " ", value).strip()
     if not cleaned:
         raise GrokobotError(
             f"{field_name} cannot be blank",

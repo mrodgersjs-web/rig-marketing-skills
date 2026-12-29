@@ -65,6 +65,30 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "PG_RELOAD_CONF",
         "SET_CONFIG",
         "LOAD_FILE",
+        "DBLINK_SEND_QUERY",
+        "DBLINK_CONNECT",
+        "DBLINK_CONNECT_U",
+        "DBLINK_OPEN",
+        "PG_FILE_WRITE",
+        "PG_FILE_UNLINK",
+        "PG_FILE_RENAME",
+        "PG_FILE_SYNC",
+        "PG_STAT_FILE",
+        "PG_LS_LOGDIR",
+        "PG_LS_WALDIR",
+        "PG_LS_TMPDIR",
+        "PG_LS_ARCHIVE_STATUSDIR",
+        "PG_ROTATE_LOGFILE",
+        "PG_SWITCH_WAL",
+        "PG_NOTIFY",
+        "LO_PUT",
+        "LO_TRUNCATE",
+        "LO_TRUNCATE64",
+        "LOWRITE",
+        "LO_CREATE",
+        "LO_CREAT",
+        "LO_OPEN",
+        "SETVAL",
     }
 )
 _DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
@@ -90,6 +114,30 @@ _FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset(
         "PG_RELOAD_CONF",
         "SET_CONFIG",
         "LOAD_FILE",
+        "DBLINK_SEND_QUERY",
+        "DBLINK_CONNECT",
+        "DBLINK_CONNECT_U",
+        "DBLINK_OPEN",
+        "PG_FILE_WRITE",
+        "PG_FILE_UNLINK",
+        "PG_FILE_RENAME",
+        "PG_FILE_SYNC",
+        "PG_STAT_FILE",
+        "PG_LS_LOGDIR",
+        "PG_LS_WALDIR",
+        "PG_LS_TMPDIR",
+        "PG_LS_ARCHIVE_STATUSDIR",
+        "PG_ROTATE_LOGFILE",
+        "PG_SWITCH_WAL",
+        "PG_NOTIFY",
+        "LO_PUT",
+        "LO_TRUNCATE",
+        "LO_TRUNCATE64",
+        "LOWRITE",
+        "LO_CREATE",
+        "LO_CREAT",
+        "LO_OPEN",
+        "SETVAL",
     }
 )
 
@@ -702,15 +750,41 @@ class BaseAdapter(ABC):
                 field_name="local_storage_dir",
                 must_exist=False,
             )
-            base_dir.mkdir(parents=True, exist_ok=True)
-            target = resolve_safe_child(base_dir, key, field_name="storage_key")
-            if target.exists() and target.is_dir():
+            try:
+                base_dir.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
                 raise GrokobotError(
-                    f"Storage target exists and is a directory: {key!r}",
+                    f"Unable to prepare local storage directory {base_dir}: {exc}",
+                    error_code="UNSAFE_PATH",
+                ) from exc
+            target = resolve_safe_child(base_dir, key, field_name="storage_key")
+            rel_parts = target.relative_to(base_dir).parts
+            cur = base_dir
+            for part in rel_parts[:-1]:
+                cur = cur / part
+                if cur.is_symlink():
+                    raise GrokobotError(
+                        f"Symlink component forbidden inside local storage directory: {cur}",
+                        error_code="SYMLINK_FORBIDDEN",
+                    )
+                if cur.exists() and not cur.is_dir():
+                    raise GrokobotError(
+                        f"Storage parent path exists and is not a directory: {cur}",
+                        error_code="UNSAFE_PATH",
+                    )
+            if target.exists() and not target.is_file():
+                raise GrokobotError(
+                    f"Storage target exists and is not a regular file: {key!r}",
                     error_code="UNSAFE_PATH",
                 )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+            except OSError as exc:
+                raise GrokobotError(
+                    f"Unable to write local storage artifact {key!r}: {exc}",
+                    error_code="UNSAFE_PATH",
+                ) from exc
             return PrimitiveResult(
                 primitive="storage",
                 backend=self.backend_name,
