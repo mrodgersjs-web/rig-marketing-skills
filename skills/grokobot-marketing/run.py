@@ -4,13 +4,98 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Sequence
 
 sys.dont_write_bytecode = True
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+def _is_valid_repo_root(cand: Path) -> bool:
+    try:
+        if ".." in cand.parts:
+            return False
+        if cand.is_symlink():
+            return False
+        return (
+            cand.is_dir()
+            and (cand / "grokobot").is_dir()
+            and (cand / "grokobot" / "cli.py").is_file()
+            and (cand / "products").is_dir()
+        )
+    except (OSError, ValueError):
+        return False
+
+
+def _discover_repo_root() -> Path | None:
+    env_val = os.environ.get("RIG_MARKETING_SKILLS_ROOT")
+    if env_val is not None and env_val != "":
+        if "\x00" in env_val:
+            return None
+        try:
+            stripped_env = env_val.rstrip("/") or env_val
+            if os.path.islink(stripped_env):
+                return None
+            env_cand = Path(env_val)
+        except (OSError, ValueError):
+            return None
+        return env_cand.resolve() if _is_valid_repo_root(env_cand) else None
+
+    checkout_cand = Path(__file__).resolve().parent.parent.parent
+    if _is_valid_repo_root(checkout_cand):
+        return checkout_cand
+
+    meta_path = Path(__file__).resolve().parent / "routing-metadata.json"
+    try:
+        if meta_path.is_file() and not meta_path.is_symlink():
+            raw_meta = meta_path.read_text(encoding="utf-8")
+            if "\x00" not in raw_meta:
+                def _reject_constants(tok: str) -> Any:
+                    raise ValueError(f"Invalid JSON constant: {tok}")
+
+                meta = json.loads(raw_meta, parse_constant=_reject_constants)
+                if isinstance(meta, dict):
+                    src = meta.get("source_root")
+                    if isinstance(src, str) and src.strip() and "\x00" not in src:
+                        stripped_src = src.rstrip("/") or src
+                        if not os.path.islink(stripped_src):
+                            src_cand = Path(src)
+                            if _is_valid_repo_root(src_cand):
+                                return src_cand.resolve()
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+    return None
+
+
+_DISCOVERED_ROOT = _discover_repo_root()
+if _DISCOVERED_ROOT is None:
+    sys.stdout.write(
+        json.dumps(
+            {
+                "error": (
+                    "Unable to locate valid rig-marketing-skills repository root. "
+                    "Set RIG_MARKETING_SKILLS_ROOT or reinstall via bin/install-harnesses.sh."
+                ),
+                "error_code": "REPO_ROOT_NOT_FOUND",
+                "gate_d": {
+                    "send_executed": False,
+                    "status": "BLOCKED_ERROR",
+                },
+                "status": "FAIL",
+            },
+            indent=2,
+            sort_keys=True,
+            ensure_ascii=True,
+            allow_nan=False,
+        )
+        + "\n"
+    )
+    raise SystemExit(1)
+
+REPO_ROOT = _DISCOVERED_ROOT
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 

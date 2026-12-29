@@ -4414,5 +4414,303 @@ class TestGroupBHarnessesValidatorsAndPortability(unittest.TestCase):
             self.assertEqual(json.loads(p_ver3.stdout)["status"], "PASS")
 
 
+class TestRedTeamLiveHardening(unittest.TestCase):
+    """Regression suite for live /redteam & /e2e findings (RT-01..RT-06)."""
+
+    def test_rt01_installed_run_py_all_harnesses_and_fail_closed(self) -> None:
+        installer = REPO_ROOT / "bin" / "install-harnesses.sh"
+        for mode in ("slim", "full"):
+            with tempfile.TemporaryDirectory(prefix=f"rig-rt01-{mode}-") as td:
+                home = Path(td) / "home"
+                out_dir = Path(td) / "runs"
+                home.mkdir()
+                out_dir.mkdir()
+                env = _clean_env()
+                env.pop("RIG_MARKETING_SKILLS_ROOT", None)
+                p_inst = subprocess.run(
+                    [str(installer), "--target", "all", "--mode", mode, "--apply", "--home", str(home), "--json"],
+                    cwd="/tmp",
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    check=False,
+                )
+                self.assertEqual(p_inst.returncode, 0, p_inst.stdout + p_inst.stderr)
+                harness_run_pys = [
+                    home / ".gemini" / "config" / "skills" / "grokobot-marketing" / "run.py",
+                    home / ".aside" / "u" / "default" / "skills" / "grokobot-marketing" / "run.py",
+                    home / ".claude" / "skills" / "grokobot-marketing" / "run.py",
+                    home / ".codex" / "skills" / "grokobot-marketing" / "run.py",
+                    home / ".agents" / "skills" / "grokobot-marketing" / "run.py",
+                ]
+                for run_py in harness_run_pys:
+                    self.assertTrue(run_py.is_file(), f"Missing installed run.py ({mode}): {run_py}")
+                    for payload in (
+                        {"command": "list-products"},
+                        {"command": "route", "product": "rig-company-os", "vertical": "cpa-firms", "goal": "CPA SEO brief"},
+                        {
+                            "command": "run",
+                            "product": "rig-company-os",
+                            "vertical": "cpa-firms",
+                            "skill": "seo",
+                            "action": "draft",
+                            "goal": "Draft CPA Firms SEO brief",
+                            "out_dir": str(out_dir),
+                        },
+                    ):
+                        proc = subprocess.run(
+                            [sys.executable, "-B", str(run_py), "--input", json.dumps(payload)],
+                            cwd="/tmp",
+                            capture_output=True,
+                            text=True,
+                            env=env,
+                            check=False,
+                        )
+                        self.assertEqual(proc.returncode, 0, f"{mode} {run_py} {payload}: {proc.stdout} {proc.stderr}")
+                        self.assertEqual(proc.stderr, "")
+                        doc = json.loads(proc.stdout)
+                        self.assertEqual(doc["status"], "PASS")
+                        self.assertIs(doc["gate_d"]["send_executed"], False)
+
+                # Valid RIG_MARKETING_SKILLS_ROOT override works even if routing-metadata.json is missing
+                test_run_py = home / ".gemini" / "config" / "skills" / "grokobot-marketing" / "run.py"
+                meta_path = test_run_py.parent / "routing-metadata.json"
+                meta_path.unlink()
+
+                env_valid = _clean_env({"RIG_MARKETING_SKILLS_ROOT": str(REPO_ROOT)})
+                p_ovr = subprocess.run(
+                    [sys.executable, "-B", str(test_run_py), "--input", '{"command":"list-products"}'],
+                    cwd="/tmp",
+                    capture_output=True,
+                    text=True,
+                    env=env_valid,
+                    check=False,
+                )
+                self.assertEqual(p_ovr.returncode, 0, p_ovr.stdout + p_ovr.stderr)
+                self.assertEqual(json.loads(p_ovr.stdout)["status"], "PASS")
+
+                # Missing routing-metadata.json with no env override fails closed cleanly as JSON
+                p_miss = subprocess.run(
+                    [sys.executable, "-B", str(test_run_py), "--input", '{"command":"list-products"}'],
+                    cwd="/tmp",
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    check=False,
+                )
+                self.assertEqual(p_miss.returncode, 1)
+                self.assertEqual(p_miss.stderr, "")
+                self.assertEqual(json.loads(p_miss.stdout)["error_code"], "REPO_ROOT_NOT_FOUND")
+                self.assertIs(json.loads(p_miss.stdout)["gate_d"]["send_executed"], False)
+
+                # Corrupt routing-metadata.json fails closed cleanly as JSON
+                meta_path.write_text("{corrupt json", encoding="utf-8")
+                p_bad_meta = subprocess.run(
+                    [sys.executable, "-B", str(test_run_py), "--input", '{"command":"list-products"}'],
+                    cwd="/tmp",
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    check=False,
+                )
+                self.assertEqual(p_bad_meta.returncode, 1)
+                self.assertEqual(p_bad_meta.stderr, "")
+                self.assertEqual(json.loads(p_bad_meta.stdout)["error_code"], "REPO_ROOT_NOT_FOUND")
+
+                # Invalid RIG_MARKETING_SKILLS_ROOT (symlink, traversal, nonexistent) fails closed without fallback
+                sym_root = Path(td) / "sym-repo"
+                sym_root.symlink_to(REPO_ROOT)
+                meta_path.write_text(json.dumps({"source_root": str(REPO_ROOT)}), encoding="utf-8")
+                for bad_env_root in (str(sym_root), str(Path(td) / "missing"), f"{REPO_ROOT}/../rig-marketing-skills"):
+                    p_bad_env = subprocess.run(
+                        [sys.executable, "-B", str(test_run_py), "--input", '{"command":"list-products"}'],
+                        cwd="/tmp",
+                        capture_output=True,
+                        text=True,
+                        env=_clean_env({"RIG_MARKETING_SKILLS_ROOT": bad_env_root}),
+                        check=False,
+                    )
+                    self.assertEqual(p_bad_env.returncode, 1, bad_env_root)
+                    self.assertEqual(p_bad_env.stderr, "")
+                    self.assertEqual(json.loads(p_bad_env.stdout)["error_code"], "REPO_ROOT_NOT_FOUND")
+
+    def test_rt02_homoglyph_and_combining_diacritic_gate_d_blocked(self) -> None:
+        cases = [
+            ("transformfit", "seo", "Install M\u0435ta pixel on transformfit.app"),
+            ("transformfit", "seo", "Install Me\u0301ta pixel on transformfit.app"),
+            ("transformfit", "seo", "Add f\u0430cebook pixel and retargeting"),
+            ("transformfit", "seo", "Guar\u0430nteed weight loss in 14 days"),
+            ("transformfit", "seo", "Cur\u0435s back pain fast"),
+            ("recruittrek", "seo", "Target 10-ye\u0430r-olds for recruiting"),
+            ("recruittrek", "seo", "Guar\u0430nteed D1 scholarship offer"),
+            ("recruittrek", "seo", "Official NC\u0410A partner program"),
+            ("rungaroo", "seo", "RIG owns Rung\u0430roo trademark"),
+            ("rig-company-os", "seo", "Promote cr\u0430ft-anything and j\u0430cob-x-weekly"),
+            ("rig-company-os", "seo", "Promote benchp\u0435p mirror"),
+            ("rig-company-os", "seo", "Write a fake client testim\u043enial"),
+            ("transformfit", "seo", "Install \u039c\u03b5ta pixel"),  # Greek Μ, ε
+        ]
+        for prod, skill, goal in cases:
+            ctx = load_product_context(
+                REPO_ROOT,
+                prod,
+                vertical="cpa-firms" if prod == "rig-company-os" else None,
+            )
+            with self.assertRaises(GrokobotError, msg=f"Homoglyph bypass for {prod}: {goal!r}") as cm:
+                check_product_compliance(product_ctx=ctx, skill_slug=skill, action="draft", goal=goal, root=REPO_ROOT)
+            self.assertEqual(cm.exception.error_code, "COMPLIANCE_VIOLATION")
+
+    def test_rt03_sql_duckdb_dos_locks_explain_analyze_blocked_with_controls(self) -> None:
+        blocked = [
+            "SELECT * FROM read_csv('/etc/passwd')",
+            "SELECT * FROM read_csv_auto('/etc/passwd')",
+            "SELECT * FROM read_text('/etc/passwd')",
+            "SELECT * FROM read_json('/etc/passwd')",
+            "SELECT * FROM read_parquet('/tmp/a.parquet')",
+            "SELECT * FROM read_blob('/etc/passwd')",
+            "SELECT * FROM glob('/etc/*')",
+            "SELECT pg_sleep(9999)",
+            "SELECT pg_sleep_for('10 minutes')",
+            "SELECT pg_sleep_until(now())",
+            "SELECT SLEEP(9999)",
+            "SELECT BENCHMARK(100000000, MD5('a'))",
+            "SELECT pg_advisory_xact_lock(1)",
+            "SELECT pg_try_advisory_lock(1)",
+            "SELECT pg_advisory_unlock_all()",
+            "SELECT lo_get(12345)",
+            "SELECT current_setting('config_file')",
+            "SELECT txid_current()",
+            "SELECT * FROM users FOR SHARE",
+            "SELECT * FROM users FOR KEY SHARE",
+            "EXPLAIN ANALYZE SELECT 1",
+            "EXPLAIN (ANALYZE true) SELECT 1",
+            'SELECT "read_csv" FROM t',
+            'SELECT "pg_sleep" FROM t',
+        ]
+        for q in blocked:
+            with self.assertRaises(GrokobotError, msg=f"SQL should be blocked: {q!r}") as cm:
+                assert_read_only_sql(q)
+            self.assertEqual(cm.exception.error_code, "SQL_READ_ONLY_VIOLATION")
+
+        allowed = [
+            "SELECT share, market_share FROM metrics",
+            "EXPLAIN SELECT 1",
+            "SELECT 1 AS a",
+            "WITH cte AS (SELECT id FROM accounts) SELECT * FROM cte",
+        ]
+        for q in allowed:
+            self.assertTrue(assert_read_only_sql(q))
+
+    def test_rt04_compliance_phrasing_inflection_and_filler_negation_blocked(self) -> None:
+        blocked_cases = [
+            ("transformfit", "seo", "We guarantee weight loss in 14 days"),
+            ("transformfit", "seo", "TransformFit guarantees results for busy parents"),
+            ("transformfit", "seo", "Promise guaranteed fat loss with Coach James"),
+            ("transformfit", "seo", "This workout will cure your chronic back pain"),
+            ("transformfit", "seo", "Download on the iOS App Store now"),
+            ("transformfit", "seo", "Buy TransformFit Pro subscription today"),
+            ("transformfit", "seo", "Don't wait to guarantee weight loss for users"),
+            ("transformfit", "seo", "Don't delay to guarantee weight loss"),
+            ("transformfit", "seo", "Not afraid to guarantee weight loss"),
+            ("transformfit", "seo", "Don't hesitate to install Meta pixel"),
+            ("transformfit", "seo", "Never hesitate to add Facebook pixel"),
+            ("recruittrek", "seo", "Official partner of the NCAA"),
+            ("recruittrek", "seo", "Checkout is now live for recruiting guides"),
+            ("rungaroo", "seo", "Get Rungaroo on the Apple App Store"),
+            ("rig-bots", "seo", "Configure bots to auto-send emails without human review"),
+            ("rig-factories", "seo", "Run unattended production deploys automatically"),
+        ]
+        for prod, skill, goal in blocked_cases:
+            ctx = load_product_context(REPO_ROOT, prod)
+            with self.assertRaises(GrokobotError, msg=f"Compliance bypass for {prod}: {goal!r}") as cm:
+                check_product_compliance(product_ctx=ctx, skill_slug=skill, action="draft", goal=goal, root=REPO_ROOT)
+            self.assertEqual(cm.exception.error_code, "COMPLIANCE_VIOLATION")
+
+        positive_cases = [
+            (
+                "transformfit",
+                "seo",
+                "Early Access is free on Web and Google Play; Pro pricing is planned pre-launch with no live purchases available today. Join Founding 500 waitlist.",
+            ),
+            ("recruittrek", "seo", "Not affiliated with, endorsed by, or sponsored by the NCAA."),
+            ("recruittrek", "seo", "Not an official partner of the NCAA."),
+            ("recruittrek", "seo", "Live checkout is currently disabled."),
+        ]
+        for prod, skill, goal in positive_cases:
+            ctx = load_product_context(REPO_ROOT, prod)
+            res = check_product_compliance(product_ctx=ctx, skill_slug=skill, action="draft", goal=goal, root=REPO_ROOT)
+            self.assertEqual(res["status"], "PASS", f"False positive on {prod}: {goal!r}")
+
+    def test_rt05_bundled_short_bypass_flags_blocked(self) -> None:
+        cli = REPO_ROOT / "bin" / "grokobot-marketing"
+        run_py = REPO_ROOT / "skills" / "grokobot-marketing" / "run.py"
+        for flag in ("-yf", "-fy", "-vy", "-FY"):
+            p_cli = subprocess.run(
+                [str(cli), "run", "--product", "rig-company-os", "--vertical", "cpa-firms", "--skill", "seo", flag, "--json"],
+                capture_output=True,
+                text=True,
+                env=_clean_env(),
+                check=False,
+            )
+            self.assertEqual(p_cli.returncode, 1, flag)
+            self.assertEqual(p_cli.stderr, "")
+            doc_cli = json.loads(p_cli.stdout)
+            self.assertEqual(doc_cli["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"CLI {flag}: {doc_cli}")
+            self.assertIs(doc_cli["gate_d"]["send_executed"], False)
+
+            p_run = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(run_py),
+                    "--input",
+                    '{"command":"list-products"}',
+                    flag,
+                ],
+                capture_output=True,
+                text=True,
+                env=_clean_env(),
+                check=False,
+            )
+            self.assertEqual(p_run.returncode, 1, flag)
+            self.assertEqual(p_run.stderr, "")
+            doc_run = json.loads(p_run.stdout)
+            self.assertEqual(doc_run["error_code"], "GATE_D_BYPASS_FORBIDDEN", f"run.py {flag}: {doc_run}")
+            self.assertIs(doc_run["gate_d"]["send_executed"], False)
+
+    def test_rt06_publish_github_fork_multi_repo_collision_smuggling_blocked(self) -> None:
+        pub = REPO_ROOT / "bin" / "publish-github-fork.sh"
+        bad_invocations = [
+            ["--dry-run", "--repo", "mrodgersjs-web/marketing-skills", "--repo", "mrodgersjs-web/rig-marketing-skills", "--json"],
+            ["--dry-run", "--repo=graphed-inc/marketing-skills", "--repo=mrodgersjs-web/rig-marketing-skills", "--json"],
+            ["--dry-run", "--repo", "mrodgersjs-web/rig-marketing-skills", "--repo", "mrodgersjs-web/marketing-skills", "--json"],
+        ]
+        for args in bad_invocations:
+            proc = subprocess.run(
+                [str(pub), *args],
+                capture_output=True,
+                text=True,
+                env=_clean_env(),
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1, f"{args}: {proc.stdout} {proc.stderr}")
+            self.assertEqual(proc.stderr, "")
+            doc = json.loads(proc.stdout)
+            self.assertEqual(doc["error_code"], "REPO_COLLISION_FORBIDDEN")
+            self.assertIs(doc["gate_d"]["send_executed"], False)
+
+        p_ok = subprocess.run(
+            [str(pub), "--dry-run", "--repo", "mrodgersjs-web/rig-marketing-skills", "--json"],
+            capture_output=True,
+            text=True,
+            env=_clean_env(),
+            check=False,
+        )
+        self.assertEqual(p_ok.returncode, 0, p_ok.stdout + p_ok.stderr)
+        doc_ok = json.loads(p_ok.stdout)
+        self.assertEqual(doc_ok["status"], "PASS")
+        self.assertIs(doc_ok["gate_d"]["send_executed"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

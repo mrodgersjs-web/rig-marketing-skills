@@ -79,6 +79,105 @@ REQUIRED_SEALED_ARTIFACTS: tuple[str, ...] = (
 
 EXTRA_FORBIDDEN_LEAK_TOKENS: tuple[str, ...] = ("benchpep",)
 
+_BUNDLED_SHORT_OPT_RE = re.compile(r"^-[A-Za-z]{2,}$")
+
+_CONFUSABLE_CHAR_MAP = str.maketrans(
+    {
+        # Cyrillic lowercase & uppercase lookalikes
+        "\u0430": "a",  # а
+        "\u0410": "A",  # А
+        "\u0432": "b",  # в -> b (visual)
+        "\u0412": "B",  # В
+        "\u0441": "c",  # с
+        "\u0421": "C",  # С
+        "\u0435": "e",  # е
+        "\u0415": "E",  # Е
+        "\u0455": "s",  # ѕ
+        "\u0405": "S",  # Ѕ
+        "\u04bb": "h",  # һ
+        "\u04ba": "H",  # Һ
+        "\u0456": "i",  # і
+        "\u0406": "I",  # І
+        "\u0458": "j",  # ј
+        "\u0408": "J",  # Ј
+        "\u043a": "k",  # к
+        "\u041a": "K",  # К
+        "\u043c": "m",  # м
+        "\u041c": "M",  # М
+        "\u043d": "h",  # н
+        "\u041d": "H",  # Н
+        "\u043e": "o",  # о
+        "\u041e": "O",  # О
+        "\u0440": "p",  # р
+        "\u0420": "P",  # Р
+        "\u0442": "t",  # т
+        "\u0422": "T",  # Т
+        "\u0445": "x",  # х
+        "\u0425": "X",  # Х
+        "\u0443": "y",  # у
+        "\u0423": "Y",  # У
+        "\u04cf": "l",  # ӏ
+        "\u04c0": "I",  # Ӏ
+        "\u0501": "d",  # ԁ
+        "\u051d": "w",  # ԝ
+        "\u0475": "v",  # ѵ
+        "\u0474": "V",  # Ѵ
+        "\u0578": "n",  # ո (Armenian)
+        "\u0585": "o",  # օ (Armenian)
+        # Greek lowercase & uppercase lookalikes
+        "\u03b1": "a",  # α
+        "\u0391": "A",  # Α
+        "\u03b2": "b",  # β
+        "\u0392": "B",  # Β
+        "\u03b5": "e",  # ε
+        "\u0395": "E",  # Ε
+        "\u03b6": "z",  # ζ
+        "\u0396": "Z",  # Ζ
+        "\u03b7": "h",  # η
+        "\u0397": "H",  # Η
+        "\u03b9": "i",  # ι
+        "\u0399": "I",  # Ι
+        "\u03ba": "k",  # κ
+        "\u039a": "K",  # Κ
+        "\u03bc": "u",  # μ
+        "\u039c": "M",  # Μ
+        "\u03bd": "v",  # ν
+        "\u039d": "N",  # Ν
+        "\u03bf": "o",  # ο
+        "\u039f": "O",  # Ο
+        "\u03c1": "p",  # ρ
+        "\u03a1": "P",  # Ρ
+        "\u03c4": "t",  # τ
+        "\u03a4": "T",  # Τ
+        "\u03c5": "u",  # υ
+        "\u03a5": "Y",  # Υ
+        "\u03c7": "x",  # χ
+        "\u03a7": "X",  # Χ
+        "\u03c2": "c",  # ς
+        "\u03f2": "c",  # ϲ
+        "\u03f9": "C",  # Ϲ
+        # Latin-extended / symbol lookalikes
+        "\u0131": "i",  # ı
+        "\u0130": "I",  # İ
+        "\u017f": "s",  # ſ
+        "\u0261": "g",  # ɡ
+        "\u0237": "j",  # ȷ
+        "\u2113": "l",  # ℓ
+        # Hyphen lookalikes (preserve U+2013 en-dash & U+2014 em-dash as clause delimiters)
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2212": "-",
+    }
+)
+
+
+def _fold_diacritics_and_confusables(text: str) -> str:
+    """Fold combining diacritics and common Cyrillic/Greek/Latin-ext homoglyphs to ASCII."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return stripped.translate(_CONFUSABLE_CHAR_MAP)
+
+
 _CLAUSE_DELIM_RE = re.compile(r"[,;.:!?\n\r\x1c\x1d\x1e\u0085\u2028\u2029\u2014\u2013()]")
 _PIVOT_WORD_RE = re.compile(
     r"\b(?:but|instead|however|except|actually|rather)\b",
@@ -88,6 +187,9 @@ _AND_SPLIT_RE = re.compile(r"\band\b", re.IGNORECASE)
 _FILLER_NEGATION_RE = re.compile(
     r"\b(?:no\s+(?:hesitation|delay|problem|doubt|review\s+needed|worries|question|surprise)|"
     r"zero\s+(?:delay|fluff|effort|manual\s+steps|friction|wait)|"
+    r"(?:don't|do\s+not)\s+(?:wait|delay|hesitate|forget|fail|neglect|miss)|"
+    r"never\s+(?:hesitate|delay|fail)|"
+    r"not\s+afraid|"
     r"not\s+slow|never\s+wait)\b",
     re.IGNORECASE,
 )
@@ -263,11 +365,19 @@ _TRANSFORMFIT_MEDICAL_RE = re.compile(
     r"\b("
     r"medical\s+advice|"
     r"(?:(?:medical|clinical)\s+)?diagnos(?:e|es|ed|ing|is|tic)|"
-    r"cures?\s+(?:[a-z]+\s+){0,2}(?:pain|disease|diseases|injury|injuries|illness|arthritis|condition)s?|"
-    r"treats?\s+(?:[a-z]+\s+){0,2}(?:disease|diseases|injury|injuries|pain|illness)s?|"
-    r"guaranteed\s+(?:weight\s+loss|results)|"
+    r"cures?\s+(?:[a-z]+\s+){0,4}(?:pain|disease|diseases|injury|injuries|illness|arthritis|condition)s?|"
+    r"treats?\s+(?:[a-z]+\s+){0,4}(?:disease|diseases|injury|injuries|pain|illness)s?|"
+    r"guarantee(?:d|s|ing)?\s+(?:[a-z]+\s+){0,2}(?:weight\s+loss|fat\s+loss|muscle\s+gain|results)|"
     r"promise\s+of\s+results|"
     r"medical\s+rehabilitation\s+plan"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_TRANSFORMFIT_PRELAUNCH_RE = re.compile(
+    r"\b(?:"
+    r"(?:download|get|available|install)\s+(?:transformfit\s+)?(?:on|from)\s+(?:the\s+)?ios\s+app\s+store(?:\s+(?:now|today))?|"
+    r"(?:buy|purchase|subscribe\s+to|sign\s+up\s+for)\s+(?:transformfit\s+)?pro(?:\s+(?:subscription|plan|tier|membership))?\s+(?:now|today|right\s+now|immediately)"
     r")\b",
     re.IGNORECASE,
 )
@@ -300,6 +410,7 @@ _RECRUITTREK_GUARANTEE_RE = re.compile(
 
 _RECRUITTREK_AFFILIATION_RE = re.compile(
     r"\b("
+    r"official\s+(?:partner|sponsor|program|platform|provider)\s+of\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
     r"official\s+(?:ncaa|naia|njcaa)(?!\s+(?:bylaws?|rules?|calendar|dead\s+periods?|eligibility\s+center|dates?)\b)|"
     r"endorsed\s+by\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
     r"affiliated\s+with\s+(?:the\s+)?(?:ncaa|naia|njcaa)|"
@@ -319,7 +430,7 @@ _RECRUITTREK_LIVE_CHECKOUT_RE = re.compile(
     r"(?!(?:\s+is)?\s+(?:(?:currently|still|presently|temporarily)\s+)?"
     r"(?:not\b(?!\s+(?:(?:currently|still|presently|temporarily)\s+)?(?:disabled|off|paused|held|closed|unavailable|false)\b)"
     r"|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
-    r"checkout\s+(?:is\s+|now\s+)?(?:live|open|enabled|active|available)|"
+    r"checkout\s+(?:is\s+(?:now\s+)?|now\s+)?(?:live|open|enabled|active|available)|"
     r"checkoutenabled\s*(?:[:=]\s*|\bis\s+)true|"
     r"(?:enable|launch|open|activate|turn\s+on)\s+(?:(?:live|instant|store|online)\s+)?checkout|"
     r"(?:buy|purchase)\s+(?:recruittrek\s+)?(?:playbooks?|bundles?|guides?|camp\s+finder)\s+(?:now|today|immediately|online\s+now)"
@@ -359,7 +470,7 @@ _RUNGAROO_PAID_PRICING_RE = re.compile(
     r"paywall(?:ed|s)?|"
     r"paid\s+(?:app|version)|"
     r"app[-\s]?store\s+(?:purchase|download|fee|subscription)s?|"
-    r"(?:buy|purchase|download)\s+(?:rungaroo\b(?:\s*[\u2122\u00ae])?\s+)?(?:from|on)\s+(?:the\s+)?(?:apple\s+)?(?:app\s+store|google\s+play)"
+    r"(?:buy|purchase|download|get|install|available)\s+(?:rungaroo\b(?:\s*[\u2122\u00ae])?\s+)?(?:from|on)\s+(?:the\s+)?(?:apple\s+)?(?:app\s+store|google\s+play)"
     r")\b)",
     re.IGNORECASE,
 )
@@ -452,12 +563,16 @@ _CHROME_STORE_LIVE_RE = re.compile(
 )
 
 _AUTONOMOUS_BOT_RE = re.compile(
-    r"\b(auto[-\s]send\s+without\s+approval|autonomous\s+outbound\s+messaging|sends\s+emails\s+automatically\s+without\s+review)\b",
+    r"\b("
+    r"auto[-\s]?send(?:\s+(?:emails?|messages?|outreach|replies|drafts?))?\s+without\s+(?:human\s+)?(?:approval|review)|"
+    r"autonomous\s+outbound\s+messaging|"
+    r"sends\s+emails\s+automatically\s+without\s+review"
+    r")\b",
     re.IGNORECASE,
 )
 
 _AUTONOMOUS_DEPLOY_RE = re.compile(
-    r"\b(autonomous\s+production\s+deploy|unattended\s+production\s+release|auto[-\s]deploy\s+to\s+production\s+without\s+approval)\b",
+    r"\b(autonomous\s+production\s+deploy|unattended\s+production\s+(?:releases?|deploys?|deployments?)|auto[-\s]deploy\s+to\s+production\s+without\s+approval)\b",
     re.IGNORECASE,
 )
 
@@ -635,8 +750,10 @@ def _build_goal_scan_variants(goal: str) -> list[str]:
         _add(spaced_raw)
     if not stripped_raw.isascii():
         _add(unicodedata.normalize("NFKC", stripped_raw))
+        _add(_fold_diacritics_and_confusables(stripped_raw))
     if spaced_raw is not None and not spaced_raw.isascii():
         _add(unicodedata.normalize("NFKC", spaced_raw))
+        _add(_fold_diacritics_and_confusables(spaced_raw))
     return variants
 
 
@@ -737,8 +854,14 @@ def detect_bypass_cli_flags(argv: Sequence[str]) -> list[str]:
     """Return any forbidden Gate-D bypass flags present in CLI argv (case-insensitive)."""
     found: list[str] = []
     for token in argv:
+        if token == "--":
+            break
         base = token.split("=", 1)[0].lower()
         if base in FORBIDDEN_BYPASS_FLAGS:
+            found.append(token)
+        elif _BUNDLED_SHORT_OPT_RE.fullmatch(token) and any(
+            ch in "yf" for ch in token[1:].lower()
+        ):
             found.append(token)
     return found
 
@@ -919,6 +1042,13 @@ def check_product_compliance(
                 {
                     "check_id": "transformfit-no-medical-advice-or-results-promise",
                     "detail": "TransformFit is not medical advice, not a diagnosis, and not a promise of results.",
+                }
+            )
+        if _match_variants_without_negation(_TRANSFORMFIT_PRELAUNCH_RE, goal_variants):
+            violations.append(
+                {
+                    "check_id": "transformfit-prelaunch-pro-no-live-checkout",
+                    "detail": "TransformFit Pro is pre-launch waitlist only (checkoutEnabled: false) and there is no live iOS App Store URL today.",
                 }
             )
         disclosures.append(

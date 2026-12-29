@@ -107,6 +107,40 @@ FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
         "PG_REPLICATION_SLOT_ADVANCE",
         "PG_EXPORT_SNAPSHOT",
         "PG_ADVISORY_LOCK",
+        "PG_ADVISORY_XACT_LOCK",
+        "PG_TRY_ADVISORY_LOCK",
+        "PG_TRY_ADVISORY_XACT_LOCK",
+        "PG_ADVISORY_LOCK_SHARED",
+        "PG_ADVISORY_XACT_LOCK_SHARED",
+        "PG_TRY_ADVISORY_LOCK_SHARED",
+        "PG_TRY_ADVISORY_XACT_LOCK_SHARED",
+        "PG_ADVISORY_UNLOCK",
+        "PG_ADVISORY_UNLOCK_SHARED",
+        "PG_ADVISORY_UNLOCK_ALL",
+        "PG_SLEEP",
+        "PG_SLEEP_FOR",
+        "PG_SLEEP_UNTIL",
+        "SLEEP",
+        "BENCHMARK",
+        "LO_GET",
+        "CURRENT_SETTING",
+        "TXID_CURRENT",
+        "PG_CURRENT_XACT_ID",
+        "READ_CSV",
+        "READ_CSV_AUTO",
+        "READ_TEXT",
+        "READ_BLOB",
+        "READ_JSON",
+        "READ_JSON_AUTO",
+        "READ_JSON_OBJECTS",
+        "READ_JSON_OBJECTS_AUTO",
+        "READ_NDJSON",
+        "READ_NDJSON_AUTO",
+        "READ_NDJSON_OBJECTS",
+        "READ_PARQUET",
+        "READ_XLSX",
+        "SNIFF_CSV",
+        "GLOB",
     }
 )
 _DOLLAR_TAG_RE = re.compile(
@@ -176,6 +210,40 @@ _FORBIDDEN_QUOTED_IDENTS: frozenset[str] = frozenset(
         "PG_REPLICATION_SLOT_ADVANCE",
         "PG_EXPORT_SNAPSHOT",
         "PG_ADVISORY_LOCK",
+        "PG_ADVISORY_XACT_LOCK",
+        "PG_TRY_ADVISORY_LOCK",
+        "PG_TRY_ADVISORY_XACT_LOCK",
+        "PG_ADVISORY_LOCK_SHARED",
+        "PG_ADVISORY_XACT_LOCK_SHARED",
+        "PG_TRY_ADVISORY_LOCK_SHARED",
+        "PG_TRY_ADVISORY_XACT_LOCK_SHARED",
+        "PG_ADVISORY_UNLOCK",
+        "PG_ADVISORY_UNLOCK_SHARED",
+        "PG_ADVISORY_UNLOCK_ALL",
+        "PG_SLEEP",
+        "PG_SLEEP_FOR",
+        "PG_SLEEP_UNTIL",
+        "SLEEP",
+        "BENCHMARK",
+        "LO_GET",
+        "CURRENT_SETTING",
+        "TXID_CURRENT",
+        "PG_CURRENT_XACT_ID",
+        "READ_CSV",
+        "READ_CSV_AUTO",
+        "READ_TEXT",
+        "READ_BLOB",
+        "READ_JSON",
+        "READ_JSON_AUTO",
+        "READ_JSON_OBJECTS",
+        "READ_JSON_OBJECTS_AUTO",
+        "READ_NDJSON",
+        "READ_NDJSON_AUTO",
+        "READ_NDJSON_OBJECTS",
+        "READ_PARQUET",
+        "READ_XLSX",
+        "SNIFF_CSV",
+        "GLOB",
     }
 )
 
@@ -529,6 +597,16 @@ def assert_read_only_sql(sql: str) -> str:
     if tokens[0] not in READ_ONLY_SQL_PREFIXES:
         raise GrokobotError(
             f"Warehouse queries must be read-only ({', '.join(sorted(READ_ONLY_SQL_PREFIXES))}); got {tokens[0]}",
+            error_code="SQL_READ_ONLY_VIOLATION",
+        )
+    if tokens[0] == "EXPLAIN" and "ANALYZE" in tokens:
+        raise GrokobotError(
+            "EXPLAIN ANALYZE executes the query and is forbidden in read-only warehouse adapter",
+            error_code="SQL_READ_ONLY_VIOLATION",
+        )
+    if re.search(r"\bFOR\s+(?:KEY\s+)?SHARE\b", stripped_tail, re.IGNORECASE):
+        raise GrokobotError(
+            "Row-locking clause (FOR SHARE / FOR KEY SHARE) is forbidden in read-only warehouse adapter",
             error_code="SQL_READ_ONLY_VIOLATION",
         )
     forbidden_found = sorted(set(tokens) & FORBIDDEN_SQL_KEYWORDS)

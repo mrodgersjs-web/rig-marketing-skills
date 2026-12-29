@@ -119,21 +119,25 @@ def _detect_bypass_flags(argv: list[str]) -> list[str]:
     return hits
 
 
-def _extract_raw_repo(argv: list[str]) -> str:
-    result = DEFAULT_REPO
+def _extract_all_raw_repos(argv: list[str]) -> list[str]:
+    results: list[str] = []
     idx = 0
     while idx < len(argv):
         tok = argv[idx]
         if tok == "--":
             break
         if tok == "--repo" and idx + 1 < len(argv):
-            result = argv[idx + 1]
+            results.append(argv[idx + 1])
             idx += 2
             continue
         if tok.startswith("--repo="):
-            result = tok.split("=", 1)[1]
+            results.append(tok.split("=", 1)[1])
         idx += 1
-    return result
+    return results if results else [DEFAULT_REPO]
+
+
+def _extract_raw_repo(argv: list[str]) -> str:
+    return _extract_all_raw_repos(argv)[-1]
 
 
 def _detect_bypass_env() -> list[str]:
@@ -609,7 +613,15 @@ def main() -> int:
             raise PublishError(f"Invalid git branch name: {args.branch!r}", "INVALID_ARGUMENTS", "BLOCKED_INVALID_INPUT", 1)
 
         # 4. Hard Collision Guard (ALWAYS BEFORE --dry-run and --approve!)
-        repo_slug = _check_collision_and_validate(args.repo, repo_root, args.remote)
+        # Validate EVERY --repo flag occurrence to defeat multi-flag smuggling.
+        all_raw_repos = _extract_all_raw_repos(raw_argv)
+        repo_slug = ""
+        for cand_repo in all_raw_repos:
+            raw_repo_arg = cand_repo
+            repo_slug = _check_collision_and_validate(cand_repo, repo_root, args.remote)
+        if not repo_slug:
+            raw_repo_arg = args.repo
+            repo_slug = _check_collision_and_validate(args.repo, repo_root, args.remote)
     except PublishError as exc:
         payload = {
             "status": "FAIL",

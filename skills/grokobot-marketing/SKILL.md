@@ -15,7 +15,7 @@ Product-aware marketing orchestrator for Rodgers Intelligence Group LLC. Routes 
    - Enforces `products/exclusions.json` (31 non-product/internal/PII/third-party exclusions including `craft-anything`, `bench-rig`, `marketing-skills`, `Autonomous-Company`, `autark-*`, and minor-athlete PII slugs).
 2. **Deterministic Routing (`grokobot/router.py`)**
    - Recommends ranked skills and the best specialist Grokobot (`grokobot-seo`, `grokobot-ads`, `grokobot-outbound`, `grokobot-content`, `grokobot-social`, `grokobot-analytics`, `grokobot-cro`).
-   - Strictly excludes disallowed skills (e.g., `feedback` across all commercial products; `google-ads` and `ai-ad-manager` on `transformfit` due to its zero-third-party-ad-tracker privacy lock).
+   - Strictly excludes disallowed skills (e.g., `feedback` across all commercial products; `google-ads` on `transformfit` due to its zero-third-party-ad-tracker privacy lock).
 3. **Dual-Mode 6-Primitive Adapter Preflight (`grokobot/adapters/`)**
    - Covers all 6 Graphed primitives: `tools`, `llm`, `connections`, `warehouse`, `storage`, `runtime`.
    - `backend=grokobot` (default, zero Graphed account required) reports local capabilities as `AVAILABLE` and unconfigured external APIs/credentials as honest `UNAVAILABLE` or `SKIP` (`Skip != Pass`).
