@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ from grokobot.common import (
     read_strict_json_file,
     reject_nul,
 )
+
+_DOLLAR_AMOUNT_RE = re.compile(r"\$([0-9][0-9,]*)(?:\.[0-9]+)?")
 
 
 @dataclass(frozen=True)
@@ -221,6 +224,59 @@ def format_tier_price(tier: dict[str, Any]) -> str:
     return f"{price_str} ({', '.join(extras)})" if extras else price_str
 
 
+def _scope_brief_for_vertical(brief_md: str, vertical: dict[str, Any]) -> str:
+    """Scope RIG Company OS BRIEF.md to a single active vertical without leaking foreign prices."""
+    pkgs = vertical["packages"]
+    p_usd = int(pkgs["personal"]["price_usd"])
+    f_usd = int(pkgs["firm"]["price_usd"])
+    pt_usd = int(pkgs["partner"]["price_usd"])
+    allowed_prices = {p_usd, f_usd, pt_usd}
+    sr = vertical["sample_record"]
+
+    scoped_sec3 = "\n".join(
+        [
+            f"## 3. Active Vertical ICP & Focus — {vertical['name']} (`{vertical['slug']}`)",
+            "- **Firm Size**: 2–100 staff operating on compliance-sensitive records in Denver, CO and across the US.",
+            f"- **Active Vertical**: {vertical['name']} (`{vertical['slug']}`, track `{vertical['track']}`) — Reviewer: {vertical['named_reviewer_role']}; Written Exclusion: {vertical['written_exclusion']}; Proposed USD: ${p_usd:,} / ${f_usd:,} / ${pt_usd:,}.",
+            f"- **Synthetic Sample Record ({sr['demonstration_label']})**: `{sr['id']}` — {sr['exception_caught']} → {sr['resolved_state']}. *{sr['demonstration_label']}.*",
+        ]
+    )
+    scoped_sec4 = "\n".join(
+        [
+            f"## 4. Proposed USD Pricing & Commercial Guarantee — {vertical['name']} (`{vertical['slug']}`)",
+            'All prices are **Proposed USD** (*"Design preview. Prices are proposed. Nothing on this site sends, charges, or publishes."*):',
+            f"- **Personal ({pkgs['personal']['name']}, {pkgs['personal']['duration']})**: **${p_usd:,} Proposed USD** — industry record-check kit, missing-detail worksheet, draft template, human review checklist.",
+            f"- **Firm ({pkgs['firm']['name']}, {pkgs['firm']['duration']})**: **${f_usd:,} Proposed USD** — shared review queue, named reviewer hold rule, live drill. **{vertical['firm_to_partner_credit']['summary']}**",
+            f"- **Partner ({pkgs['partner']['name']}, {pkgs['partner']['duration']} / 30-Day One-Record Pilot)**: **${pt_usd:,} Proposed USD** — Firm queue + Personal kit, 1 live workflow handoff, 4-step handover plan, exportable approval history, signed acceptance log. **{vertical['guarantee']}** (Final Partner payment is invoiced only when the signed acceptance log confirms the first real record passed.)",
+        ]
+    )
+
+    sections = re.split(r"(?m)^(?=## )", brief_md.strip())
+    out_sections: list[str] = []
+    for section in sections:
+        sec_stripped = section.strip()
+        if not sec_stripped:
+            continue
+        if sec_stripped.startswith("## 3."):
+            out_sections.append(scoped_sec3)
+        elif sec_stripped.startswith("## 4."):
+            out_sections.append(scoped_sec4)
+        else:
+            filtered_lines: list[str] = []
+            for line in sec_stripped.splitlines():
+                has_foreign_price = False
+                for m in _DOLLAR_AMOUNT_RE.finditer(line):
+                    val = int(m.group(1).replace(",", ""))
+                    if val > 0 and val not in allowed_prices:
+                        has_foreign_price = True
+                        break
+                if not has_foreign_price:
+                    filtered_lines.append(line)
+            if filtered_lines:
+                out_sections.append("\n".join(filtered_lines))
+    return "\n\n".join(out_sections)
+
+
 def build_hydrated_prompt(
     *,
     product_ctx: ProductContext,
@@ -260,12 +316,38 @@ def build_hydrated_prompt(
         "## Pricing & Commercial Disclosures",
         f"- **Pricing Status:** `{pricing.get('pricing_status', 'unspecified')}`",
         f"- **checkoutEnabled:** `{str(pricing.get('checkoutEnabled', False)).lower()}`",
-        f"- **Summary:** {pricing.get('summary', '')}",
     ]
-    for tier in tiers:
+    if product_ctx.vertical is not None:
+        v = product_ctx.vertical
+        pkgs = v["packages"]
+        tiers_by_name = {
+            str(t.get("name", "")).strip().lower(): t for t in tiers if isinstance(t, dict)
+        }
         lines.append(
-            f"  - **{tier['name']}:** {format_tier_price(tier)} — {tier.get('description', '')}"
+            f"- **Summary:** Proposed USD for {v['name']} (`{v['slug']}`): "
+            f"Personal ${pkgs['personal']['price_usd']:,} ({pkgs['personal']['duration']}), "
+            f"Firm ${pkgs['firm']['price_usd']:,} ({pkgs['firm']['duration']}), "
+            f"Partner ${pkgs['partner']['price_usd']:,} ({pkgs['partner']['duration']} / 30-Day One-Record Pilot). "
+            "Design preview — prices are proposed and nothing on rodgersintelligence.com sends, charges, or publishes."
         )
+        for tier_key, tier_label in (
+            ("personal", "Personal"),
+            ("firm", "Firm"),
+            ("partner", "Partner"),
+        ):
+            pkg = pkgs[tier_key]
+            tier_doc = tiers_by_name.get(tier_key, {})
+            desc = str(tier_doc.get("description", "")).strip()
+            suffix = f" — {desc}" if desc else ""
+            lines.append(
+                f"  - **{tier_label} ({pkg['name']}):** ${pkg['price_usd']:,} Proposed USD ({pkg['duration']}){suffix}"
+            )
+    else:
+        lines.append(f"- **Summary:** {pricing.get('summary', '')}")
+        for tier in tiers:
+            lines.append(
+                f"  - **{tier['name']}:** {format_tier_price(tier)} — {tier.get('description', '')}"
+            )
 
     if product_ctx.vertical is not None:
         v = product_ctx.vertical
@@ -309,6 +391,12 @@ def build_hydrated_prompt(
     for item in mandatory_disclosures:
         lines.append(f"- {item}")
 
+    brief_reference = (
+        _scope_brief_for_vertical(product_ctx.brief_md, product_ctx.vertical)
+        if product_ctx.vertical is not None
+        else product_ctx.brief_md.strip()
+    )
+
     lines.extend(
         [
             "",
@@ -318,7 +406,7 @@ def build_hydrated_prompt(
             "- Outward actions (`send`, `publish`, `spend`, `mutate`, `deploy`, `push`) are strictly held until exact human `APPROVE <run_id>` is recorded.",
             "",
             "## Product Brief Reference",
-            product_ctx.brief_md.strip(),
+            brief_reference,
             "",
             "## Skill Reference Excerpt",
             skill_md.strip()[:2400],

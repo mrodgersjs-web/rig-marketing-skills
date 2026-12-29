@@ -350,6 +350,7 @@ class GraphedBackend(BaseAdapter):
         *,
         require_hosted: bool = False,
         required: bool = True,
+        graphed_only: bool = False,
     ) -> PrimitivePreflight:
         if "runtime" in self._fakes:
             return PrimitivePreflight(

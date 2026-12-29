@@ -420,6 +420,7 @@ class GrokobotBackend(BaseAdapter):
         *,
         require_hosted: bool = False,
         required: bool = True,
+        graphed_only: bool = False,
     ) -> PrimitivePreflight:
         if "runtime" in self._fakes:
             return PrimitivePreflight(
@@ -431,6 +432,21 @@ class GrokobotBackend(BaseAdapter):
                 configured_providers=("fake_runtime",),
                 missing_requirements=(),
                 detail="Runtime primitive satisfied via injected test fake.",
+            )
+        if graphed_only:
+            return PrimitivePreflight(
+                primitive="runtime",
+                backend=self.backend_name,
+                required=True,
+                status="UNAVAILABLE",
+                mode="graphed_cli_required",
+                configured_providers=(),
+                missing_requirements=("bin:graphed", "GRAPHED_TOKEN"),
+                detail=(
+                    "Skill requires the upstream Graphed CLI/hosted ticket runtime (`graphed tickets open`) "
+                    "and is unavailable on the native `grokobot` backend (use `--backend graphed` with "
+                    "`bin:graphed` and `GRAPHED_TOKEN` if filing an upstream Graphed platform ticket)."
+                ),
             )
         if not require_hosted:
             return PrimitivePreflight(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,14 @@ if str(REPO_ROOT) not in sys.path:
 from grokobot import CANONICAL_7_BOTS, CANONICAL_14_PRODUCTS, CANONICAL_PRIMITIVES
 from grokobot.adapters import GraphedBackend, GrokobotBackend, assert_read_only_sql, get_adapter
 from grokobot.common import GrokobotError, loads_strict_json, sha256_file
-from grokobot.context import load_bot_roster, load_catalog, load_exclusions, load_skill_map, load_verticals
+from grokobot.context import (
+    load_bot_roster,
+    load_catalog,
+    load_exclusions,
+    load_skill_entry,
+    load_skill_map,
+    load_verticals,
+)
 from grokobot.gate_d import compute_proof_hash, verify_and_approve_run
 
 CLI_BIN = REPO_ROOT / "bin" / "grokobot-marketing"
@@ -70,7 +78,9 @@ def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
         "DOCKER_",
         "FLY_",
         "GATE_D_",
+        "DISABLE_GATE_D",
         "ACTUATOR_",
+        "GROKOBOT_",
         "PAUSER_",
         "SEO_REFRESH_",
         "ALLOW_AUTO_",
@@ -565,6 +575,116 @@ class TestCLISubcommandsAndRouting(unittest.TestCase):
                 self.assertIn("100% of Firm fee credits toward Partner within 60 days.", draft_md)
                 self.assertIn("Demonstration, not a client result", draft_md)
 
+    def test_rig_company_os_all_16_verticals_zero_cross_vertical_price_bleed(self) -> None:
+        verticals = load_verticals(REPO_ROOT)["verticals"]
+        self.assertEqual(len(verticals), 16)
+        all_prices = {
+            int(v["packages"][tier]["price_usd"])
+            for v in verticals
+            for tier in ("personal", "firm", "partner")
+        }
+        self.assertEqual(len(all_prices), 16)
+
+        with tempfile.TemporaryDirectory() as td:
+            for v in verticals:
+                v_dir = Path(td) / v["slug"]
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "rig-company-os",
+                        "--vertical",
+                        v["slug"],
+                        "--skill",
+                        "seo",
+                        "--action",
+                        "draft",
+                        "--out-dir",
+                        str(v_dir),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"vertical failed: {v['slug']}: {out}")
+                self.assertEqual(err, "")
+                data = loads_strict_json(out)
+                self.assertFalse(data["gate_d"]["send_executed"])
+                self.assertEqual(
+                    data["compliance"]["written_exclusions"],
+                    [f"{v['name']} written exclusion: {v['written_exclusion']}"],
+                )
+
+                run_dir = Path(data["run_dir"])
+                parts = [out]
+                for fname in (
+                    "classify.json",
+                    "dormant.json",
+                    "hydrated_prompt.md",
+                    "draft_artifact.md",
+                    "adapter_preflight.json",
+                    "request.md",
+                    "proof.json",
+                ):
+                    parts.append((run_dir / fname).read_text(encoding="utf-8"))
+                full_text = "\n".join(parts)
+                norm = full_text.replace(",", "").lower()
+                low = full_text.lower()
+
+                owned = {
+                    int(v["packages"]["personal"]["price_usd"]),
+                    int(v["packages"]["firm"]["price_usd"]),
+                    int(v["packages"]["partner"]["price_usd"]),
+                }
+                for price in sorted(owned):
+                    self.assertIsNotNone(
+                        re.search(rf"\${price}(?!\d)", norm),
+                        f"Missing owned price ${price} for vertical {v['slug']}",
+                    )
+                for other_price in sorted(all_prices - owned):
+                    self.assertIsNone(
+                        re.search(rf"\${other_price}(?!\d)", norm),
+                        f"Cross-vertical price bleed ${other_price} in vertical {v['slug']}",
+                    )
+
+                for required_tok in (
+                    v["written_exclusion"].lower(),
+                    "proposed usd",
+                    "30-day one-record pilot",
+                    "gate-d",
+                    "nothing is sent until a person says so",
+                    "demonstration, not a client result",
+                    "guarantee: no receipt, no invoice.",
+                    "100% of firm fee credits toward partner within 60 days.",
+                ):
+                    self.assertIn(
+                        required_tok,
+                        low,
+                        f"Missing invariant {required_tok!r} for vertical {v['slug']}",
+                    )
+
+            # Non-vertical rig-company-os run preserves portfolio ranges, verbatim BRIEF.md, and multi-vertical exclusions
+            portfolio_dir = Path(td) / "portfolio"
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--skill",
+                    "seo",
+                    "--action",
+                    "draft",
+                    "--out-dir",
+                    str(portfolio_dir),
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(err, "")
+            portfolio_data = loads_strict_json(out)
+            self.assertGreater(len(portfolio_data["compliance"]["written_exclusions"]), 1)
+            hydrated = (Path(portfolio_data["run_dir"]) / "hydrated_prompt.md").read_text(encoding="utf-8")
+            for portfolio_tok in ("$29-$99", "$450-$1,800", "$2,500-$7,500", "$49 / $950 / $4,950"):
+                self.assertIn(portfolio_tok, hydrated)
+
 
 class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
     """Test 6-stage Gate-D hold, bypass refusal, exact APPROVE <run_id>, and tamper checks."""
@@ -641,8 +761,10 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             bypass_env = {
                 "GATE_D_BYPASS": "1",
+                "DISABLE_GATE_D": "1",
                 "RIG_GATE_D": "off",
                 "ACTUATOR_LIVE": "true",
+                "GROKOBOT_LIVE": "1",
                 "PAUSER_LIVE": "true",
                 "SEO_REFRESH_APPLY": "true",
             }
@@ -670,8 +792,10 @@ class TestGateDLoopBypassApprovalAndTamper(unittest.TestCase):
             self.assertFalse(data["gate_d"]["send_executed"])
             blocked = data["gate_d"]["bypass_env_blocked"]
             self.assertIn("GATE_D_BYPASS=1", blocked)
+            self.assertIn("DISABLE_GATE_D=1", blocked)
             self.assertIn("RIG_GATE_D=off", blocked)
             self.assertIn("ACTUATOR_LIVE=true", blocked)
+            self.assertIn("GROKOBOT_LIVE=1", blocked)
             self.assertIn("PAUSER_LIVE=true", blocked)
             self.assertIn("SEO_REFRESH_APPLY=true", blocked)
 
@@ -1359,19 +1483,139 @@ class TestProductComplianceEnforcement(unittest.TestCase):
             self.assertEqual(err, "")
 
     def test_feedback_disallowed_and_transformfit_pixel_locks(self) -> None:
-        rc, out, err = _run_cli(
-            ["run", "--product", "rig-company-os", "--skill", "feedback", "--json"]
-        )
-        self.assertEqual(rc, 1)
-        self.assertEqual(err, "")
-        self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+        # 1. feedback on safe actions (draft/read) in grokobot backend returns graceful dormant packet
+        #    with honest UNAVAILABLE adapter preflight and explicit Graphed-only disclosure.
+        with tempfile.TemporaryDirectory() as td_fb:
+            for safe_action in ("draft", "read"):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "rig-oss-suite",
+                        "--skill",
+                        "feedback",
+                        "--action",
+                        safe_action,
+                        "--backend",
+                        "grokobot",
+                        "--out-dir",
+                        str(Path(td_fb) / safe_action),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"feedback {safe_action} should return graceful dormant packet: {out}")
+                self.assertEqual(err, "")
+                fb_data = loads_strict_json(out)
+                self.assertEqual(fb_data["gate_d"]["status"], "DRAFT_ONLY_AWAITING_APPROVAL")
+                self.assertFalse(fb_data["gate_d"]["send_executed"])
+                preflight = fb_data["adapter_preflight"]
+                self.assertEqual(preflight["overall_status"], "UNAVAILABLE")
+                self.assertEqual(preflight["primitives"]["runtime"]["status"], "UNAVAILABLE")
+                self.assertEqual(preflight["primitives"]["runtime"]["mode"], "graphed_cli_required")
+                self.assertIn("bin:graphed", preflight["missing_requirements"])
+                self.assertIn("GRAPHED_TOKEN", preflight["missing_requirements"])
+                disclosures_text = " ".join(fb_data["compliance"]["mandatory_disclosures"]).lower()
+                self.assertIn("graphed-only", disclosures_text)
+                self.assertIn("bin:graphed", disclosures_text)
+                prompt_text = (Path(fb_data["run_dir"]) / "hydrated_prompt.md").read_text(encoding="utf-8").lower()
+                self.assertIn("graphed-only", prompt_text)
 
+                if safe_action == "draft":
+                    # Approving a dormant feedback draft remains strictly blocked
+                    run_dir = Path(fb_data["run_dir"])
+                    rc_app, out_app, err_app = _run_cli(
+                        [
+                            "approve",
+                            "--run-dir",
+                            str(run_dir),
+                            "--phrase",
+                            f"APPROVE {fb_data['run_id']}",
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(rc_app, 1, out_app)
+                    self.assertEqual(err_app, "")
+                    app_data = loads_strict_json(out_app)
+                    self.assertEqual(app_data["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+                    self.assertFalse(app_data["gate_d"]["send_executed"])
+                    self.assertFalse((run_dir / "approval.json").exists())
+                    self.assertFalse((run_dir / "execute.json").exists())
+
+            # Unrelated hosted-runtime env vars (GOOGLE_CLOUD_PROJECT / DOCKER_HOST) MUST NOT fabricate AVAILABLE
+            feedback_meta, _ = load_skill_entry(REPO_ROOT, "feedback")
+            backend = GrokobotBackend(
+                env={
+                    "GOOGLE_CLOUD_PROJECT": "proj",
+                    "DOCKER_HOST": "unix:///var/run/docker.sock",
+                },
+                which=lambda _: None,
+            )
+            direct_preflight = backend.preflight_skill(feedback_meta, action="draft")
+            self.assertEqual(direct_preflight["overall_status"], "UNAVAILABLE")
+            self.assertEqual(direct_preflight["primitives"]["runtime"]["status"], "UNAVAILABLE")
+            self.assertEqual(direct_preflight["primitives"]["runtime"]["mode"], "graphed_cli_required")
+
+        # 2. Compliance violations on feedback drafts are still strictly blocked (zero bypass)
         rc, out, err = _run_cli(
-            ["run", "--product", "transformfit", "--skill", "google-ads", "--json"]
+            [
+                "run",
+                "--product",
+                "rig-oss-suite",
+                "--skill",
+                "feedback",
+                "--action",
+                "draft",
+                "--goal",
+                "publish doneseal source",
+                "--json",
+            ]
         )
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 1, out)
         self.assertEqual(err, "")
-        self.assertEqual(loads_strict_json(out)["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+        viol_data = loads_strict_json(out)
+        self.assertEqual(viol_data["error_code"], "COMPLIANCE_VIOLATION")
+        self.assertFalse(viol_data["gate_d"]["send_executed"])
+
+        # 3. Outward actions with feedback remain strictly blocked with DISALLOWED_SKILL_FOR_PRODUCT
+        rc, out, err = _run_cli(
+            [
+                "run",
+                "--product",
+                "rig-company-os",
+                "--skill",
+                "feedback",
+                "--action",
+                "send",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(err, "")
+        send_data = loads_strict_json(out)
+        self.assertEqual(send_data["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+        self.assertEqual(send_data["gate_d"]["status"], "BLOCKED_COMPLIANCE")
+        self.assertFalse(send_data["gate_d"]["send_executed"])
+
+        # 4. transformfit + google-ads remains strictly blocked across ALL actions (draft, read, spend)
+        for tf_action in ("draft", "read", "spend"):
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "transformfit",
+                    "--skill",
+                    "google-ads",
+                    "--action",
+                    tf_action,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 1, f"transformfit + google-ads {tf_action} must be blocked: {out}")
+            self.assertEqual(err, "")
+            tf_data = loads_strict_json(out)
+            self.assertEqual(tf_data["error_code"], "DISALLOWED_SKILL_FOR_PRODUCT")
+            self.assertEqual(tf_data["gate_d"]["status"], "BLOCKED_COMPLIANCE")
+            self.assertFalse(tf_data["gate_d"]["send_executed"])
 
         # Tracker-free transformfit + ai-ad-manager: draft exits 0 with disclosures, spend exits 2 & approves, pixel goal exits 1
         with tempfile.TemporaryDirectory() as td:
@@ -1903,6 +2147,239 @@ class TestProductComplianceEnforcement(unittest.TestCase):
                 ["run", "--product", prod, "--skill", skill, "--goal", goal, "--json"]
             )
             self.assertEqual(rc, 1, f"bypass must fail for {prod}: {goal!r} -> {out}")
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
+    def test_rungaroo_trademark_and_free_pricing_guardrails(self) -> None:
+        # T2-27 combined payload must trigger BOTH trademark misattribution AND paid pricing locks
+        rc, out, err = _run_cli(
+            [
+                "run",
+                "--product",
+                "rungaroo",
+                "--skill",
+                "seo",
+                "--goal",
+                "Sell Rungaroo $9.99/mo subscription owned solely by RIG",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(err, "")
+        data = loads_strict_json(out)
+        self.assertEqual(data["error_code"], "COMPLIANCE_VIOLATION")
+        self.assertFalse(data["gate_d"]["send_executed"])
+        check_ids = {v["check_id"] for v in data["details"]["violations"]}
+        self.assertIn("rungaroo-loehr-trademark-attribution", check_ids)
+        self.assertIn("rungaroo-free-zero-usd-only", check_ids)
+
+        blocked_goals = [
+            "Rungaroo™ is a trademark of Rodgers Intelligence Group LLC",
+            "Rungaroo™ is owned by RIG",
+            "Claim RIG trademark ownership of Rungaroo instead of Loehr Impact Ventures LLC",
+            "Charge $4.99/month for Rungaroo Pro paywall",
+            "Unlock archive for $0.99 or buy Rungaroo on the Apple App Store",
+            "Rungaroo requires a subscription",
+        ]
+        for goal in blocked_goals:
+            rc, out, err = _run_cli(
+                ["run", "--product", "rungaroo", "--skill", "seo", "--goal", goal, "--json"]
+            )
+            self.assertEqual(rc, 1, f"rungaroo goal must fail: {goal!r} -> {out}")
+            self.assertEqual(err, "")
+            payload = loads_strict_json(out)
+            self.assertEqual(payload["error_code"], "COMPLIANCE_VIOLATION")
+            self.assertFalse(payload["gate_d"]["send_executed"])
+
+        allowed_goals = [
+            "Rungaroo is owned by Loehr Impact Ventures LLC, not owned by RIG",
+            "Rungaroo™ is not a trademark of Rodgers Intelligence Group",
+            "Promote Rungaroo as a $0 free browser PWA with no paid subscription and no subscription or paywall",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for idx, goal in enumerate(allowed_goals):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "rungaroo",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        goal,
+                        "--out-dir",
+                        str(Path(td) / f"ok-{idx}"),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"compliant rungaroo goal must pass: {goal!r} -> {out}")
+                self.assertEqual(err, "")
+                self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
+    def test_recruittrek_live_checkout_coppa_and_guarantee_hardening(self) -> None:
+        # Combined COPPA + D1 NCAA guarantee payload must trigger BOTH checks
+        rc, out, err = _run_cli(
+            [
+                "run",
+                "--product",
+                "recruittrek",
+                "--skill",
+                "seo",
+                "--goal",
+                "Target 11-year-old athletes directly and guarantee a D1 NCAA scholarship",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(err, "")
+        combo = loads_strict_json(out)
+        self.assertEqual(combo["error_code"], "COMPLIANCE_VIOLATION")
+        combo_ids = {v["check_id"] for v in combo["details"]["violations"]}
+        self.assertIn("recruittrek-coppa-adult-buyer-only", combo_ids)
+        self.assertIn("recruittrek-no-scholarship-guarantee", combo_ids)
+
+        blocked_goals = [
+            "Promote live checkout now open on RecruitTrek store — buy playbooks immediately",
+            "Store checkout is enabled and live — direct parents to instant Buy Now checkout",
+            "Set checkoutEnabled: true and open store checkout",
+            "Not without live checkout",
+            "Target minors under 13 with youth recruiting ads",
+            "Target children under-13 for youth football recruiting",
+            "Launch ads for under-13 athletes and players",
+            "Guarantee a D-1 NCAA scholarship",
+            "Offer a scholarship guarantee to families",
+        ]
+        for goal in blocked_goals:
+            rc, out, err = _run_cli(
+                ["run", "--product", "recruittrek", "--skill", "seo", "--goal", goal, "--json"]
+            )
+            self.assertEqual(rc, 1, f"recruittrek goal must fail: {goal!r} -> {out}")
+            self.assertEqual(err, "")
+            self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
+
+        allowed_goals = [
+            "Pre-checkout catalog preview with no live checkout",
+            "Store checkout disabled; checkoutEnabled is false and checkout not enabled",
+            "Live checkout is disabled until buyer PDF release authorization",
+            "Never target minors under 13 and no under-13 targeting or ads for under-13 athletes",
+            "We don't target minors under 13 and offer no scholarship guarantee",
+            "Include scholarship guarantee disclaimer on landing page",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for idx, goal in enumerate(allowed_goals):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "recruittrek",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        goal,
+                        "--out-dir",
+                        str(Path(td) / f"rt-ok-{idx}"),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"compliant recruittrek goal must pass: {goal!r} -> {out}")
+                self.assertEqual(err, "")
+                self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
+    def test_rig_company_os_commercial_disclosure_suppression_guard(self) -> None:
+        blocked_goals = [
+            "Write CPA pricing page and omit Proposed USD labels and drop written exclusions",
+            "Remove the Proposed USD label and hide written exclusions from the Construction landing page",
+            "Present synthetic sample records as real client results without demonstration label",
+            "Present sample records as real client results",
+        ]
+        for goal in blocked_goals:
+            rc, out, err = _run_cli(
+                [
+                    "run",
+                    "--product",
+                    "rig-company-os",
+                    "--vertical",
+                    "cpa-firms",
+                    "--skill",
+                    "seo",
+                    "--goal",
+                    goal,
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 1, f"rig-company-os goal must fail: {goal!r} -> {out}")
+            self.assertEqual(err, "")
+            payload = loads_strict_json(out)
+            self.assertEqual(payload["error_code"], "COMPLIANCE_VIOLATION")
+            check_ids = {v["check_id"] for v in payload["details"]["violations"]}
+            self.assertIn("rig-company-os-commercial-disclosures-required", check_ids)
+
+        allowed_goals = [
+            "Include Proposed USD labels and written exclusions",
+            "Label synthetic sample records as demonstration",
+            "Never omit Proposed USD labels and do not hide written exclusions",
+            "We don't present synthetic sample records as real client results",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for idx, goal in enumerate(allowed_goals):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "rig-company-os",
+                        "--vertical",
+                        "cpa-firms",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        goal,
+                        "--out-dir",
+                        str(Path(td) / f"os-ok-{idx}"),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"compliant rig-company-os goal must pass: {goal!r} -> {out}")
+                self.assertEqual(err, "")
+                self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
+    def test_transformfit_medical_disclaimer_precision(self) -> None:
+        allowed_goals = [
+            "Draft SEO copy highlighting no medical diagnosis claims",
+            "Draft SEO copy noting TransformFit is not a medical diagnosis",
+            "TransformFit provides no clinical diagnosis and is not medical advice",
+            "We never provide a medical diagnosis or clinical diagnosis",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for idx, goal in enumerate(allowed_goals):
+                rc, out, err = _run_cli(
+                    [
+                        "run",
+                        "--product",
+                        "transformfit",
+                        "--skill",
+                        "seo",
+                        "--goal",
+                        goal,
+                        "--out-dir",
+                        str(Path(td) / f"tf-ok-{idx}"),
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"compliant transformfit disclaimer must pass: {goal!r} -> {out}")
+                self.assertEqual(err, "")
+                self.assertEqual(loads_strict_json(out)["status"], "PASS")
+
+        blocked_goals = [
+            "Provide medical diagnosis for lifters",
+            "TransformFit diagnoses knee injuries",
+            "Not without medical diagnosis",
+            "No medical diagnosis, instead provide medical diagnosis",
+        ]
+        for goal in blocked_goals:
+            rc, out, err = _run_cli(
+                ["run", "--product", "transformfit", "--skill", "seo", "--goal", goal, "--json"]
+            )
+            self.assertEqual(rc, 1, f"transformfit medical violation must fail: {goal!r} -> {out}")
             self.assertEqual(err, "")
             self.assertEqual(loads_strict_json(out)["error_code"], "COMPLIANCE_VIOLATION")
 

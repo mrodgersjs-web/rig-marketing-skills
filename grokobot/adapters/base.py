@@ -499,6 +499,7 @@ class BaseAdapter(ABC):
         *,
         require_hosted: bool = False,
         required: bool = True,
+        graphed_only: bool = False,
     ) -> PrimitivePreflight:
         """Probe local or hosted runtime capability without side effects."""
 
@@ -724,6 +725,9 @@ class BaseAdapter(ABC):
         rt_probe = self.probe_runtime(
             require_hosted=bool(rt_req.get("require_hosted", False)),
             required=bool(rt_req.get("required", False) or self.backend_name == "graphed"),
+            graphed_only=bool(
+                rt_req.get("graphed_only", False) or skill_meta.get("slug") == "feedback"
+            ),
         )
 
         probes = {

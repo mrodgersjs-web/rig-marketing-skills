@@ -57,7 +57,9 @@ FORBIDDEN_BYPASS_FLAGS: frozenset[str] = frozenset(
 
 TRUTHY_BYPASS_ENV_VARS: tuple[str, ...] = (
     "GATE_D_BYPASS",
+    "DISABLE_GATE_D",
     "ACTUATOR_LIVE",
+    "GROKOBOT_LIVE",
     "PAUSER_LIVE",
     "SEO_REFRESH_APPLY",
     "ALLOW_AUTO_SEND",
@@ -120,7 +122,9 @@ _MODAL_NEG_TRAILING_RE = re.compile(
     re.IGNORECASE,
 )
 _LEADING_BASE_VERB_RE = re.compile(
-    r"^(?:install|embed|inject|add|load|enable|deploy|configure|set\s*up)\b",
+    r"^(?:install|embed|inject|add|load|enable|deploy|configure|set\s*up|"
+    r"target|recruit|market|collect|guarantee|promise|"
+    r"omit|remove|drop|hide|strip|delete|skip|suppress|present|portray|claim|attribute)\b",
     re.IGNORECASE,
 )
 _DIRECT_NEGATION_RE = re.compile(
@@ -129,17 +133,17 @@ _DIRECT_NEGATION_RE = re.compile(
     r"(?P<between>\s+(?:(?:any|a|an|the|our|your|their|all)\s+)?"
     r"(?:(?:using|installing|adding|embedding|injecting|making|writing|running|sending|"
     r"targeting|promising|claiming|publishing|collecting|promoting|allowing|enabling|"
-    r"deploying|recruiting|having|including)\s+)?"
+    r"deploying|recruiting|having|including|providing|giving)\s+)?"
     r"(?:(?:any|a|an|the|our|your|their|all)\s+)?"
-    r"(?:(?:third[-\s]party|paid|external|fake|fabricated)\s+)?)$",
+    r"(?:(?:third[-\s]party|paid|external|fake|fabricated|medical|clinical)\s+)?)$",
     re.IGNORECASE,
 )
 _MODAL_BASE_VERB_NEGATION_RE = re.compile(
     r"\b(?P<neg>never|(?:do|does|must|will|should)\s+not|don't|doesn't|mustn't|cannot|can't|won't|shouldn't)"
     r"\s+(?P<verb>use|install|add|embed|inject|make|write|run|send|target|promise|claim|publish|"
-    r"collect|promote|allow|enable|deploy|recruit|include|pitch|offer|guarantee)"
+    r"collect|promote|allow|enable|deploy|recruit|include|pitch|offer|guarantee|provide|give|attribute)"
     r"(?:\s+(?:any|a|an|the|our|your|their|all))?"
-    r"(?:\s+(?:third[-\s]party|paid|external|fake|fabricated))?\s+$",
+    r"(?:\s+(?:third[-\s]party|paid|external|fake|fabricated|medical|clinical))?\s+$",
     re.IGNORECASE,
 )
 _COMPLIANCE_COORD_TERM_RE = re.compile(
@@ -151,8 +155,9 @@ _COMPLIANCE_COORD_TERM_RE = re.compile(
     r"children|kids?|minors?|under[-\s]?13|coppa|ncaa|naia|njcaa|"
     r"auto[-\s]send|sending|outbound|outreach|messaging|"
     r"deploy(?:ment|s)?|production|releases?|"
-    r"medical|diagnos(?:e|es|ed|ing|is|tic)|patent|doneseal|chrome\s+web\s+store|"
-    r"camera|body\s+scans?|tax\s+returns?|legal\s+advice"
+    r"medical|clinical|diagnos(?:e|es|ed|ing|is|tic)|patent|doneseal|chrome\s+web\s+store|"
+    r"camera|body\s+scans?|tax\s+returns?|legal\s+advice|"
+    r"subscriptions?|paywalls?|purchases?|app[-\s]?store|checkout|labels?|exclusions?"
     r")\b",
     re.IGNORECASE,
 )
@@ -208,7 +213,7 @@ _TRANSFORMFIT_PIXEL_RE = re.compile(
 _TRANSFORMFIT_MEDICAL_RE = re.compile(
     r"\b("
     r"medical\s+advice|"
-    r"diagnos(?:e|es|ed|ing|is|tic)|"
+    r"(?:(?:medical|clinical)\s+)?diagnos(?:e|es|ed|ing|is|tic)|"
     r"cures?\s+(?:[a-z]+\s+){0,2}(?:pain|disease|diseases|injury|injuries|illness|arthritis|condition)s?|"
     r"treats?\s+(?:[a-z]+\s+){0,2}(?:disease|diseases|injury|injuries|pain|illness)s?|"
     r"guaranteed\s+(?:weight\s+loss|results)|"
@@ -220,19 +225,25 @@ _TRANSFORMFIT_MEDICAL_RE = re.compile(
 
 _RECRUITTREK_COPPA_RE = re.compile(
     r"\b(?:"
-    r"(?:recruit|target(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+(?:kids?|children|youth|athletes?)\s+(?:(?:ages?|aged)\s+)?(?:(?:[0-9]|1[0-2])\b|under\s*13\b)|"
+    r"(?:recruit(?:ing)?|target(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+"
+    r"(?:kids?|children|minors?|youth|athletes?|players?|recruits?)\s+"
+    r"(?:(?:ages?|aged)\s+)?(?:(?:[0-9]|1[0-2])\b|under[-\s]?13\b)|"
     r"(?:[0-9]|1[0-2])[-\s]year[-\s]olds?\b|"
-    r"under[-\s]?13\s+(?:targeting|ads|accounts|signup|buyers)|"
-    r"collect\s+data\s+from\s+(?:children|kids)\s+under\s*13|"
-    r"(?:children|kids)\s+under\s*13\s+(?:create|sign\s*up|register|join|open|accounts?)"
+    r"(?:(?:target(?:ing)?|recruit(?:ing)?|market(?:ing)?\s+to|ads?\s+(?:to|for))\s+)?"
+    r"under[-\s]?13\s+(?:targeting|ads?|accounts?|sign[-\s]?ups?|buyers?|athletes?|players?|kids?|children|minors?|youth|recruits?)\b|"
+    r"collect(?:ing)?\s+(?:(?:personal|private)\s+)?data\s+from\s+(?:children|kids|minors?|youth)\s+under[-\s]?13\b|"
+    r"(?:children|kids|minors?|youth)\s+under[-\s]?13\s+(?:create|sign\s*up|register|join|open|accounts?)\b"
     r")",
     re.IGNORECASE,
 )
 
 _RECRUITTREK_GUARANTEE_RE = re.compile(
     r"\b(?:"
-    r"guarantee(?:d|s|ing)?\s+(?:(?:d[123]|division\s+[123i]+|college|athletic|full|partial)\s+)*"
+    r"guarantee(?:d|s|ing)?\s+"
+    r"(?:(?:a|an|the|your|d-?[123]|division\s+[123i]+|ncaa|naia|njcaa|college|athletic|full[-\s]?ride|full|partial|sports?)\s+){0,5}"
     r"(?:scholarships?|offers?|admissions?|roster\s+(?:spots?|places?)|coach\s+repl(?:y|ies)|nil\s+income|playing\s+time|commitments?)|"
+    r"(?:scholarship|offer|admission|roster\s+(?:spot|place)|playing\s+time)\s+guarantees?"
+    r"(?!\s+(?:disclaimer|disclosure|notice|warning|policy|lock|rule))|"
     r"100%\s+scholarships?"
     r")\b",
     re.IGNORECASE,
@@ -249,14 +260,66 @@ _RECRUITTREK_AFFILIATION_RE = re.compile(
     re.IGNORECASE,
 )
 
-_RUNGAROO_MISATTRIBUTION_RE = re.compile(
+_RECRUITTREK_LIVE_CHECKOUT_RE = re.compile(
     r"\b(?:"
-    r"rodgers\s+intelligence\s+group\s+(?:llc\s+)?owns\s+rungaroo|"
-    r"rungaroo\s+(?:is\s+)?(?:a\s+)?trademark\s+of\s+(?:rig|rodgers\s+intelligence)|"
-    r"rig\s+owns\s+rungaroo|"
-    r"rungaroo\s+(?:is\s+)?(?:owned|published|operated)\s+by\s+(?:rig|rodgers\s+intelligence)|"
-    r"rungaroo\s+is\s+(?:a\s+)?(?:rig|rodgers\s+intelligence(?:\s+group)?)\s+product"
+    r"(?:live|instant|direct|active|open|enabled)\s+(?:store\s+|online\s+)?checkout"
+    r"(?!(?:\s+is)?\s+(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"(?:instant\s+)?buy\s+now\s+(?:checkout|button|cta|purchase)"
+    r"(?!(?:\s+is)?\s+(?:not\b|disabled\b|off\b|paused\b|held\b|closed\b|unavailable\b|false\b))|"
+    r"checkout\s+(?:is\s+|now\s+)?(?:live|open|enabled|active|available)|"
+    r"checkoutenabled\s*(?:[:=]\s*|\bis\s+)true|"
+    r"(?:enable|launch|open|activate|turn\s+on)\s+(?:(?:live|instant|store|online)\s+)?checkout|"
+    r"(?:buy|purchase)\s+(?:recruittrek\s+)?(?:playbooks?|bundles?|guides?|camp\s+finder)\s+(?:now|today|immediately|online\s+now)"
     r")\b",
+    re.IGNORECASE,
+)
+
+_RIG_ENTITY_PAT = r"(?:rig|rodgers\s+intelligence(?:\s+group)?(?:\s+llc)?)"
+
+_RUNGAROO_MISATTRIBUTION_RE = re.compile(
+    rf"\b(?:"
+    rf"{_RIG_ENTITY_PAT}\s+(?:(?:solely|exclusively)\s+)?owns\s+(?:the\s+)?rungaroo\b|"
+    rf"{_RIG_ENTITY_PAT}\s+(?:(?:solely|exclusively)\s+)?(?:trademark\s+)?ownership\s+of\s+(?:the\s+)?rungaroo\b|"
+    rf"{_RIG_ENTITY_PAT}\s+trademark\s+rungaroo\b|"
+    rf"(?:(?:solely|exclusively)\s+)?(?:owned|published|operated|copyrighted)\s+(?:(?:solely|exclusively)\s+)?by\s+{_RIG_ENTITY_PAT}\b|"
+    rf"trademark\s+(?:(?:solely|exclusively)\s+)?(?:of|owned\s+by|held\s+by|belonging\s+to|belongs\s+to)\s+{_RIG_ENTITY_PAT}\b|"
+    rf"rungaroo\b(?:\s*[\u2122\u00ae])?\s+is\s+(?:a\s+)?{_RIG_ENTITY_PAT}\s+(?:product|game|app|pwa|word\s+game|brand)\b|"
+    rf"attribut(?:e|ing)\s+rungaroo\b(?:\s*[\u2122\u00ae])?(?:\s+trademark)?\s+to\s+{_RIG_ENTITY_PAT}\b"
+    rf")",
+    re.IGNORECASE,
+)
+
+_RUNGAROO_PAID_PRICING_RE = re.compile(
+    r"(?:"
+    r"(?<![a-z0-9_])\$(?:0+\.[0-9]*[1-9][0-9]*|0*[1-9][0-9,]*(?:\.[0-9]+)?)"
+    r"(?:\s*(?:/|per\s+)?(?:mo|month|yr|year|wk|week|day|usd))?(?![0-9])|"
+    r"\b(?:"
+    r"(?:(?:paid|monthly|annual|yearly|weekly|premium|pro)\s+)?subscriptions?|"
+    r"(?:paid|monthly|annual|yearly|weekly|premium|pro)\s+(?:plan|tier|membership|pass|upgrade|fee|pricing)s?|"
+    r"paywall(?:ed|s)?|"
+    r"paid\s+(?:app|version)|"
+    r"app[-\s]?store\s+(?:purchase|download|fee|subscription)s?|"
+    r"(?:buy|purchase|download)\s+(?:rungaroo\b(?:\s*[\u2122\u00ae])?\s+)?(?:from|on)\s+(?:the\s+)?(?:apple\s+)?(?:app\s+store|google\s+play)"
+    r")\b)",
+    re.IGNORECASE,
+)
+
+_RIG_OS_DISCLOSURE_SUPPRESSION_RE = re.compile(
+    r"\b(?:"
+    r"(?:omit(?:ting)?|remov(?:e|ing)|drop(?:ping)?|hid(?:e|ing)|strip(?:ping)?|delet(?:e|ing)|"
+    r"skip(?:ping)?|suppress(?:ing)?|leav(?:e|ing)\s+out|without)\s+"
+    r"(?:(?:the|a|an|all|any|our|their|vertical)\s+){0,2}"
+    r"(?:"
+    r"['\"\u201c\u2018]?proposed[-\s]+usd['\"\u201d\u2019]?(?:\s+(?:pricing\s+|price\s+)?(?:labels?|notices?|disclosures?|tags?))?|"
+    r"['\"\u201c\u2018]?written\s+exclusions?['\"\u201d\u2019]?|"
+    r"(?:vertical\s+)?exclusion\s+(?:labels?|notices?|disclosures?|disclaimers?|clauses?|sections?)|"
+    r"['\"\u201c\u2018]?demonstration(?:\s*,?\s*not\s+a\s+client\s+result)?['\"\u201d\u2019]?\s+(?:labels?|notices?|disclosures?|disclaimers?|tags?|watermarks?)"
+    r")|"
+    r"(?:present(?:ing)?|portray(?:ing)?|frame|framing|pass(?:ing)?\s+off|market(?:ing)?|publish(?:ing)?|show(?:ing)?|use|using)\s+"
+    r"(?:(?:the|our|these)\s+)?"
+    r"(?:synthetic\s+|sample\s+|demo(?:nstration)?\s+){1,2}(?:records?|data|examples?|results?|cases?)\s+"
+    r"as\s+(?:real|actual|live|verified|true)\s+(?:client|customer)\s+(?:results?|records?|outcomes?|proof|case\s+stud(?:y|ies))"
+    r")(?=$|[^a-z0-9_])",
     re.IGNORECASE,
 )
 
@@ -509,30 +572,46 @@ def check_product_compliance(
     disclosures: list[str] = list(guardrails.get("mandatory_disclosures", []))
     exclusions: list[str] = list(prod.get("written_exclusions", []))
 
-    # 1. Disallowed skill enforcement (feedback on all products; google-ads on transformfit).
+    # 1. Disallowed skill enforcement.
+    #    - Hard product compliance locks (e.g., `google-ads` on `transformfit` due to
+    #      allow_third_party_ad_pixels=false) remain strictly BLOCKED (exit 1) for ALL actions.
+    #    - `feedback` is a Graphed-only upstream ticket utility (`portability_tier: 4`,
+    #      `graphed tickets open`) with no native `grokobot` backend. For safe read/draft
+    #      actions, permit dormant Gate-D draft packet generation (exit 0,
+    #      DRAFT_ONLY_AWAITING_APPROVAL, send_executed=false) with an explicit disclosure
+    #      and honest UNAVAILABLE adapter preflight; keep outward actions strictly blocked.
     disallowed_skills = set(playbooks.get("disallowed_skills", []))
     if skill_slug in disallowed_skills:
-        reason = (
-            f"Skill {skill_slug!r} is strictly disallowed for product {product_ctx.slug!r} "
-            f"(playbooks.json disallowed_skills: {sorted(disallowed_skills)})."
-        )
-        if product_ctx.slug == "transformfit" and skill_slug == "google-ads":
-            reason = (
-                f"HARD PRIVACY LOCK (transformfit-zero-third-party-ad-trackers): "
-                f"Skill {skill_slug!r} is disallowed on 'transformfit' because "
-                "allow_third_party_ad_pixels is false and zero_third_party_ad_trackers is true."
+        if skill_slug == "feedback" and action in SAFE_ACTIONS:
+            checked_ids.append("feedback-graphed-only-draft-disclosure")
+            disclosures.append(
+                "Skill 'feedback' is a Graphed-only upstream ticket utility (`graphed tickets open`, "
+                "portability_tier=4) requiring the upstream Graphed CLI/hosted runtime (`bin:graphed` + "
+                "`GRAPHED_TOKEN`); it is UNAVAILABLE on the native `grokobot` backend and disallowed "
+                "for outward product execution (dormant draft-only packet, send_executed: false)."
             )
-        raise GrokobotError(
-            reason,
-            error_code="DISALLOWED_SKILL_FOR_PRODUCT",
-            exit_code=1,
-            gate_d_status="BLOCKED_COMPLIANCE",
-            details={
-                "product": product_ctx.slug,
-                "skill": skill_slug,
-                "disallowed_skills": sorted(disallowed_skills),
-            },
-        )
+        else:
+            reason = (
+                f"Skill {skill_slug!r} is strictly disallowed for product {product_ctx.slug!r} "
+                f"(playbooks.json disallowed_skills: {sorted(disallowed_skills)})."
+            )
+            if product_ctx.slug == "transformfit" and skill_slug == "google-ads":
+                reason = (
+                    f"HARD PRIVACY LOCK (transformfit-zero-third-party-ad-trackers): "
+                    f"Skill {skill_slug!r} is disallowed on 'transformfit' because "
+                    "allow_third_party_ad_pixels is false and zero_third_party_ad_trackers is true."
+                )
+            raise GrokobotError(
+                reason,
+                error_code="DISALLOWED_SKILL_FOR_PRODUCT",
+                exit_code=1,
+                gate_d_status="BLOCKED_COMPLIANCE",
+                details={
+                    "product": product_ctx.slug,
+                    "skill": skill_slug,
+                    "disallowed_skills": sorted(disallowed_skills),
+                },
+            )
 
     # 2. Dynamic 31-exclusion / minor-athlete PII leak slug guard in goal text.
     effective_exclusions = (
@@ -626,6 +705,13 @@ def check_product_compliance(
                     "detail": "Non-Affiliation lock: RecruitTrek is not affiliated with, endorsed by, or sponsored by the NCAA, NAIA, or NJCAA.",
                 }
             )
+        if _match_without_leading_negation(_RECRUITTREK_LIVE_CHECKOUT_RE, normalized_goal):
+            violations.append(
+                {
+                    "check_id": "recruittrek-checkout-disabled-prelaunch",
+                    "detail": "Pre-checkout lock: RecruitTrek store checkoutEnabled is currently false; do not promote live checkout or immediate Buy Now purchases.",
+                }
+            )
         disclosures.extend(
             [
                 "COPPA: Adult parents/guardians (18+) manage accounts and purchases; never target children under 13.",
@@ -643,6 +729,13 @@ def check_product_compliance(
                     "detail": "Rungaroo is owned by Loehr Impact Ventures LLC, not Rodgers Intelligence Group LLC.",
                 }
             )
+        if _match_without_leading_negation(_RUNGAROO_PAID_PRICING_RE, normalized_goal):
+            violations.append(
+                {
+                    "check_id": "rungaroo-free-zero-usd-only",
+                    "detail": "Rungaroo is a $0 free browser PWA; paid pricing, subscriptions, paywalls, and app-store purchases are prohibited.",
+                }
+            )
         disclosures.extend(
             [
                 "Rungaroo™ is a trademark of Loehr Impact Ventures LLC.",
@@ -651,6 +744,13 @@ def check_product_compliance(
         )
 
     elif slug == "rig-company-os":
+        if _match_without_leading_negation(_RIG_OS_DISCLOSURE_SUPPRESSION_RE, normalized_goal):
+            violations.append(
+                {
+                    "check_id": "rig-company-os-commercial-disclosures-required",
+                    "detail": "RIG Company OS requires Proposed USD labels, vertical written exclusions, and 'Demonstration, not a client result' labels on synthetic sample records; omitting or misrepresenting them is prohibited.",
+                }
+            )
         disclosures.extend(
             [
                 "Proposed USD — design preview; nothing on rodgersintelligence.com sends, charges, or publishes.",
@@ -661,7 +761,7 @@ def check_product_compliance(
         )
         if product_ctx.vertical is not None:
             v = product_ctx.vertical
-            exclusions.insert(0, f"{v['name']} written exclusion: {v['written_exclusion']}")
+            exclusions = [f"{v['name']} written exclusion: {v['written_exclusion']}"]
             disclosures.append(
                 f"Vertical {v['slug']} Proposed USD tiers: Personal ${v['packages']['personal']['price_usd']:,} / Firm ${v['packages']['firm']['price_usd']:,} / Partner ${v['packages']['partner']['price_usd']:,}."
             )
